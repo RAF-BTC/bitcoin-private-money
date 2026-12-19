@@ -56,36 +56,67 @@ enum Cmd {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
-        Cmd::Sync { rpc_url, cookie, state, manifest_sha256, manifest, manifest_id, vks, verbose } => {
-            let pin: [u8; 32] = hex::decode(manifest_sha256.trim())?.try_into().map_err(|_| anyhow!("--manifest-sha256 must be 32 bytes hex"))?;
+        Cmd::Sync {
+            rpc_url,
+            cookie,
+            state,
+            manifest_sha256,
+            manifest,
+            manifest_id,
+            vks,
+            verbose,
+        } => {
+            let pin: [u8; 32] = hex::decode(manifest_sha256.trim())?
+                .try_into()
+                .map_err(|_| anyhow!("--manifest-sha256 must be 32 bytes hex"))?;
             let rpc = Rpc::new(&rpc_url, &cookie)?;
             rpc.assert_regtest()?;
             let mut l = if state.exists() {
                 Ledger::load_pinned(&state, &pin)?
             } else {
-                let mpath = manifest.ok_or_else(|| anyhow!("--manifest is required on first run"))?;
+                let mpath =
+                    manifest.ok_or_else(|| anyhow!("--manifest is required on first run"))?;
                 let text = std::fs::read_to_string(&mpath)?;
                 let text = text.trim_end_matches('\n');
-                let mid: [u8; 36] = hex::decode(manifest_id.ok_or_else(|| anyhow!("--manifest-id is required on first run"))?)?
-                    .try_into().map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-                let vks = vks.iter().map(|p| pbit_circuit::vk_from_bytes(&std::fs::read(p)?)).collect::<Result<Vec<_>>>()?;
+                let mid: [u8; 36] = hex::decode(
+                    manifest_id.ok_or_else(|| anyhow!("--manifest-id is required on first run"))?,
+                )?
+                .try_into()
+                .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
+                let vks = vks
+                    .iter()
+                    .map(|p| pbit_circuit::vk_from_bytes(&std::fs::read(p)?))
+                    .collect::<Result<Vec<_>>>()?;
                 Ledger::try_new_pinned(text, &pin, mid, vks)?
             };
             let rep = l.sync(&rpc)?;
             l.save(&state)?;
             if verbose {
                 for b in &rep.blocks {
-                    println!("{} {} {} accepted={} rejected={}", b.height, l.root_at(b.height).map(|x| x.1.to_string()).unwrap_or_default(),
-                        hex::encode(l.digest_at(b.height).unwrap_or_default()), b.accepted.len(), b.rejected.len());
+                    println!(
+                        "{} {} {} accepted={} rejected={}",
+                        b.height,
+                        l.root_at(b.height)
+                            .map(|x| x.1.to_string())
+                            .unwrap_or_default(),
+                        hex::encode(l.digest_at(b.height).unwrap_or_default()),
+                        b.accepted.len(),
+                        b.rejected.len()
+                    );
                     for (id, r) in &b.rejected {
                         println!("  reject {}:{}:{} {:?}", id.txid, id.input, id.index, r);
                     }
                 }
             }
-            let (h, hash) = l.tip().ok_or_else(|| anyhow!("chain below the start height"))?;
-            println!("{}", json!({"tip": h, "hash": hash.to_string(), "digest": hex::encode(l.state_digest()),
+            let (h, hash) = l
+                .tip()
+                .ok_or_else(|| anyhow!("chain below the start height"))?;
+            println!(
+                "{}",
+                json!({"tip": h, "hash": hash.to_string(), "digest": hex::encode(l.state_digest()),
                 "rolled_back": rep.rolled_back, "applied": rep.blocks.len(),
-                "halted": rep.halted.as_ref().map(|(hh, why)| json!({"height": hh, "reason": why}))}));
+                "halted": rep.halted.as_ref().map(|(hh, why)| json!({"height": hh, "reason": why}))})
+            );
             if let Some((hh, why)) = rep.halted {
                 anyhow::bail!("halted before block {hh} (spec 0.7 §8.5.7): {why}");
             }
@@ -103,12 +134,15 @@ fn main() -> Result<()> {
         Cmd::State { state } => {
             let l = Ledger::load(&state)?;
             let tip = l.tip();
-            println!("{}", json!({
-                "tip": tip.map(|t| t.0), "hash": tip.map(|t| t.1.to_string()),
-                "root": hex::encode(pbit_core::field::fr_to_le(&l.tree().root())), "leaf_count": l.tree().len(),
-                "nullifiers": l.num_nullifiers(), "minted": l.minted(), "burned": l.burned(), "supply": l.supply(),
-                "records": l.records_since(0).count(), "digest": hex::encode(l.state_digest()),
-            }));
+            println!(
+                "{}",
+                json!({
+                    "tip": tip.map(|t| t.0), "hash": tip.map(|t| t.1.to_string()),
+                    "root": hex::encode(pbit_core::field::fr_to_le(&l.tree().root())), "leaf_count": l.tree().len(),
+                    "nullifiers": l.num_nullifiers(), "minted": l.minted(), "burned": l.burned(), "supply": l.supply(),
+                    "records": l.records_since(0).count(), "digest": hex::encode(l.state_digest()),
+                })
+            );
         }
     }
     Ok(())

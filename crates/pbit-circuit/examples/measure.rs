@@ -9,10 +9,16 @@ use pbit_core::merkle::{MerklePath, Tree, DEPTH};
 use pbit_core::note::{asset_from_manifest_id, rcm_from_rseed, rho_out, Note, SpendingKey};
 use std::time::Instant;
 
-fn median(mut v: Vec<f64>) -> f64 { v.sort_by(|a, b| a.partial_cmp(b).unwrap()); v[v.len() / 2] }
+fn median(mut v: Vec<f64>) -> f64 {
+    v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    v[v.len() / 2]
+}
 
 fn main() {
-    let reps: usize = std::env::args().nth(1).map(|s| s.parse().unwrap()).unwrap_or(10);
+    let reps: usize = std::env::args()
+        .nth(1)
+        .map(|s| s.parse().unwrap())
+        .unwrap_or(10);
     let mut rng = rand::thread_rng();
     let t = Instant::now();
     let n_constraints = num_constraints();
@@ -27,33 +33,112 @@ fn main() {
     let fvk = alice.fvk();
     let a = fvk.a_pk();
     let asset = asset_from_manifest_id(&[7u8; 36]);
-    let n100 = Note { owner: a, v: 100, asset, rho: Fr::rand(&mut rng), rcm: rcm_from_rseed(&[5u8; 32]) };
+    let n100 = Note {
+        owner: a,
+        v: 100,
+        asset,
+        rho: Fr::rand(&mut rng),
+        rcm: rcm_from_rseed(&[5u8; 32]),
+    };
     let mut tree = Tree::new();
     tree.append(Fr::rand(&mut rng));
     let pos = tree.append(n100.cm());
     tree.append(Fr::rand(&mut rng));
-    let dummy = Note { owner: a, v: 0, asset, rho: Fr::rand(&mut rng), rcm: Fr::rand(&mut rng) };
+    let dummy = Note {
+        owner: a,
+        v: 0,
+        asset,
+        rho: Fr::rand(&mut rng),
+        rcm: Fr::rand(&mut rng),
+    };
     let (nf0, nf1) = (n100.nullifier(&fvk.nk), dummy.nullifier(&fvk.nk));
     let outs = [(bob, 37u64), (a, 63u64), (a, 0u64)];
     let rcms: Vec<Fr> = (0..3u8).map(|j| rcm_from_rseed(&[10 + j; 32])).collect();
-    let cms: Vec<Fr> = (0..3).map(|j| Note { owner: outs[j].0, v: outs[j].1, asset, rho: rho_out(&nf0, &nf1, j as u8), rcm: rcms[j] }.cm()).collect();
-    let public = [tree.root(), nf0, nf1, cms[0], cms[1], cms[2], Fr::zero(), Fr::zero(), Fr::zero(), Fr::from(12345u64)];
+    let cms: Vec<Fr> = (0..3)
+        .map(|j| {
+            Note {
+                owner: outs[j].0,
+                v: outs[j].1,
+                asset,
+                rho: rho_out(&nf0, &nf1, j as u8),
+                rcm: rcms[j],
+            }
+            .cm()
+        })
+        .collect();
+    let public = [
+        tree.root(),
+        nf0,
+        nf1,
+        cms[0],
+        cms[1],
+        cms[2],
+        Fr::zero(),
+        Fr::zero(),
+        Fr::zero(),
+        Fr::from(12345u64),
+    ];
     let w = TransferWitness {
-        ask: alice.ask, nsk: alice.nsk, asset,
-        inputs: [InputWitness { v: 100, rho: n100.rho, rcm: n100.rcm, path: tree.path(pos).unwrap() },
-                 InputWitness { v: 0, rho: dummy.rho, rcm: dummy.rcm, path: MerklePath { siblings: [Fr::zero(); DEPTH], bits: [false; DEPTH] } }],
-        outputs: [OutputWitness { owner: outs[0].0, v: 37, rcm: rcms[0] }, OutputWitness { owner: outs[1].0, v: 63, rcm: rcms[1] }, OutputWitness { owner: outs[2].0, v: 0, rcm: rcms[2] }],
+        ask: alice.ask,
+        nsk: alice.nsk,
+        asset,
+        inputs: [
+            InputWitness {
+                v: 100,
+                rho: n100.rho,
+                rcm: n100.rcm,
+                path: tree.path(pos).unwrap(),
+            },
+            InputWitness {
+                v: 0,
+                rho: dummy.rho,
+                rcm: dummy.rcm,
+                path: MerklePath {
+                    siblings: [Fr::zero(); DEPTH],
+                    bits: [false; DEPTH],
+                },
+            },
+        ],
+        outputs: [
+            OutputWitness {
+                owner: outs[0].0,
+                v: 37,
+                rcm: rcms[0],
+            },
+            OutputWitness {
+                owner: outs[1].0,
+                v: 63,
+                rcm: rcms[1],
+            },
+            OutputWitness {
+                owner: outs[2].0,
+                v: 0,
+                rcm: rcms[2],
+            },
+        ],
     };
     let mut pt = vec![];
     let mut proof = [0u8; 192];
-    for _ in 0..reps { let t = Instant::now(); proof = prove(&keys.pk, &public, &w).unwrap(); pt.push(t.elapsed().as_secs_f64() * 1e3); }
+    for _ in 0..reps {
+        let t = Instant::now();
+        proof = prove(&keys.pk, &public, &w).unwrap();
+        pt.push(t.elapsed().as_secs_f64() * 1e3);
+    }
     let mut vt = vec![];
-    for _ in 0..(reps * 10) { let t = Instant::now(); assert!(verify(&keys.vk, &public, &proof)); vt.push(t.elapsed().as_secs_f64() * 1e3); }
+    for _ in 0..(reps * 10) {
+        let t = Instant::now();
+        assert!(verify(&keys.vk, &public, &proof));
+        vt.push(t.elapsed().as_secs_f64() * 1e3);
+    }
     let mut bt = serde_json::Map::new();
     for n in [8usize, 64, 668] {
         let items: Vec<([Fr; 10], [u8; 192])> = (0..n).map(|_| (public, proof)).collect();
         let mut v = vec![];
-        for _ in 0..3 { let t = Instant::now(); assert!(batch_verify(&keys.vk, &[0u8; 32], &items)); v.push(t.elapsed().as_secs_f64() * 1e3 / n as f64); }
+        for _ in 0..3 {
+            let t = Instant::now();
+            assert!(batch_verify(&keys.vk, &[0u8; 32], &items));
+            v.push(t.elapsed().as_secs_f64() * 1e3 / n as f64);
+        }
         bt.insert(format!("n{n}_ms_per_proof"), median(v).into());
     }
     let out = serde_json::json!({

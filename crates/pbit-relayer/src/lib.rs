@@ -19,7 +19,9 @@ use bitcoin::secp256k1::{Secp256k1, SecretKey};
 use pbit_btc::publish::{reveal_output_script, reveal_vsize, CommitInfo, MAX_STANDARD_TX_WEIGHT};
 use pbit_core::encryption::{shared_secret, try_decrypt};
 use pbit_core::field::fr_to_le;
-use pbit_core::note::{commit_key_for_payload, rcm_from_rseed, rho_out, Address, Note, SpendingKey};
+use pbit_core::note::{
+    commit_key_for_payload, rcm_from_rseed, rho_out, Address, Note, SpendingKey,
+};
 use pbit_core::record::{encode_payload, Record};
 use pbit_core::Fr;
 use pbit_ledger::{Ledger, Reject};
@@ -55,7 +57,10 @@ pub fn verifiers_from_vk_bytes(vks: &[Vec<u8>]) -> Result<Vec<ProofCheck>> {
     vks.iter()
         .map(|b| {
             let vk = pbit_circuit::vk_from_bytes(b)?;
-            Ok(Box::new(move |p: &[Fr; 10], pr: &[u8; 192]| pbit_circuit::verify(&vk, p, pr)) as ProofCheck)
+            Ok(
+                Box::new(move |p: &[Fr; 10], pr: &[u8; 192]| pbit_circuit::verify(&vk, p, pr))
+                    as ProofCheck,
+            )
         })
         .collect()
 }
@@ -73,22 +78,31 @@ pub fn new_mnemonic() -> bip39::Mnemonic {
     use bitcoin::secp256k1::rand::RngCore;
     let mut entropy = [0u8; 16];
     bitcoin::secp256k1::rand::rngs::OsRng.fill_bytes(&mut entropy);
-    bip39::Mnemonic::from_entropy_in(bip39::Language::English, &entropy).expect("16 bytes of entropy")
+    bip39::Mnemonic::from_entropy_in(bip39::Language::English, &entropy)
+        .expect("16 bytes of entropy")
 }
 
 /// Parse words as `pbit` does (case and spacing tolerated, checksum enforced, 12 or 24 words).
 pub fn parse_mnemonic(words: &str) -> Result<bip39::Mnemonic> {
-    let normalized = words.split_whitespace().map(str::to_lowercase).collect::<Vec<_>>().join(" ");
+    let normalized = words
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ");
     let n = normalized.split(' ').count();
     if n != 12 && n != 24 {
         bail!("expected 12 or 24 words, got {n}");
     }
-    bip39::Mnemonic::parse_in_normalized(bip39::Language::English, &normalized).map_err(|e| anyhow!("invalid mnemonic: {e}"))
+    bip39::Mnemonic::parse_in_normalized(bip39::Language::English, &normalized)
+        .map_err(|e| anyhow!("invalid mnemonic: {e}"))
 }
 
 impl RelayerKeys {
     pub fn from_seed64(seed64: [u8; 64]) -> Self {
-        Self { sk: SpendingKey::from_seed64(&seed64), seed64 }
+        Self {
+            sk: SpendingKey::from_seed64(&seed64),
+            seed64,
+        }
     }
     /// seed64 = BIP-39 PBKDF2 with an empty passphrase (spec §3.1).
     pub fn from_mnemonic(m: &bip39::Mnemonic) -> Self {
@@ -118,7 +132,10 @@ pub enum RelayError {
     /// output 2 decrypts but its plaintext does not open cm_2 to the relayer's address
     FeeNoteMismatch,
     WrongAsset,
-    FeeTooLow { got: u64, min: u64 },
+    FeeTooLow {
+        got: u64,
+        min: u64,
+    },
     /// a nullifier of this record is already queued in another record
     DuplicateNullifier,
     /// a nullifier of this record is in a reveal of this relayer that is still in the mempool
@@ -143,8 +160,10 @@ pub struct Checked {
 
 /// Fee note check (spec §6.4 recipient check, applied by the relayer to output 2). Returns its value.
 pub fn check_fee_note(keys: &RelayerKeys, record: &Record, asset: Fr) -> Result<u64, RelayError> {
-    let shared = shared_secret(&keys.sk.ivk_enc, &record.epk).ok_or(RelayError::FeeNoteUnreadable)?;
-    let pt = try_decrypt(&shared, &record.epk, &record.ct[2], 2).ok_or(RelayError::FeeNoteUnreadable)?;
+    let shared =
+        shared_secret(&keys.sk.ivk_enc, &record.epk).ok_or(RelayError::FeeNoteUnreadable)?;
+    let pt =
+        try_decrypt(&shared, &record.epk, &record.ct[2], 2).ok_or(RelayError::FeeNoteUnreadable)?;
     if pt.asset != asset {
         return Err(RelayError::WrongAsset);
     }
@@ -173,15 +192,28 @@ pub fn check_record<L: LedgerView>(
     let record = Record::decode(bytes).map_err(|e| RelayError::Decode(e.to_string()))?;
     let fee = check_fee_note(keys, &record, ledger.asset())?;
     if fee < min_fee {
-        return Err(RelayError::FeeTooLow { got: fee, min: min_fee });
+        return Err(RelayError::FeeTooLow {
+            got: fee,
+            min: min_fee,
+        });
     }
     let height = ledger.tip_height().ok_or(RelayError::NoTip)? + 1;
-    let public = ledger.precheck(&record, height).map_err(RelayError::Ledger)?;
-    let verify = verifiers.get(record.vk_index as usize).ok_or(RelayError::UnknownVk(record.vk_index))?;
+    let public = ledger
+        .precheck(&record, height)
+        .map_err(RelayError::Ledger)?;
+    let verify = verifiers
+        .get(record.vk_index as usize)
+        .ok_or(RelayError::UnknownVk(record.vk_index))?;
     if !verify(&public, &record.proof) {
         return Err(RelayError::BadProof);
     }
-    Ok(Checked { bytes: bytes.to_vec(), record, public, fee, height })
+    Ok(Checked {
+        bytes: bytes.to_vec(),
+        record,
+        public,
+        fee,
+        height,
+    })
 }
 
 /// Minimum depth (confirmations of the anchor block, tip = 1) for a record to share an envelope with
@@ -199,7 +231,12 @@ pub fn anchor_depth(c: &Checked, tip: u32) -> u32 {
 ///   `MIN_SHARED_ANCHOR_DEPTH` deep, nullifiers disjoint, reveal within `MAX_STANDARD_TX_WEIGHT`;
 /// - then, only if `shallow_alone`, each shallower record in an envelope of its own. Otherwise
 ///   shallow records wait in the queue until they are deep enough.
-pub fn plan_envelopes(queue: &[Checked], max_batch: usize, tip: u32, shallow_alone: bool) -> Vec<Vec<usize>> {
+pub fn plan_envelopes(
+    queue: &[Checked],
+    max_batch: usize,
+    tip: u32,
+    shallow_alone: bool,
+) -> Vec<Vec<usize>> {
     let mut seen: HashSet<[u8; 32]> = HashSet::new();
     let mut shared: Vec<usize> = Vec::new();
     let mut alone: Vec<Vec<usize>> = Vec::new();
@@ -259,7 +296,11 @@ pub fn check_feerate(feerate_sat_vb: f64, min_carrier_feerate: u64) -> Result<()
 
 /// Parse a record file: raw bytes, or hex text (whitespace ignored).
 pub fn read_record_file(content: &[u8]) -> Result<Vec<u8>> {
-    let text: Vec<u8> = content.iter().copied().filter(|b| !b.is_ascii_whitespace()).collect();
+    let text: Vec<u8> = content
+        .iter()
+        .copied()
+        .filter(|b| !b.is_ascii_whitespace())
+        .collect();
     if !text.is_empty() && text.len() % 2 == 0 && text.iter().all(|b| b.is_ascii_hexdigit()) {
         return hex::decode(&text).map_err(|e| anyhow!("hex: {e}"));
     }

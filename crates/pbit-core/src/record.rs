@@ -7,7 +7,11 @@ use sha2::{Digest, Sha256};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
-pub enum Kind { Transfer = 1, Mint = 2, Burn = 3 }
+pub enum Kind {
+    Transfer = 1,
+    Mint = 2,
+    Burn = 3,
+}
 
 pub const PROOF_LEN: usize = 192;
 pub const EXPIRY_NONE: u32 = u32::MAX;
@@ -76,12 +80,20 @@ pub fn write_varint(out: &mut Vec<u8>, n: u64) {
 }
 
 /// Strict reader over a byte slice: every read is bounds-checked, varints must be minimal.
-struct Reader<'a> { b: &'a [u8], p: usize }
+struct Reader<'a> {
+    b: &'a [u8],
+    p: usize,
+}
 
 impl<'a> Reader<'a> {
-    fn new(b: &'a [u8]) -> Self { Reader { b, p: 0 } }
+    fn new(b: &'a [u8]) -> Self {
+        Reader { b, p: 0 }
+    }
     fn take(&mut self, n: usize) -> Result<&'a [u8], CoreError> {
-        let end = self.p.checked_add(n).ok_or(CoreError::Malformed("length overflow"))?;
+        let end = self
+            .p
+            .checked_add(n)
+            .ok_or(CoreError::Malformed("length overflow"))?;
         if end > self.b.len() {
             return Err(CoreError::Malformed("truncated"));
         }
@@ -92,9 +104,15 @@ impl<'a> Reader<'a> {
     fn arr<const N: usize>(&mut self) -> Result<[u8; N], CoreError> {
         Ok(self.take(N)?.try_into().expect("exact length"))
     }
-    fn u8(&mut self) -> Result<u8, CoreError> { Ok(self.take(1)?[0]) }
-    fn u32(&mut self) -> Result<u32, CoreError> { Ok(u32::from_le_bytes(self.arr()?)) }
-    fn u64(&mut self) -> Result<u64, CoreError> { Ok(u64::from_le_bytes(self.arr()?)) }
+    fn u8(&mut self) -> Result<u8, CoreError> {
+        Ok(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Result<u32, CoreError> {
+        Ok(u32::from_le_bytes(self.arr()?))
+    }
+    fn u64(&mut self) -> Result<u64, CoreError> {
+        Ok(u64::from_le_bytes(self.arr()?))
+    }
     fn varint(&mut self) -> Result<u64, CoreError> {
         let first = self.u8()?;
         let (v, min) = match first {
@@ -115,8 +133,12 @@ impl<'a> Reader<'a> {
         }
         self.take(n as usize)
     }
-    fn fr(&mut self) -> Result<Fr, CoreError> { fr_from_le_canonical(&self.arr()?) }
-    fn done(&self) -> bool { self.p == self.b.len() }
+    fn fr(&mut self) -> Result<Fr, CoreError> {
+        fr_from_le_canonical(&self.arr()?)
+    }
+    fn done(&self) -> bool {
+        self.p == self.b.len()
+    }
 }
 
 fn write_varbytes(out: &mut Vec<u8>, b: &[u8]) {
@@ -129,8 +151,10 @@ fn write_varbytes(out: &mut Vec<u8>, b: &[u8]) {
 pub fn check_proof_points(proof: &[u8; PROOF_LEN]) -> Result<(), CoreError> {
     use ark_bls12_381::{G1Affine, G2Affine};
     let a = G1Affine::deserialize_compressed(&proof[0..48]).map_err(|_| CoreError::InvalidPoint)?;
-    let b = G2Affine::deserialize_compressed(&proof[48..144]).map_err(|_| CoreError::InvalidPoint)?;
-    let c = G1Affine::deserialize_compressed(&proof[144..192]).map_err(|_| CoreError::InvalidPoint)?;
+    let b =
+        G2Affine::deserialize_compressed(&proof[48..144]).map_err(|_| CoreError::InvalidPoint)?;
+    let c =
+        G1Affine::deserialize_compressed(&proof[144..192]).map_err(|_| CoreError::InvalidPoint)?;
     // spec 0.4 V2 (Δ4): the point at infinity is rejected too
     if a == G1Affine::identity() || b == G2Affine::identity() || c == G1Affine::identity() {
         return Err(CoreError::InvalidPoint);
@@ -139,7 +163,9 @@ pub fn check_proof_points(proof: &[u8; PROOF_LEN]) -> Result<(), CoreError> {
 }
 
 fn check_epk(epk: &[u8; 33]) -> Result<(), CoreError> {
-    bitcoin::secp256k1::PublicKey::from_slice(epk).map(|_| ()).map_err(|_| CoreError::InvalidPoint)
+    bitcoin::secp256k1::PublicKey::from_slice(epk)
+        .map(|_| ())
+        .map_err(|_| CoreError::InvalidPoint)
 }
 
 impl Record {
@@ -198,7 +224,8 @@ impl Record {
         let ct = [r.arr::<CT_LEN>()?, r.arr::<CT_LEN>()?, r.arr::<CT_LEN>()?];
         let proof: [u8; PROOF_LEN] = r.arr()?;
         debug_assert_eq!(r.p, FIXED_LEN);
-        let (mut v_pub_in, mut v_pub_out, mut issuer_sig, mut dest) = (0u64, 0u64, None, Vec::new());
+        let (mut v_pub_in, mut v_pub_out, mut issuer_sig, mut dest) =
+            (0u64, 0u64, None, Vec::new());
         match kind {
             Kind::Transfer => {}
             Kind::Mint => {
@@ -217,14 +244,34 @@ impl Record {
         check_epk(&epk)?;
         check_proof_points(&proof)?;
         Ok(Record {
-            record_version, kind, vk_index, anchor_height, expiry_height, nf, cm, epk, ct, proof,
-            v_pub_in, v_pub_out, issuer_sig, dest, memo,
+            record_version,
+            kind,
+            vk_index,
+            anchor_height,
+            expiry_height,
+            nf,
+            cm,
+            epk,
+            ct,
+            proof,
+            v_pub_in,
+            v_pub_out,
+            issuer_sig,
+            dest,
+            memo,
         })
     }
 
     /// Message M (spec §6.3).
-    pub fn message_m(&self, magic: &[u8; 4], vk_id: &[u8; 32], anchor_block_hash: &[u8; 32]) -> Vec<u8> {
-        let mut m = Vec::with_capacity(4 + 2 + 32 + 4 + 32 + 4 + 33 + 3 * CT_LEN + 16 + self.dest.len() + self.memo.len());
+    pub fn message_m(
+        &self,
+        magic: &[u8; 4],
+        vk_id: &[u8; 32],
+        anchor_block_hash: &[u8; 32],
+    ) -> Vec<u8> {
+        let mut m = Vec::with_capacity(
+            4 + 2 + 32 + 4 + 32 + 4 + 33 + 3 * CT_LEN + 16 + self.dest.len() + self.memo.len(),
+        );
         m.extend_from_slice(magic);
         m.push(self.record_version);
         m.push(self.kind as u8);
@@ -264,8 +311,16 @@ impl Record {
             Kind::Mint | Kind::Burn => asset,
         };
         [
-            anchor, self.nf[0], self.nf[1], self.cm[0], self.cm[1], self.cm[2],
-            fr_from_u64(self.v_pub_in), fr_from_u64(self.v_pub_out), asset_pub, ext_hash,
+            anchor,
+            self.nf[0],
+            self.nf[1],
+            self.cm[0],
+            self.cm[1],
+            self.cm[2],
+            fr_from_u64(self.v_pub_in),
+            fr_from_u64(self.v_pub_out),
+            asset_pub,
+            ext_hash,
         ]
     }
 
@@ -348,8 +403,16 @@ pub(crate) mod tests {
             proof: generator_proof(),
             v_pub_in: if kind == Kind::Mint { 100 } else { 0 },
             v_pub_out: if kind == Kind::Burn { 25 } else { 0 },
-            issuer_sig: if kind == Kind::Mint { Some([0x55; 64]) } else { None },
-            dest: if kind == Kind::Burn { vec![0x00, 0x14, 0x77] } else { vec![] },
+            issuer_sig: if kind == Kind::Mint {
+                Some([0x55; 64])
+            } else {
+                None
+            },
+            dest: if kind == Kind::Burn {
+                vec![0x00, 0x14, 0x77]
+            } else {
+                vec![]
+            },
             memo: vec![],
         }
     }
@@ -372,10 +435,16 @@ pub(crate) mod tests {
     #[test]
     fn rejects() {
         let enc = sample(Kind::Transfer).encode();
-        assert_eq!(Record::decode(&enc[..enc.len() - 1]), Err(CoreError::Malformed("truncated")));
+        assert_eq!(
+            Record::decode(&enc[..enc.len() - 1]),
+            Err(CoreError::Malformed("truncated"))
+        );
         let mut t = enc.clone();
         t.push(0);
-        assert_eq!(Record::decode(&t), Err(CoreError::Malformed("trailing bytes")));
+        assert_eq!(
+            Record::decode(&t),
+            Err(CoreError::Malformed("trailing bytes"))
+        );
         let mut t = enc.clone();
         t[1] = 9;
         assert_eq!(Record::decode(&t), Err(CoreError::Unsupported));
@@ -396,7 +465,10 @@ pub(crate) mod tests {
         // non-minimal memo varint: 0xfd 0x00 0x00 instead of 0x00
         let mut t = enc[..enc.len() - 1].to_vec();
         t.extend_from_slice(&[0xfd, 0x00, 0x00]);
-        assert_eq!(Record::decode(&t), Err(CoreError::Malformed("non-minimal varint")));
+        assert_eq!(
+            Record::decode(&t),
+            Err(CoreError::Malformed("non-minimal varint"))
+        );
         // epk not on the curve (x = 5 has no point with prefix 0x02 on secp256k1? check both ways)
         let mut t = enc.clone();
         t[OFF_EPK] = 0x04;
@@ -408,36 +480,56 @@ pub(crate) mod tests {
         // proof point at infinity (valid encoding, rejected by V2 since spec 0.4)
         let mut t = enc.clone();
         let mut inf = Vec::new();
-        ark_bls12_381::G1Affine::identity().serialize_compressed(&mut inf).unwrap();
+        ark_bls12_381::G1Affine::identity()
+            .serialize_compressed(&mut inf)
+            .unwrap();
         t[OFF_PROOF..OFF_PROOF + 48].copy_from_slice(&inf);
         assert_eq!(Record::decode(&t), Err(CoreError::InvalidPoint));
         // memo too long
         let mut r = sample(Kind::Transfer);
         r.memo = vec![0; MAX_MEMO + 1];
-        assert_eq!(Record::decode(&r.encode()), Err(CoreError::Malformed("varbytes too long")));
+        assert_eq!(
+            Record::decode(&r.encode()),
+            Err(CoreError::Malformed("varbytes too long"))
+        );
         // burn dest too long
         let mut r = sample(Kind::Burn);
         r.dest = vec![0; MAX_DEST + 1];
-        assert_eq!(Record::decode(&r.encode()), Err(CoreError::Malformed("varbytes too long")));
+        assert_eq!(
+            Record::decode(&r.encode()),
+            Err(CoreError::Malformed("varbytes too long"))
+        );
     }
 
     #[test]
     fn message_m_layout() {
         let r = sample(Kind::Burn);
         let m = r.message_m(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32]);
-        assert_eq!(m.len(), 4 + 1 + 1 + 32 + 4 + 32 + 4 + 33 + 3 * CT_LEN + 8 + 1 + 3 + 1);
+        assert_eq!(
+            m.len(),
+            4 + 1 + 1 + 32 + 4 + 32 + 4 + 33 + 3 * CT_LEN + 8 + 1 + 3 + 1
+        );
         assert_eq!(&m[0..4], &crate::MAGIC_REGTEST);
         // every byte of M changes ext_hash
         let e0 = r.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32]);
         let mut r2 = r.clone();
         r2.ct[2][88] ^= 1;
-        assert_ne!(e0, r2.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32]));
-        assert_ne!(e0, r.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[8u8; 32]));
+        assert_ne!(
+            e0,
+            r2.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32])
+        );
+        assert_ne!(
+            e0,
+            r.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[8u8; 32])
+        );
         // fields outside M (nf, cm, proof, vk_index, issuer_sig) do not change ext_hash
         let mut r3 = r.clone();
         r3.vk_index = 3;
         r3.nf[0] = fr_from_u64(99);
-        assert_eq!(e0, r3.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32]));
+        assert_eq!(
+            e0,
+            r3.ext_hash(&crate::MAGIC_REGTEST, &[7u8; 32], &[9u8; 32])
+        );
     }
 
     #[test]
@@ -460,29 +552,56 @@ pub(crate) mod tests {
             let p = e.unwrap().path();
             let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
             if let Some(mj) = v.get("manifest_canonical").and_then(|x| x.as_str()) {
-                let m = crate::manifest::Manifest::from_canonical_json(mj).expect("canonical manifest vector");
+                let m = crate::manifest::Manifest::from_canonical_json(mj)
+                    .expect("canonical manifest vector");
                 assert_eq!(m.canonical_json(), mj);
-                assert_eq!(hex::encode(Sha256::digest(mj.as_bytes())), v["sha256"].as_str().unwrap());
+                assert_eq!(
+                    hex::encode(Sha256::digest(mj.as_bytes())),
+                    v["sha256"].as_str().unwrap()
+                );
                 continue;
             }
             let Some(rh) = v.get("record_hex") else {
                 let pl = hex::decode(v["payload_hex"].as_str().unwrap()).unwrap();
-                assert_eq!(decode_payload(&pl).unwrap().len() as u64, v["records"].as_u64().unwrap());
+                assert_eq!(
+                    decode_payload(&pl).unwrap().len() as u64,
+                    v["records"].as_u64().unwrap()
+                );
                 continue;
             };
             let bytes = hex::decode(rh.as_str().unwrap()).unwrap();
             match v["expect"].as_str().unwrap() {
                 "ok" => {
-                    let r = Record::decode(&bytes).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+                    let r =
+                        Record::decode(&bytes).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
                     assert_eq!(r.encode(), bytes);
                     let mi = &v["m_inputs"];
-                    let h = |k: &str| -> [u8; 32] { hex::decode(mi[k].as_str().unwrap()).unwrap().try_into().unwrap() };
-                    let magic: [u8; 4] = hex::decode(mi["magic"].as_str().unwrap()).unwrap().try_into().unwrap();
+                    let h = |k: &str| -> [u8; 32] {
+                        hex::decode(mi[k].as_str().unwrap())
+                            .unwrap()
+                            .try_into()
+                            .unwrap()
+                    };
+                    let magic: [u8; 4] = hex::decode(mi["magic"].as_str().unwrap())
+                        .unwrap()
+                        .try_into()
+                        .unwrap();
                     let (vk, ah) = (h("vk_id"), h("anchor_block_hash_internal"));
-                    assert_eq!(hex::encode(r.message_m(&magic, &vk, &ah)), v["m_hex"].as_str().unwrap());
-                    assert_eq!(hex::encode(fr_to_le(&r.ext_hash(&magic, &vk, &ah))), v["ext_hash_le"].as_str().unwrap());
+                    assert_eq!(
+                        hex::encode(r.message_m(&magic, &vk, &ah)),
+                        v["m_hex"].as_str().unwrap()
+                    );
+                    assert_eq!(
+                        hex::encode(fr_to_le(&r.ext_hash(&magic, &vk, &ah))),
+                        v["ext_hash_le"].as_str().unwrap()
+                    );
                 }
-                _ => assert_eq!(Record::decode(&bytes).unwrap_err().to_string(), v["error"].as_str().unwrap(), "{}", p.display()),
+                _ => assert_eq!(
+                    Record::decode(&bytes).unwrap_err().to_string(),
+                    v["error"].as_str().unwrap(),
+                    "{}",
+                    p.display()
+                ),
             }
             n += 1;
         }
@@ -500,8 +619,14 @@ pub(crate) mod tests {
         assert!(decode_payload(&p[..p.len() - 1]).is_err());
         let mut t = p.clone();
         t.push(0);
-        assert_eq!(decode_payload(&t), Err(CoreError::Malformed("trailing bytes")));
-        assert_eq!(decode_payload(&[0xfd, 0x01, 0x00]), Err(CoreError::Malformed("non-minimal varint")));
+        assert_eq!(
+            decode_payload(&t),
+            Err(CoreError::Malformed("trailing bytes"))
+        );
+        assert_eq!(
+            decode_payload(&[0xfd, 0x01, 0x00]),
+            Err(CoreError::Malformed("non-minimal varint"))
+        );
         assert_eq!(decode_payload(&[0x00]).unwrap(), Vec::<Vec<u8>>::new());
     }
 }

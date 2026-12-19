@@ -9,10 +9,10 @@ pub mod verify;
 use crate::chain::{extract_envelopes, BlockData, CarrierTx, ChainSource, Rpc};
 use crate::verify::{Groth16Verifier, ProofVerifier};
 use ark_bls12_381::Bls12_381;
-use pbit_circuit::VerifyingKey;
 use bitcoin::hashes::Hash;
 use bitcoin::secp256k1::{schnorr, Message, Secp256k1, VerifyOnly, XOnlyPublicKey};
 use bitcoin::{BlockHash, Txid};
+use pbit_circuit::VerifyingKey;
 use pbit_core::field::{fr_from_le_canonical, fr_to_le};
 use pbit_core::manifest::Manifest;
 use pbit_core::merkle::Tree;
@@ -26,7 +26,11 @@ use std::path::Path;
 /// `(txid, input_index, record_index)` (spec §7.1). `index == u32::MAX` names a whole envelope whose
 /// payload framing could not be decoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct RecordId { pub txid: Txid, pub input: u32, pub index: u32 }
+pub struct RecordId {
+    pub txid: Txid,
+    pub input: u32,
+    pub index: u32,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Reject {
@@ -63,7 +67,11 @@ pub enum Reject {
 }
 
 #[derive(Clone, Debug, Serialize)]
-pub struct BlockReport { pub height: u32, pub accepted: Vec<RecordId>, pub rejected: Vec<(RecordId, Reject)> }
+pub struct BlockReport {
+    pub height: u32,
+    pub accepted: Vec<RecordId>,
+    pub rejected: Vec<(RecordId, Reject)>,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppliedRecord {
@@ -78,7 +86,11 @@ pub struct AppliedRecord {
 /// `halted = Some((h, reason))`: block `h` (or its prevouts) could not be obtained or did not connect;
 /// the ledger stopped at `h − 1` (spec 0.7 §8.5.7) and a later sync resumes from there.
 #[derive(Clone, Debug, Serialize)]
-pub struct SyncReport { pub rolled_back: u32, pub blocks: Vec<BlockReport>, pub halted: Option<(u32, String)> }
+pub struct SyncReport {
+    pub rolled_back: u32,
+    pub blocks: Vec<BlockReport>,
+    pub halted: Option<(u32, String)>,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum LedgerError {
@@ -93,7 +105,13 @@ pub enum LedgerError {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-struct Undo { nfs_added: Vec<String>, leaves_before: u64, minted_before: u64, burned_before: u64, records_before: usize }
+struct Undo {
+    nfs_added: Vec<String>,
+    leaves_before: u64,
+    minted_before: u64,
+    burned_before: u64,
+    records_before: usize,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct BlockMeta {
@@ -111,10 +129,19 @@ struct BlockMeta {
 }
 
 /// A record that passed V0–V6, waiting for the batch proof check of its carrier transaction.
-struct Checked { id: RecordId, record: Record, public: [Fr; 10] }
+struct Checked {
+    id: RecordId,
+    record: Record,
+    public: [Fr; 10],
+}
 
 #[derive(Default)]
-struct Staged { items: Vec<Checked>, nfs: HashSet<[u8; 32]>, minted: u128, burned: u128 }
+struct Staged {
+    items: Vec<Checked>,
+    nfs: HashSet<[u8; 32]>,
+    minted: u128,
+    burned: u128,
+}
 
 pub struct Ledger {
     manifest: Manifest,
@@ -142,25 +169,47 @@ pub fn poseidon_params_sha256() -> [u8; 32] {
     Sha256::digest(format!("{}\n", pbit_core::poseidon::export_params_json())).into()
 }
 
-fn hex_fr(x: &Fr) -> String { hex::encode(fr_to_le(x)) }
-fn hex32(s: &str) -> [u8; 32] { hex::decode(s).ok().and_then(|v| v.try_into().ok()).expect("own state: 32-byte hex") }
+fn hex_fr(x: &Fr) -> String {
+    hex::encode(fr_to_le(x))
+}
+fn hex32(s: &str) -> [u8; 32] {
+    hex::decode(s)
+        .ok()
+        .and_then(|v| v.try_into().ok())
+        .expect("own state: 32-byte hex")
+}
 fn fr_hex(s: &str) -> Result<Fr, LedgerError> {
-    let b: [u8; 32] = hex::decode(s).ok().and_then(|v| v.try_into().ok()).ok_or_else(|| LedgerError::State("field hex".into()))?;
+    let b: [u8; 32] = hex::decode(s)
+        .ok()
+        .and_then(|v| v.try_into().ok())
+        .ok_or_else(|| LedgerError::State("field hex".into()))?;
     fr_from_le_canonical(&b).map_err(|_| LedgerError::State("non-canonical field element".into()))
 }
 
 impl Ledger {
-    pub fn new(manifest: Manifest, manifest_id: [u8; 36], vks: Vec<VerifyingKey<Bls12_381>>) -> Self {
+    pub fn new(
+        manifest: Manifest,
+        manifest_id: [u8; 36],
+        vks: Vec<VerifyingKey<Bls12_381>>,
+    ) -> Self {
         Self::try_new(manifest, manifest_id, vks).expect("valid manifest and verifying keys")
     }
 
     /// Checks the manifest (regtest, protocol, version, issuer key) and that every VK hashes to the
     /// `vk_sha256` pinned in the manifest.
-    pub fn try_new(manifest: Manifest, manifest_id: [u8; 36], vks: Vec<VerifyingKey<Bls12_381>>) -> Result<Self, LedgerError> {
+    pub fn try_new(
+        manifest: Manifest,
+        manifest_id: [u8; 36],
+        vks: Vec<VerifyingKey<Bls12_381>>,
+    ) -> Result<Self, LedgerError> {
         for (i, vk) in vks.iter().enumerate() {
-            let pinned = manifest.vk_sha256(i as u8).map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}")))?;
+            let pinned = manifest
+                .vk_sha256(i as u8)
+                .map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}")))?;
             if pbit_circuit::vk_id(vk) != pinned {
-                return Err(LedgerError::Manifest(format!("vk {i} does not match vk_sha256 in the manifest")));
+                return Err(LedgerError::Manifest(format!(
+                    "vk {i} does not match vk_sha256 in the manifest"
+                )));
             }
         }
         Self::with_verifier(manifest, manifest_id, Box::new(Groth16Verifier::new(vks)))
@@ -169,10 +218,15 @@ impl Ledger {
     /// Constructor with the manifest pin (spec §9, A REVIEW-of-C-code C1): `manifest_json` must be the
     /// canonical manifest text whose SHA256 equals `expected_sha256`, the value the client was configured
     /// with. Any other manifest (for example one published by another issuer) is refused.
-    pub fn try_new_pinned(manifest_json: &str, expected_sha256: &[u8; 32], manifest_id: [u8; 36],
-                          vks: Vec<VerifyingKey<Bls12_381>>) -> Result<Self, LedgerError> {
+    pub fn try_new_pinned(
+        manifest_json: &str,
+        expected_sha256: &[u8; 32],
+        manifest_id: [u8; 36],
+        vks: Vec<VerifyingKey<Bls12_381>>,
+    ) -> Result<Self, LedgerError> {
         check_manifest_pin(manifest_json, expected_sha256)?;
-        let m = Manifest::from_canonical_json(manifest_json).map_err(|e| LedgerError::Manifest(e.to_string()))?;
+        let m = Manifest::from_canonical_json(manifest_json)
+            .map_err(|e| LedgerError::Manifest(e.to_string()))?;
         Self::try_new(m, manifest_id, vks)
     }
 
@@ -180,64 +234,117 @@ impl Ledger {
     pub fn load_pinned(path: &Path, expected_sha256: &[u8; 32]) -> anyhow::Result<Self> {
         let l = Self::load(path)?;
         if &l.manifest_sha256() != expected_sha256 {
-            anyhow::bail!("state file manifest does not match the configured manifest SHA256 (spec §9 pin)");
+            anyhow::bail!(
+                "state file manifest does not match the configured manifest SHA256 (spec §9 pin)"
+            );
         }
         Ok(l)
     }
 
     /// SHA256 of the canonical manifest JSON (the bytes of the manifest inscription, spec §9).
-    pub fn manifest_sha256(&self) -> [u8; 32] { Sha256::digest(self.manifest.canonical_json().as_bytes()).into() }
+    pub fn manifest_sha256(&self) -> [u8; 32] {
+        Sha256::digest(self.manifest.canonical_json().as_bytes()).into()
+    }
 
     /// Constructor with an explicit verifier. The public `new` uses the Groth16 verifier; other
     /// verifiers are for rule tests that do not exercise the proof system.
-    pub fn with_verifier(manifest: Manifest, manifest_id: [u8; 36], verifier: Box<dyn ProofVerifier>) -> Result<Self, LedgerError> {
+    pub fn with_verifier(
+        manifest: Manifest,
+        manifest_id: [u8; 36],
+        verifier: Box<dyn ProofVerifier>,
+    ) -> Result<Self, LedgerError> {
         let m = |s: &str| LedgerError::Manifest(s.into());
-        if manifest.network != "regtest" { return Err(m("only network = regtest is defined")); }
-        if manifest.protocol != "PBIT" || manifest.version != 0 { return Err(m("protocol PBIT version 0 expected")); }
-        if manifest.asset.supply_cap > 1u64 << 63 { return Err(m("supply_cap must be <= 2^63 (spec 0.7 §8.5.6)")); }
-        if manifest.vks.len() != verifier.num_vks() { return Err(m("number of verifying keys differs from the manifest")); }
+        if manifest.network != "regtest" {
+            return Err(m("only network = regtest is defined"));
+        }
+        if manifest.protocol != "PBIT" || manifest.version != 0 {
+            return Err(m("protocol PBIT version 0 expected"));
+        }
+        if manifest.asset.supply_cap > 1u64 << 63 {
+            return Err(m("supply_cap must be <= 2^63 (spec 0.7 §8.5.6)"));
+        }
+        if manifest.vks.len() != verifier.num_vks() {
+            return Err(m("number of verifying keys differs from the manifest"));
+        }
         // spec 0.5 §9 (D B3): the Poseidon parameters compiled into this client must be the pinned ones
         if manifest.poseidon_params_sha256 != hex::encode(poseidon_params_sha256()) {
-            return Err(m("poseidon_params_sha256 does not match this client's Poseidon parameters"));
+            return Err(m(
+                "poseidon_params_sha256 does not match this client's Poseidon parameters",
+            ));
         }
         let vk_ids = (0..manifest.vks.len() as u8)
-            .map(|i| manifest.vk_sha256(i).map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}"))))
+            .map(|i| {
+                manifest
+                    .vk_sha256(i)
+                    .map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}")))
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let ix = manifest.issuer_xonly().map_err(|_| m("issuer_xonly"))?;
-        let issuer = XOnlyPublicKey::from_slice(&ix).map_err(|_| m("issuer_xonly is not a valid x-only key"))?;
+        let issuer = XOnlyPublicKey::from_slice(&ix)
+            .map_err(|_| m("issuer_xonly is not a valid x-only key"))?;
         let asset = pbit_core::note::asset_from_manifest_id(&manifest_id);
         Ok(Ledger {
-            manifest, manifest_id, asset, vk_ids, issuer, verifier,
+            manifest,
+            manifest_id,
+            asset,
+            vk_ids,
+            issuer,
+            verifier,
             secp: Secp256k1::verification_only(),
-            tree: Tree::new(), nullifiers: BTreeSet::new(), minted: 0, burned: 0, blocks: Vec::new(), records: Vec::new(),
+            tree: Tree::new(),
+            nullifiers: BTreeSet::new(),
+            minted: 0,
+            burned: 0,
+            blocks: Vec::new(),
+            records: Vec::new(),
         })
     }
 
     /// First height the ledger tracks: activation − 1, so that a record in the activation block can
     /// anchor on the (empty) root of the block before it.
-    pub fn start_height(&self) -> u32 { self.manifest.activation_height.saturating_sub(1) }
-    pub fn manifest(&self) -> &Manifest { &self.manifest }
-    pub fn asset(&self) -> Fr { self.asset }
-    pub fn minted(&self) -> u64 { self.minted }
-    pub fn burned(&self) -> u64 { self.burned }
-    pub fn supply(&self) -> u64 { self.minted - self.burned }
-    pub fn num_nullifiers(&self) -> usize { self.nullifiers.len() }
+    pub fn start_height(&self) -> u32 {
+        self.manifest.activation_height.saturating_sub(1)
+    }
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+    pub fn asset(&self) -> Fr {
+        self.asset
+    }
+    pub fn minted(&self) -> u64 {
+        self.minted
+    }
+    pub fn burned(&self) -> u64 {
+        self.burned
+    }
+    pub fn supply(&self) -> u64 {
+        self.minted - self.burned
+    }
+    pub fn num_nullifiers(&self) -> usize {
+        self.nullifiers.len()
+    }
 
     fn idx(&self, h: u32) -> Option<usize> {
         let i = h.checked_sub(self.start_height())? as usize;
         (i < self.blocks.len()).then_some(i)
     }
 
-    pub fn tip(&self) -> Option<(u32, BlockHash)> { self.blocks.last().map(|b| (b.height, b.hash)) }
+    pub fn tip(&self) -> Option<(u32, BlockHash)> {
+        self.blocks.last().map(|b| (b.height, b.hash))
+    }
 
     pub fn root_at(&self, h: u32) -> Option<(Fr, BlockHash)> {
         let b = &self.blocks[self.idx(h)?];
         Some((fr_hex(&b.root).expect("own state"), b.hash))
     }
 
-    pub fn tree(&self) -> &Tree { &self.tree }
+    pub fn tree(&self) -> &Tree {
+        &self.tree
+    }
 
-    pub fn is_spent(&self, nf: &Fr) -> bool { self.nullifiers.contains(&fr_to_le(nf)) }
+    pub fn is_spent(&self, nf: &Fr) -> bool {
+        self.nullifiers.contains(&fr_to_le(nf))
+    }
 
     pub fn records_since(&self, h: u32) -> impl Iterator<Item = &AppliedRecord> {
         let start = self.records.partition_point(|r| r.height < h);
@@ -246,7 +353,10 @@ impl Ledger {
 
     /// Spec 0.5 §8.4 digest at the tip (all zeros before the first block).
     pub fn state_digest(&self) -> [u8; 32] {
-        self.blocks.last().map(|b| hex32(&b.digest)).unwrap_or([0; 32])
+        self.blocks
+            .last()
+            .map(|b| hex32(&b.digest))
+            .unwrap_or([0; 32])
     }
 
     /// Digest recorded at the end of block h, if h is on the ledger's active chain.
@@ -256,7 +366,10 @@ impl Ledger {
 
     /// (height, block hash, digest) for every block tracked, for comparison with the second reader.
     pub fn digests(&self) -> Vec<(u32, BlockHash, [u8; 32])> {
-        self.blocks.iter().map(|b| (b.height, b.hash, hex32(&b.digest))).collect()
+        self.blocks
+            .iter()
+            .map(|b| (b.height, b.hash, hex32(&b.digest)))
+            .collect()
     }
 
     /// nf_acc(h) = SHA256("PBIT/v0/nfacc" ‖ nf_acc(h−1) ‖ nullifiers inserted in block h, as 32-byte LE
@@ -265,7 +378,11 @@ impl Ledger {
         if height + 1 == self.manifest.activation_height {
             return [0; 32];
         }
-        let prev = self.blocks.last().map(|b| hex32(&b.nf_acc)).unwrap_or([0; 32]);
+        let prev = self
+            .blocks
+            .last()
+            .map(|b| hex32(&b.nf_acc))
+            .unwrap_or([0; 32]);
         inserted.sort_unstable();
         let mut h = Sha256::new();
         h.update(DOMAIN_NFACC);
@@ -292,7 +409,8 @@ impl Ledger {
     // ------------------------------------------------------------------ block application
 
     pub fn apply_block(&mut self, b: &BlockData) -> BlockReport {
-        self.try_apply_block(b).expect("block connects to the ledger chain")
+        self.try_apply_block(b)
+            .expect("block connects to the ledger chain")
     }
 
     /// Applies the next block. A block whose parent is an earlier block of the ledger's chain is a
@@ -303,7 +421,10 @@ impl Ledger {
             None => return Err(LedgerError::NotConnected { height: b.height }),
             Some((h, hash)) if b.height == h + 1 && b.prev == hash => {}
             Some(_) => {
-                let parent = b.height.checked_sub(1).and_then(|p| self.idx(p).map(|i| (p, i)));
+                let parent = b
+                    .height
+                    .checked_sub(1)
+                    .and_then(|p| self.idx(p).map(|i| (p, i)));
                 match parent {
                     Some((p, i)) if self.blocks[i].hash == b.prev => self.rollback_to(p),
                     _ => return Err(LedgerError::NotConnected { height: b.height }),
@@ -312,13 +433,27 @@ impl Ledger {
         }
         // §8.5.7: without the prevouts of every transaction the fee floor and the input filter cannot be
         // evaluated; refuse the block before touching any state
-        if let Some(t) = b.txs.iter().find(|t| !t.tx.is_coinbase() && t.prevouts.len() != t.tx.input.len()) {
-            return Err(LedgerError::MissingData { height: b.height, index: t.index_in_block });
+        if let Some(t) = b
+            .txs
+            .iter()
+            .find(|t| !t.tx.is_coinbase() && t.prevouts.len() != t.tx.input.len())
+        {
+            return Err(LedgerError::MissingData {
+                height: b.height,
+                index: t.index_in_block,
+            });
         }
-        let mut report = BlockReport { height: b.height, accepted: vec![], rejected: vec![] };
+        let mut report = BlockReport {
+            height: b.height,
+            accepted: vec![],
+            rejected: vec![],
+        };
         let mut undo = Undo {
-            nfs_added: vec![], leaves_before: self.tree.len(), minted_before: self.minted,
-            burned_before: self.burned, records_before: self.records.len(),
+            nfs_added: vec![],
+            leaves_before: self.tree.len(),
+            minted_before: self.minted,
+            burned_before: self.burned,
+            records_before: self.records.len(),
         };
         let mut txs: Vec<&CarrierTx> = b.txs.iter().collect();
         txs.sort_by_key(|t| t.index_in_block);
@@ -329,13 +464,27 @@ impl Ledger {
         let nf_acc = self.next_nf_acc(b.height, inserted);
         let digest = self.compute_digest(b.height, &nf_acc);
         self.blocks.push(BlockMeta {
-            height: b.height, hash: b.hash, prev: b.prev, root: hex_fr(&self.tree.root()), leaf_count: self.tree.len(),
-            minted: self.minted, burned: self.burned, nf_acc: hex::encode(nf_acc), digest: hex::encode(digest), undo,
+            height: b.height,
+            hash: b.hash,
+            prev: b.prev,
+            root: hex_fr(&self.tree.root()),
+            leaf_count: self.tree.len(),
+            minted: self.minted,
+            burned: self.burned,
+            nf_acc: hex::encode(nf_acc),
+            digest: hex::encode(digest),
+            undo,
         });
         Ok(report)
     }
 
-    fn apply_tx(&mut self, height: u32, ctx: &CarrierTx, report: &mut BlockReport, undo: &mut Undo) {
+    fn apply_tx(
+        &mut self,
+        height: u32,
+        ctx: &CarrierTx,
+        report: &mut BlockReport,
+        undo: &mut Undo,
+    ) {
         let envelopes = extract_envelopes(&ctx.tx, &ctx.prevouts); // spec 0.7 §7.1: taproot script-path inputs only
         if envelopes.is_empty() {
             return;
@@ -345,18 +494,47 @@ impl Ledger {
         let mut envs: Vec<Vec<(RecordId, Vec<u8>)>> = Vec::new();
         for (input, payload) in envelopes {
             match decode_payload(&payload) {
-                Ok(recs) => envs.push(recs.into_iter().enumerate().map(|(k, r)| (RecordId { txid, input, index: k as u32 }, r)).collect()),
-                Err(e) => report.rejected.push((RecordId { txid, input, index: u32::MAX }, Reject::Framing(e.to_string()))),
+                Ok(recs) => envs.push(
+                    recs.into_iter()
+                        .enumerate()
+                        .map(|(k, r)| {
+                            (
+                                RecordId {
+                                    txid,
+                                    input,
+                                    index: k as u32,
+                                },
+                                r,
+                            )
+                        })
+                        .collect(),
+                ),
+                Err(e) => report.rejected.push((
+                    RecordId {
+                        txid,
+                        input,
+                        index: u32::MAX,
+                    },
+                    Reject::Framing(e.to_string()),
+                )),
             }
         }
         // V-1: fee floor of the carrier, before decoding any record
         if (ctx.fee_sat as u128) < self.manifest.min_carrier_feerate as u128 * ctx.vsize as u128 {
-            report.rejected.extend(envs.into_iter().flatten().map(|(id, _)| (id, Reject::FeeFloor)));
+            report.rejected.extend(
+                envs.into_iter()
+                    .flatten()
+                    .map(|(id, _)| (id, Reject::FeeFloor)),
+            );
             return;
         }
         // V0
         if self.check_active(height).is_err() {
-            report.rejected.extend(envs.into_iter().flatten().map(|(id, _)| (id, Reject::NotActive)));
+            report.rejected.extend(
+                envs.into_iter()
+                    .flatten()
+                    .map(|(id, _)| (id, Reject::NotActive)),
+            );
             return;
         }
         // Spec 0.7 §8.2.3: the all-or-nothing unit is the envelope (one input). Each envelope is staged
@@ -383,11 +561,19 @@ impl Ledger {
             vk_indices.sort_unstable();
             vk_indices.dedup();
             let ok = vk_indices.into_iter().all(|vi| {
-                let batch: Vec<verify::Item> = staged.items.iter().filter(|c| c.record.vk_index == vi).map(|c| (c.public, c.record.proof)).collect();
-                self.verifier.batch_verify(vi, &txid.to_byte_array(), &batch)
+                let batch: Vec<verify::Item> = staged
+                    .items
+                    .iter()
+                    .filter(|c| c.record.vk_index == vi)
+                    .map(|c| (c.public, c.record.proof))
+                    .collect();
+                self.verifier
+                    .batch_verify(vi, &txid.to_byte_array(), &batch)
             });
             if !ok {
-                report.rejected.extend(staged.items.into_iter().map(|c| (c.id, Reject::BatchProof)));
+                report
+                    .rejected
+                    .extend(staged.items.into_iter().map(|c| (c.id, Reject::BatchProof)));
                 continue;
             }
             // V8: commit this envelope
@@ -397,18 +583,33 @@ impl Ledger {
                     self.nullifiers.insert(k);
                     undo.nfs_added.push(hex::encode(k));
                 }
-                let cm_positions = [self.tree.append(c.record.cm[0]), self.tree.append(c.record.cm[1]), self.tree.append(c.record.cm[2])];
+                let cm_positions = [
+                    self.tree.append(c.record.cm[0]),
+                    self.tree.append(c.record.cm[1]),
+                    self.tree.append(c.record.cm[2]),
+                ];
                 // bounded by supply_cap <= 2^63 (checked in V5), so no u64 overflow
                 self.minted += c.record.v_pub_in;
                 self.burned += c.record.v_pub_out;
                 report.accepted.push(c.id);
-                self.records.push(AppliedRecord { height, txid: c.id.txid, input: c.id.input, index: c.id.index, record: c.record, cm_positions });
+                self.records.push(AppliedRecord {
+                    height,
+                    txid: c.id.txid,
+                    input: c.id.input,
+                    index: c.id.index,
+                    record: c.record,
+                    cm_positions,
+                });
             }
         }
     }
 
     fn check_active(&self, height: u32) -> Result<(), Reject> {
-        if height < self.manifest.activation_height { Err(Reject::NotActive) } else { Ok(()) }
+        if height < self.manifest.activation_height {
+            Err(Reject::NotActive)
+        } else {
+            Ok(())
+        }
     }
 
     /// V0–V6 for a candidate record, as if it were the first record of a carrier transaction included
@@ -420,11 +621,17 @@ impl Ledger {
     /// property of the carrier transaction and is not checked.
     pub fn precheck(&self, record: &Record, height: u32) -> Result<[Fr; 10], Reject> {
         self.check_active(height)?;
-        self.check_cheap(height, &record.encode(), &Staged::default()).map(|(_, public)| public)
+        self.check_cheap(height, &record.encode(), &Staged::default())
+            .map(|(_, public)| public)
     }
 
     /// V1–V6 for one record. `staged` holds the records of the same carrier transaction that passed.
-    fn check_cheap(&self, height: u32, bytes: &[u8], staged: &Staged) -> Result<(Record, [Fr; 10]), Reject> {
+    fn check_cheap(
+        &self,
+        height: u32,
+        bytes: &[u8],
+        staged: &Staged,
+    ) -> Result<(Record, [Fr; 10]), Reject> {
         // V1, V2 (strict decoding before any state lookup)
         let record = Record::decode(bytes).map_err(|e| Reject::Decode(e.to_string()))?;
         if record.vk_index as usize >= self.vk_ids.len() {
@@ -435,7 +642,9 @@ impl Ledger {
         if record.anchor_height >= height || record.anchor_height < lower {
             return Err(Reject::AnchorOutOfWindow);
         }
-        let (anchor_root, anchor_hash) = self.root_at(record.anchor_height).ok_or(Reject::AnchorUnknown)?;
+        let (anchor_root, anchor_hash) = self
+            .root_at(record.anchor_height)
+            .ok_or(Reject::AnchorUnknown)?;
         if height > record.expiry_height {
             return Err(Reject::Expired);
         }
@@ -459,9 +668,14 @@ impl Ledger {
                 if record.v_pub_in == 0 {
                     return Err(Reject::ZeroPublicValue);
                 }
-                let sig = record.issuer_sig.and_then(|s| schnorr::Signature::from_slice(&s).ok()).ok_or(Reject::MintSignature)?;
+                let sig = record
+                    .issuer_sig
+                    .and_then(|s| schnorr::Signature::from_slice(&s).ok())
+                    .ok_or(Reject::MintSignature)?;
                 let msg = Message::from_digest(record.mint_sighash());
-                self.secp.verify_schnorr(&sig, &msg, &self.issuer).map_err(|_| Reject::MintSignature)?;
+                self.secp
+                    .verify_schnorr(&sig, &msg, &self.issuer)
+                    .map_err(|_| Reject::MintSignature)?;
                 if minted + record.v_pub_in as u128 > self.manifest.asset.supply_cap as u128 {
                     return Err(Reject::MintCap);
                 }
@@ -476,7 +690,11 @@ impl Ledger {
             }
         }
         // V6: M is recomputed from the record and the ledger's own chain
-        let ext = record.ext_hash(&MAGIC_REGTEST, &self.vk_ids[record.vk_index as usize], &anchor_hash.to_byte_array());
+        let ext = record.ext_hash(
+            &MAGIC_REGTEST,
+            &self.vk_ids[record.vk_index as usize],
+            &anchor_hash.to_byte_array(),
+        );
         let public = record.public_inputs(anchor_root, self.asset, ext);
         Ok((record, public))
     }
@@ -486,7 +704,10 @@ impl Ledger {
     fn pop_block(&mut self) {
         let b = self.blocks.pop().expect("non-empty");
         for nf in &b.undo.nfs_added {
-            let k: [u8; 32] = hex::decode(nf).expect("own state").try_into().expect("32 bytes");
+            let k: [u8; 32] = hex::decode(nf)
+                .expect("own state")
+                .try_into()
+                .expect("32 bytes");
             self.nullifiers.remove(&k);
         }
         self.tree.truncate(b.undo.leaves_before);
@@ -525,9 +746,17 @@ impl Ledger {
             let common = loop {
                 if h <= tip {
                     match src.hash_at(h) {
-                        Ok(hash) if hash == self.blocks[self.idx(h).expect("tracked")].hash => break Some(h),
+                        Ok(hash) if hash == self.blocks[self.idx(h).expect("tracked")].hash => {
+                            break Some(h)
+                        }
                         Ok(_) => {}
-                        Err(e) => return Ok(SyncReport { rolled_back: 0, blocks: vec![], halted: Some((h, e.to_string())) }),
+                        Err(e) => {
+                            return Ok(SyncReport {
+                                rolled_back: 0,
+                                blocks: vec![],
+                                halted: Some((h, e.to_string())),
+                            })
+                        }
                     }
                 }
                 if h == self.start_height() {
@@ -547,16 +776,32 @@ impl Ledger {
                 }
             }
         }
-        let next = self.tip().map(|(h, _)| h + 1).unwrap_or(self.start_height());
+        let next = self
+            .tip()
+            .map(|(h, _)| h + 1)
+            .unwrap_or(self.start_height());
         let mut blocks = Vec::new();
         for h in next..=tip {
-            let applied = src.block(h).map_err(|e| e.to_string()).and_then(|b| self.try_apply_block(&b).map_err(|e| e.to_string()));
+            let applied = src
+                .block(h)
+                .map_err(|e| e.to_string())
+                .and_then(|b| self.try_apply_block(&b).map_err(|e| e.to_string()));
             match applied {
                 Ok(rep) => blocks.push(rep),
-                Err(reason) => return Ok(SyncReport { rolled_back, blocks, halted: Some((h, reason)) }),
+                Err(reason) => {
+                    return Ok(SyncReport {
+                        rolled_back,
+                        blocks,
+                        halted: Some((h, reason)),
+                    })
+                }
             }
         }
-        Ok(SyncReport { rolled_back, blocks, halted: None })
+        Ok(SyncReport {
+            rolled_back,
+            blocks,
+            halted: None,
+        })
     }
 
     // ------------------------------------------------------------------ persistence
@@ -566,12 +811,22 @@ impl Ledger {
             format: "pbit-ledger-state-v1".into(),
             manifest: self.manifest.clone(),
             manifest_id: hex::encode(self.manifest_id),
-            vks: (0..self.verifier.num_vks() as u8).map(|i| hex::encode(self.verifier.vk_bytes(i))).collect(),
+            vks: (0..self.verifier.num_vks() as u8)
+                .map(|i| hex::encode(self.verifier.vk_bytes(i)))
+                .collect(),
             blocks: self.blocks.clone(),
-            records: self.records.iter().map(|r| SavedRecord {
-                height: r.height, txid: r.txid, input: r.input, index: r.index,
-                record: hex::encode(r.record.encode()), cm_positions: r.cm_positions,
-            }).collect(),
+            records: self
+                .records
+                .iter()
+                .map(|r| SavedRecord {
+                    height: r.height,
+                    txid: r.txid,
+                    input: r.input,
+                    index: r.index,
+                    record: hex::encode(r.record.encode()),
+                    cm_positions: r.cm_positions,
+                })
+                .collect(),
         };
         let tmp = path.with_extension("tmp");
         std::fs::write(&tmp, serde_json::to_vec(&saved)?)?;
@@ -582,14 +837,21 @@ impl Ledger {
     /// Load a state saved by `save`, with the Groth16 verifier built from the saved VKs.
     pub fn load(path: &Path) -> anyhow::Result<Self> {
         let saved: Saved = serde_json::from_slice(&std::fs::read(path)?)?;
-        let vks = saved.vks.iter().map(|h| pbit_circuit::vk_from_bytes(&hex::decode(h)?)).collect::<anyhow::Result<Vec<_>>>()?;
+        let vks = saved
+            .vks
+            .iter()
+            .map(|h| pbit_circuit::vk_from_bytes(&hex::decode(h)?))
+            .collect::<anyhow::Result<Vec<_>>>()?;
         let mid = parse_manifest_id(&saved.manifest_id)?;
         let l = Self::try_new(saved.manifest.clone(), mid, vks)?;
         l.restore(saved)
     }
 
     /// Load with an explicit verifier (see `with_verifier`).
-    pub fn load_with_verifier(path: &Path, verifier: Box<dyn ProofVerifier>) -> anyhow::Result<Self> {
+    pub fn load_with_verifier(
+        path: &Path,
+        verifier: Box<dyn ProofVerifier>,
+    ) -> anyhow::Result<Self> {
         let saved: Saved = serde_json::from_slice(&std::fs::read(path)?)?;
         let mid = parse_manifest_id(&saved.manifest_id)?;
         let l = Self::with_verifier(saved.manifest.clone(), mid, verifier)?;
@@ -603,13 +865,21 @@ impl Ledger {
             anyhow::bail!("unknown state format");
         }
         let mut ri = 0;
-        let recs: Vec<AppliedRecord> = saved.records.into_iter().map(|s| -> anyhow::Result<AppliedRecord> {
-            Ok(AppliedRecord {
-                height: s.height, txid: s.txid, input: s.input, index: s.index,
-                record: Record::decode(&hex::decode(&s.record)?).map_err(|e| anyhow::anyhow!("saved record: {e}"))?,
-                cm_positions: s.cm_positions,
+        let recs: Vec<AppliedRecord> = saved
+            .records
+            .into_iter()
+            .map(|s| -> anyhow::Result<AppliedRecord> {
+                Ok(AppliedRecord {
+                    height: s.height,
+                    txid: s.txid,
+                    input: s.input,
+                    index: s.index,
+                    record: Record::decode(&hex::decode(&s.record)?)
+                        .map_err(|e| anyhow::anyhow!("saved record: {e}"))?,
+                    cm_positions: s.cm_positions,
+                })
             })
-        }).collect::<anyhow::Result<_>>()?;
+            .collect::<anyhow::Result<_>>()?;
         for b in saved.blocks {
             let mut inserted = Vec::new();
             while ri < recs.len() && recs[ri].height == b.height {
@@ -630,8 +900,11 @@ impl Ledger {
             }
             let nf_acc = self.next_nf_acc(b.height, inserted);
             let expect = self.compute_digest(b.height, &nf_acc);
-            if hex::encode(nf_acc) != b.nf_acc || hex::encode(expect) != b.digest
-                || hex_fr(&self.tree.root()) != b.root || self.tree.len() != b.leaf_count {
+            if hex::encode(nf_acc) != b.nf_acc
+                || hex::encode(expect) != b.digest
+                || hex_fr(&self.tree.root()) != b.root
+                || self.tree.len() != b.leaf_count
+            {
                 anyhow::bail!("saved state inconsistent at height {}", b.height);
             }
             self.blocks.push(b);
@@ -644,21 +917,36 @@ impl Ledger {
 }
 
 /// Spec §9: the SHA256 of the manifest bytes must equal the configured pin.
-pub fn check_manifest_pin(manifest_json: &str, expected_sha256: &[u8; 32]) -> Result<(), LedgerError> {
+pub fn check_manifest_pin(
+    manifest_json: &str,
+    expected_sha256: &[u8; 32],
+) -> Result<(), LedgerError> {
     let got: [u8; 32] = Sha256::digest(manifest_json.as_bytes()).into();
     if &got != expected_sha256 {
         return Err(LedgerError::Manifest(format!(
-            "manifest SHA256 {} does not match the configured pin {}", hex::encode(got), hex::encode(expected_sha256))));
+            "manifest SHA256 {} does not match the configured pin {}",
+            hex::encode(got),
+            hex::encode(expected_sha256)
+        )));
     }
     Ok(())
 }
 
 fn parse_manifest_id(s: &str) -> anyhow::Result<[u8; 36]> {
-    hex::decode(s)?.try_into().map_err(|_| anyhow::anyhow!("manifest_id must be 36 bytes"))
+    hex::decode(s)?
+        .try_into()
+        .map_err(|_| anyhow::anyhow!("manifest_id must be 36 bytes"))
 }
 
 #[derive(Serialize, Deserialize)]
-struct SavedRecord { height: u32, txid: Txid, input: u32, index: u32, record: String, cm_positions: [u64; 3] }
+struct SavedRecord {
+    height: u32,
+    txid: Txid,
+    input: u32,
+    index: u32,
+    record: String,
+    cm_positions: [u64; 3],
+}
 
 #[derive(Serialize, Deserialize)]
 struct Saved {

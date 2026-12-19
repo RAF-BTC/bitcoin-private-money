@@ -16,8 +16,8 @@ use bitcoin::secp256k1::{Message, Secp256k1, SecretKey, Signing, Verification, X
 use bitcoin::sighash::{Prevouts, SighashCache, TapSighashType};
 use bitcoin::taproot::{ControlBlock, LeafVersion, TapLeafHash, TaprootBuilder, TaprootSpendInfo};
 use bitcoin::{
-    absolute::LockTime, transaction::Version, Address, Amount, Network, OutPoint, ScriptBuf, Sequence,
-    Transaction, TxIn, TxOut, Txid, Witness,
+    absolute::LockTime, transaction::Version, Address, Amount, Network, OutPoint, ScriptBuf,
+    Sequence, Transaction, TxIn, TxOut, Txid, Witness,
 };
 use serde_json::json;
 use std::str::FromStr;
@@ -36,7 +36,11 @@ pub fn anti_fee_sniping_locktime(rpc: &Rpc) -> Result<LockTime> {
     use bitcoin::secp256k1::rand::Rng;
     let tip = rpc.block_count()?;
     let mut rng = bitcoin::secp256k1::rand::thread_rng();
-    let h = if rng.gen_range(0..10) == 0 { tip.saturating_sub(rng.gen_range(0..100)) } else { tip };
+    let h = if rng.gen_range(0..10) == 0 {
+        tip.saturating_sub(rng.gen_range(0..100))
+    } else {
+        tip
+    };
     LockTime::from_height(h).map_err(|e| anyhow!("locktime: {e}"))
 }
 /// `min_carrier_feerate` of the v0 manifest (spec §9) in sat/vB. Core v32.1 relays and mines down
@@ -59,7 +63,11 @@ pub struct CommitInfo {
 
 impl CommitInfo {
     /// Commit to an arbitrary single leaf under internal key `internal`.
-    pub fn for_leaf<C: Verification>(secp: &Secp256k1<C>, internal: XOnlyPublicKey, leaf: ScriptBuf) -> Result<Self> {
+    pub fn for_leaf<C: Verification>(
+        secp: &Secp256k1<C>,
+        internal: XOnlyPublicKey,
+        leaf: ScriptBuf,
+    ) -> Result<Self> {
         let spend_info = TaprootBuilder::new()
             .add_leaf(0, leaf.clone())
             .map_err(|e| anyhow!("taproot builder: {e:?}"))?
@@ -69,11 +77,20 @@ impl CommitInfo {
             .control_block(&(leaf.clone(), LeafVersion::TapScript))
             .ok_or_else(|| anyhow!("no control block for leaf"))?;
         let script_pubkey = ScriptBuf::new_p2tr_tweaked(spend_info.output_key());
-        Ok(Self { leaf, spend_info, control_block, script_pubkey })
+        Ok(Self {
+            leaf,
+            spend_info,
+            control_block,
+            script_pubkey,
+        })
     }
 
     /// Canonical PBIT commit for `payload`: internal key and leaf key are both `xonly` (spec §7.2).
-    pub fn for_payload<C: Verification>(secp: &Secp256k1<C>, xonly: &XOnlyPublicKey, payload: &[u8]) -> Result<Self> {
+    pub fn for_payload<C: Verification>(
+        secp: &Secp256k1<C>,
+        xonly: &XOnlyPublicKey,
+        payload: &[u8],
+    ) -> Result<Self> {
         Self::for_leaf(secp, *xonly, envelope_leaf(xonly, payload))
     }
 
@@ -98,17 +115,24 @@ pub fn fee_for(vsize: u64, feerate_sat_vb: f64) -> u64 {
 /// A fresh bech32m address of `wallet`, as a regtest script.
 pub fn wallet_script(wallet: &Rpc) -> Result<ScriptBuf> {
     let a = wallet.call("getnewaddress", json!(["", "bech32m"]))?;
-    let s = a.as_str().ok_or_else(|| anyhow!("getnewaddress: not a string"))?;
+    let s = a
+        .as_str()
+        .ok_or_else(|| anyhow!("getnewaddress: not a string"))?;
     let addr = Address::from_str(s)?.require_network(Network::Regtest)?;
     Ok(addr.script_pubkey())
 }
 
 /// Wallet-funded, wallet-signed transaction paying `outputs`, nLockTime = tip (Core-like); not sent.
-pub fn fund_outputs(wallet: &Rpc, outputs: &[(ScriptBuf, u64)], feerate_sat_vb: f64) -> Result<Transaction> {
+pub fn fund_outputs(
+    wallet: &Rpc,
+    outputs: &[(ScriptBuf, u64)],
+    feerate_sat_vb: f64,
+) -> Result<Transaction> {
     let outs: Vec<serde_json::Value> = outputs
         .iter()
         .map(|(spk, v)| {
-            let addr = Address::from_script(spk, Network::Regtest).map_err(|e| anyhow!("output script: {e}"))?;
+            let addr = Address::from_script(spk, Network::Regtest)
+                .map_err(|e| anyhow!("output script: {e}"))?;
             Ok(json!({ addr.to_string(): sat_to_btc_string(*v) }))
         })
         .collect::<Result<_>>()?;
@@ -122,7 +146,9 @@ pub fn fund_outputs(wallet: &Rpc, outputs: &[(ScriptBuf, u64)], feerate_sat_vb: 
     if signed["complete"].as_bool() != Some(true) {
         bail!("wallet could not sign the commit: {}", signed["errors"]);
     }
-    let hexs = signed["hex"].as_str().ok_or_else(|| anyhow!("signrawtransactionwithwallet: no hex"))?;
+    let hexs = signed["hex"]
+        .as_str()
+        .ok_or_else(|| anyhow!("signrawtransactionwithwallet: no hex"))?;
     Ok(deserialize_hex(hexs)?)
 }
 
@@ -137,7 +163,9 @@ pub fn build_signed_reveal<C: Signing + Verification>(
     lock_time: LockTime,
 ) -> Result<Transaction> {
     let total: u64 = commits.iter().map(|c| c.3).sum();
-    let out_value = total.checked_sub(fee_sat).ok_or_else(|| anyhow!("fee exceeds commit value"))?;
+    let out_value = total
+        .checked_sub(fee_sat)
+        .ok_or_else(|| anyhow!("fee exceeds commit value"))?;
     let mut tx = Transaction {
         version: Version::TWO,
         lock_time,
@@ -150,18 +178,29 @@ pub fn build_signed_reveal<C: Signing + Verification>(
                 witness: Witness::new(),
             })
             .collect(),
-        output: vec![TxOut { value: Amount::from_sat(out_value), script_pubkey: dest }],
+        output: vec![TxOut {
+            value: Amount::from_sat(out_value),
+            script_pubkey: dest,
+        }],
     };
     let prevouts: Vec<TxOut> = commits
         .iter()
-        .map(|c| TxOut { value: Amount::from_sat(c.3), script_pubkey: c.0.script_pubkey.clone() })
+        .map(|c| TxOut {
+            value: Amount::from_sat(c.3),
+            script_pubkey: c.0.script_pubkey.clone(),
+        })
         .collect();
     let mut sigs = Vec::with_capacity(commits.len());
     {
         let mut cache = SighashCache::new(&tx);
         for (i, c) in commits.iter().enumerate() {
             let h = cache
-                .taproot_script_spend_signature_hash(i, &Prevouts::All(&prevouts), c.0.leaf_hash(), TapSighashType::Default)
+                .taproot_script_spend_signature_hash(
+                    i,
+                    &Prevouts::All(&prevouts),
+                    c.0.leaf_hash(),
+                    TapSighashType::Default,
+                )
                 .map_err(|e| anyhow!("sighash: {e}"))?;
             let kp = Keypair::from_secret_key(secp, c.1);
             if kp.x_only_public_key().0 != leaf_key(&c.0.leaf)? {
@@ -201,10 +240,18 @@ pub fn reveal_vsize(commits: &[&CommitInfo], dest: &ScriptBuf) -> u64 {
                 w.push([0u8; 64]);
                 w.push(c.leaf.as_bytes());
                 w.push(c.control_block.serialize());
-                TxIn { previous_output: OutPoint::null(), script_sig: ScriptBuf::new(), sequence: Sequence::ENABLE_RBF_NO_LOCKTIME, witness: w }
+                TxIn {
+                    previous_output: OutPoint::null(),
+                    script_sig: ScriptBuf::new(),
+                    sequence: Sequence::ENABLE_RBF_NO_LOCKTIME,
+                    witness: w,
+                }
             })
             .collect(),
-        output: vec![TxOut { value: Amount::ZERO, script_pubkey: dest.clone() }],
+        output: vec![TxOut {
+            value: Amount::ZERO,
+            script_pubkey: dest.clone(),
+        }],
     };
     tx.vsize() as u64
 }
@@ -232,16 +279,33 @@ pub struct Published {
 fn send_raw(rpc: &Rpc, tx: &Transaction) -> Result<Txid> {
     let r = rpc.call("sendrawtransaction", json!([serialize_hex(tx)]));
     match r {
-        Ok(v) => Ok(Txid::from_str(v.as_str().ok_or_else(|| anyhow!("sendrawtransaction: not a string"))?)?),
-        Err(e) if e.to_string().contains("already in mempool") || e.to_string().contains("txn-already-known") => Ok(tx.compute_txid()),
+        Ok(v) => {
+            Ok(Txid::from_str(v.as_str().ok_or_else(|| {
+                anyhow!("sendrawtransaction: not a string")
+            })?)?)
+        }
+        Err(e)
+            if e.to_string().contains("already in mempool")
+                || e.to_string().contains("txn-already-known") =>
+        {
+            Ok(tx.compute_txid())
+        }
         Err(e) => Err(e),
     }
 }
 
 /// Submit a (commit, reveal) pair.
-pub fn submit_pair(rpc: &Rpc, commit: &Transaction, reveal: &Transaction, mode: SubmitMode) -> Result<&'static str> {
+pub fn submit_pair(
+    rpc: &Rpc,
+    commit: &Transaction,
+    reveal: &Transaction,
+    mode: SubmitMode,
+) -> Result<&'static str> {
     if mode == SubmitMode::PackageThenSequential {
-        if let Ok(r) = rpc.call("submitpackage", json!([[serialize_hex(commit), serialize_hex(reveal)]])) {
+        if let Ok(r) = rpc.call(
+            "submitpackage",
+            json!([[serialize_hex(commit), serialize_hex(reveal)]]),
+        ) {
             if r["package_msg"].as_str() == Some("success") {
                 return Ok("package");
             }
@@ -266,7 +330,10 @@ pub struct Prepared {
 
 impl Prepared {
     pub fn commit_outpoint(&self) -> OutPoint {
-        OutPoint { txid: self.commit.compute_txid(), vout: self.commit_vout }
+        OutPoint {
+            txid: self.commit.compute_txid(),
+            vout: self.commit_vout,
+        }
     }
     pub fn submit(&self, rpc: &Rpc, mode: SubmitMode) -> Result<Published> {
         let how = submit_pair(rpc, &self.commit, &self.reveal, mode)?;
@@ -293,7 +360,10 @@ pub fn prepare_publish(
     feerate_sat_vb: f64,
     min_carrier_feerate: f64,
 ) -> Result<Prepared> {
-    if !(feerate_sat_vb.is_finite() && feerate_sat_vb >= min_carrier_feerate && feerate_sat_vb > 0.0) {
+    if !(feerate_sat_vb.is_finite()
+        && feerate_sat_vb >= min_carrier_feerate
+        && feerate_sat_vb > 0.0)
+    {
         bail!("feerate {feerate_sat_vb} sat/vB is below the carrier floor {min_carrier_feerate} sat/vB (V-1): the records would be mined and ignored");
     }
     let secp = Secp256k1::new();
@@ -303,26 +373,51 @@ pub fn prepare_publish(
     let dest = reveal_output_script();
     let vsize = reveal_vsize(&[&info], &dest);
     if vsize * 4 > MAX_STANDARD_TX_WEIGHT {
-        bail!("reveal would weigh about {} WU > {MAX_STANDARD_TX_WEIGHT} (non-standard)", vsize * 4);
+        bail!(
+            "reveal would weigh about {} WU > {MAX_STANDARD_TX_WEIGHT} (non-standard)",
+            vsize * 4
+        );
     }
     // the reveal's only output is a 0-value OP_RETURN, so its fee is the whole commit value; the
     // commit output must not be dust (P2TR: 330 sat), which raises tiny reveals above `feerate`
     let reveal_fee = fee_for(vsize, feerate_sat_vb).max(P2TR_DUST_SAT);
     let commit_value = reveal_fee;
-    let commit = fund_outputs(&w, &[(info.script_pubkey.clone(), commit_value)], feerate_sat_vb)?;
+    let commit = fund_outputs(
+        &w,
+        &[(info.script_pubkey.clone(), commit_value)],
+        feerate_sat_vb,
+    )?;
     let vout = commit
         .output
         .iter()
         .position(|o| o.script_pubkey == info.script_pubkey && o.value.to_sat() == commit_value)
         .ok_or_else(|| anyhow!("commit output not found in funded tx"))? as u32;
-    let op = OutPoint { txid: commit.compute_txid(), vout };
+    let op = OutPoint {
+        txid: commit.compute_txid(),
+        vout,
+    };
     let lock_time = anti_fee_sniping_locktime(rpc)?;
-    let reveal = build_signed_reveal(&secp, &[(&info, signing_key, op, commit_value)], dest, reveal_fee, lock_time)?;
+    let reveal = build_signed_reveal(
+        &secp,
+        &[(&info, signing_key, op, commit_value)],
+        dest,
+        reveal_fee,
+        lock_time,
+    )?;
     debug_assert_eq!(reveal.vsize() as u64, vsize);
     if reveal.weight().to_wu() > MAX_STANDARD_TX_WEIGHT {
-        bail!("reveal weight {} WU > {MAX_STANDARD_TX_WEIGHT}", reveal.weight().to_wu());
+        bail!(
+            "reveal weight {} WU > {MAX_STANDARD_TX_WEIGHT}",
+            reveal.weight().to_wu()
+        );
     }
-    Ok(Prepared { commit, reveal, commit_vout: vout, commit_value_sat: commit_value, reveal_fee_sat: reveal_fee })
+    Ok(Prepared {
+        commit,
+        reveal,
+        commit_vout: vout,
+        commit_value_sat: commit_value,
+        reveal_fee_sat: reveal_fee,
+    })
 }
 
 /// `prepare_publish` + `submit`.
@@ -335,7 +430,15 @@ pub fn publish_with(
     min_carrier_feerate: f64,
     mode: SubmitMode,
 ) -> Result<Published> {
-    prepare_publish(rpc, wallet, signing_key, payload, feerate_sat_vb, min_carrier_feerate)?.submit(rpc, mode)
+    prepare_publish(
+        rpc,
+        wallet,
+        signing_key,
+        payload,
+        feerate_sat_vb,
+        min_carrier_feerate,
+    )?
+    .submit(rpc, mode)
 }
 
 /// Plan signature (A-1 approved, spec §8.2 V-1): commit + reveal, package first, sequential fallback;
@@ -348,7 +451,15 @@ pub fn publish(
     feerate_sat_vb: f64,
     min_carrier_feerate: f64,
 ) -> Result<(Txid, Txid)> {
-    let p = publish_with(rpc, wallet, signing_key, payload, feerate_sat_vb, min_carrier_feerate, SubmitMode::PackageThenSequential)?;
+    let p = publish_with(
+        rpc,
+        wallet,
+        signing_key,
+        payload,
+        feerate_sat_vb,
+        min_carrier_feerate,
+        SubmitMode::PackageThenSequential,
+    )?;
     Ok((p.commit_txid, p.reveal_txid))
 }
 
@@ -369,7 +480,10 @@ pub fn recover_commit(
     let keypair = Keypair::from_secret_key(&secp, signing_key);
     let (xonly, _) = keypair.x_only_public_key();
     let info = CommitInfo::for_payload(&secp, &xonly, payload)?;
-    let utxo = rpc.call("gettxout", json!([commit.txid.to_string(), commit.vout, true]))?;
+    let utxo = rpc.call(
+        "gettxout",
+        json!([commit.txid.to_string(), commit.vout, true]),
+    )?;
     if utxo.is_null() {
         bail!("commit output {commit} is spent or unknown");
     }
@@ -383,8 +497,16 @@ pub fn recover_commit(
     let mut tx = Transaction {
         version: Version::TWO,
         lock_time: anti_fee_sniping_locktime(rpc)?,
-        input: vec![TxIn { previous_output: commit, script_sig: ScriptBuf::new(), sequence: Sequence::ENABLE_RBF_NO_LOCKTIME, witness: Witness::new() }],
-        output: vec![TxOut { value: Amount::ZERO, script_pubkey: wallet_script(&w)? }],
+        input: vec![TxIn {
+            previous_output: commit,
+            script_sig: ScriptBuf::new(),
+            sequence: Sequence::ENABLE_RBF_NO_LOCKTIME,
+            witness: Witness::new(),
+        }],
+        output: vec![TxOut {
+            value: Amount::ZERO,
+            script_pubkey: wallet_script(&w)?,
+        }],
     };
     let mut dummy = Witness::new();
     dummy.push([0u8; 64]);
@@ -393,18 +515,27 @@ pub fn recover_commit(
     if value >= fee + P2TR_DUST_SAT {
         tx.output[0].value = Amount::from_sat(value - fee);
     } else {
-        tx.output[0] = TxOut { value: Amount::ZERO, script_pubkey: reveal_output_script() };
+        tx.output[0] = TxOut {
+            value: Amount::ZERO,
+            script_pubkey: reveal_output_script(),
+        };
         let burn_vsize = tx.vsize() as u64;
         if (value as f64) < burn_vsize as f64 * feerate_sat_vb {
             bail!("commit value {value} sat cannot pay {feerate_sat_vb} sat/vB even for an OP_RETURN-only cancellation");
         }
     }
-    let prevout = TxOut { value: Amount::from_sat(value), script_pubkey: info.script_pubkey.clone() };
+    let prevout = TxOut {
+        value: Amount::from_sat(value),
+        script_pubkey: info.script_pubkey.clone(),
+    };
     let h = SighashCache::new(&tx)
         .taproot_key_spend_signature_hash(0, &Prevouts::All(&[prevout]), TapSighashType::Default)
         .map_err(|e| anyhow!("sighash: {e}"))?;
     let tweaked = keypair.tap_tweak(&secp, info.spend_info.merkle_root());
-    let sig = secp.sign_schnorr(&Message::from_digest(h.to_byte_array()), &tweaked.to_keypair());
+    let sig = secp.sign_schnorr(
+        &Message::from_digest(h.to_byte_array()),
+        &tweaked.to_keypair(),
+    );
     let mut wit = Witness::new();
     wit.push(sig.as_ref());
     tx.input[0].witness = wit;
@@ -425,15 +556,26 @@ mod tests {
         let rpc = Rpc::new("http://127.0.0.1:9", &cookie).unwrap();
         let sk = SecretKey::from_slice(&[7u8; 32]).unwrap();
         for f in [0.1, 0.5, 0.999] {
-            let e = publish(&rpc, "w", &sk, b"x", f, V0_MIN_CARRIER_FEERATE).unwrap_err().to_string();
+            let e = publish(&rpc, "w", &sk, b"x", f, V0_MIN_CARRIER_FEERATE)
+                .unwrap_err()
+                .to_string();
             assert!(e.contains("below the carrier floor"), "{e}");
         }
-        let e = publish_with(&rpc, "w", &sk, b"x", 1.5, 2.0, SubmitMode::Sequential).unwrap_err().to_string();
+        let e = publish_with(&rpc, "w", &sk, b"x", 1.5, 2.0, SubmitMode::Sequential)
+            .unwrap_err()
+            .to_string();
         assert!(e.contains("below the carrier floor"), "{e}");
-        let e = publish(&rpc, "w", &sk, b"x", 2.5, 3.0).unwrap_err().to_string();
-        assert!(e.contains("below the carrier floor"), "a manifest floor above 1 sat/vB is enforced: {e}");
+        let e = publish(&rpc, "w", &sk, b"x", 2.5, 3.0)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("below the carrier floor"),
+            "a manifest floor above 1 sat/vB is enforced: {e}"
+        );
         // at the floor the check passes and the (unreachable) node is contacted
-        let e = publish(&rpc, "w", &sk, b"x", 1.0, V0_MIN_CARRIER_FEERATE).unwrap_err().to_string();
+        let e = publish(&rpc, "w", &sk, b"x", 1.0, V0_MIN_CARRIER_FEERATE)
+            .unwrap_err()
+            .to_string();
         assert!(!e.contains("below the carrier floor"), "{e}");
         std::fs::remove_dir_all(&dir).ok();
     }

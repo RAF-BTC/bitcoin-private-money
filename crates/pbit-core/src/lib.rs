@@ -4,14 +4,14 @@
 //! signature changes require the coordinator's approval. Bodies marked `todo!()` are to be
 //! implemented by the owner named in the module header.
 
-pub mod address;    // owner: C
+pub mod address; // owner: C
 pub mod encryption; // owner: C
-pub mod field;      // owner: D
-pub mod manifest;   // owner: B
-pub mod merkle;     // owner: D
-pub mod note;       // owner: D
-pub mod poseidon;   // owner: D
-pub mod record;     // owner: B
+pub mod field; // owner: D
+pub mod manifest; // owner: B
+pub mod merkle; // owner: D
+pub mod note; // owner: D
+pub mod poseidon; // owner: D
+pub mod record; // owner: B
 
 pub use ark_bls12_381::Fr;
 

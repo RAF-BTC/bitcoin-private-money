@@ -136,7 +136,10 @@ fn is_p2tr(spk: &[u8]) -> bool {
 
 /// True for a BIP341 control block: 33 + 32k bytes, k <= 128, leaf version 0xc0 (tapscript).
 fn is_tapscript_control_block(cb: &[u8]) -> bool {
-    cb.len() >= 33 && (cb.len() - 33) % 32 == 0 && (cb.len() - 33) / 32 <= 128 && cb[0] & 0xfe == 0xc0
+    cb.len() >= 33
+        && (cb.len() - 33) % 32 == 0
+        && (cb.len() - 33) / 32 <= 128
+        && cb[0] & 0xfe == 0xc0
 }
 
 /// `(input index, payload)` for every input that is a taproot script-path spend whose tapscript is a
@@ -147,7 +150,9 @@ fn is_tapscript_control_block(cb: &[u8]) -> bool {
 pub fn extract_envelopes(tx: &Transaction, prevouts: &[TxOut]) -> Vec<(u32, Vec<u8>)> {
     let mut out = Vec::new();
     for (idx, input) in tx.input.iter().enumerate() {
-        let Some(prev) = prevouts.get(idx) else { continue };
+        let Some(prev) = prevouts.get(idx) else {
+            continue;
+        };
         if !is_p2tr(prev.script_pubkey.as_bytes()) {
             continue;
         }
@@ -222,7 +227,10 @@ pub fn envelope_leaf(xonly: &XOnlyPublicKey, payload: &[u8]) -> ScriptBuf {
     s.extend_from_slice(&xonly.serialize());
     s.push(OP_CHECKSIG);
     s.extend_from_slice(&envelope_bytes(payload));
-    assert!(leaf_is_safe(&s), "envelope leaf contains a non-push byte outside the allowed set");
+    assert!(
+        leaf_is_safe(&s),
+        "envelope leaf contains a non-push byte outside the allowed set"
+    );
     ScriptBuf::from_bytes(s)
 }
 
@@ -273,7 +281,9 @@ mod tests {
 
     #[test]
     fn chunk_boundaries_round_trip() {
-        for n in [0usize, 1, 2, 75, 76, 255, 256, 519, 520, 521, 1040, 1041, 50_000] {
+        for n in [
+            0usize, 1, 2, 75, 76, 255, 256, 519, 520, 521, 1040, 1041, 50_000,
+        ] {
             let p: Vec<u8> = (0..n).map(|i| (i * 13 + 5) as u8).collect();
             let l = leaf_bytes(&p);
             assert!(leaf_is_safe(&l));
@@ -291,10 +301,16 @@ mod tests {
     }
 
     fn p2tr() -> TxOut {
-        TxOut { value: bitcoin::Amount::from_sat(1000), script_pubkey: ScriptBuf::from_bytes([&[0x51u8, 0x20][..], &[7u8; 32]].concat()) }
+        TxOut {
+            value: bitcoin::Amount::from_sat(1000),
+            script_pubkey: ScriptBuf::from_bytes([&[0x51u8, 0x20][..], &[7u8; 32]].concat()),
+        }
     }
     fn p2wsh() -> TxOut {
-        TxOut { value: bitcoin::Amount::from_sat(1000), script_pubkey: ScriptBuf::from_bytes([&[0x00u8, 0x20][..], &[7u8; 32]].concat()) }
+        TxOut {
+            value: bitcoin::Amount::from_sat(1000),
+            script_pubkey: ScriptBuf::from_bytes([&[0x00u8, 0x20][..], &[7u8; 32]].concat()),
+        }
     }
 
     #[test]
@@ -302,19 +318,58 @@ mod tests {
         let p = b"hello".to_vec();
         let l = leaf_bytes(&p);
         let cb = vec![0xc0u8; 33];
-        let one = |items: Vec<Vec<u8>>, prev: TxOut| extract_envelopes(&tx_with_witnesses(vec![items]), &[prev]);
+        let one = |items: Vec<Vec<u8>>, prev: TxOut| {
+            extract_envelopes(&tx_with_witnesses(vec![items]), &[prev])
+        };
         assert!(one(vec![vec![1u8; 64]], p2tr()).is_empty(), "key path");
-        assert_eq!(one(vec![vec![1u8; 64], l.clone(), cb.clone()], p2tr()), vec![(0, p.clone())]);
-        assert_eq!(one(vec![vec![1u8; 64], l.clone(), vec![0xc1u8; 65]], p2tr()), vec![(0, p.clone())], "parity bit, depth 1");
-        assert!(one(vec![vec![1u8; 64], l.clone(), cb.clone(), vec![ANNEX_TAG, 1, 2]], p2tr()).is_empty(), "annex");
-        assert!(one(vec![vec![1u8; 64], l.clone()], p2tr()).is_empty(), "no control block");
-        assert!(one(vec![vec![1u8; 64], l.clone(), vec![0xc2u8; 33]], p2tr()).is_empty(), "leaf version 0xc2");
-        assert!(one(vec![vec![1u8; 64], l.clone(), vec![0xc0u8; 34]], p2tr()).is_empty(), "control block length");
-        assert!(one(vec![vec![1u8; 64], l.clone(), vec![0xc0u8; 33 + 32 * 129]], p2tr()).is_empty(), "depth 129");
+        assert_eq!(
+            one(vec![vec![1u8; 64], l.clone(), cb.clone()], p2tr()),
+            vec![(0, p.clone())]
+        );
+        assert_eq!(
+            one(vec![vec![1u8; 64], l.clone(), vec![0xc1u8; 65]], p2tr()),
+            vec![(0, p.clone())],
+            "parity bit, depth 1"
+        );
+        assert!(
+            one(
+                vec![vec![1u8; 64], l.clone(), cb.clone(), vec![ANNEX_TAG, 1, 2]],
+                p2tr()
+            )
+            .is_empty(),
+            "annex"
+        );
+        assert!(
+            one(vec![vec![1u8; 64], l.clone()], p2tr()).is_empty(),
+            "no control block"
+        );
+        assert!(
+            one(vec![vec![1u8; 64], l.clone(), vec![0xc2u8; 33]], p2tr()).is_empty(),
+            "leaf version 0xc2"
+        );
+        assert!(
+            one(vec![vec![1u8; 64], l.clone(), vec![0xc0u8; 34]], p2tr()).is_empty(),
+            "control block length"
+        );
+        assert!(
+            one(
+                vec![vec![1u8; 64], l.clone(), vec![0xc0u8; 33 + 32 * 129]],
+                p2tr()
+            )
+            .is_empty(),
+            "depth 129"
+        );
         // P2WSH input whose malleable argument (second-to-last) imitates the template: never read
-        assert!(one(vec![vec![1u8; 64], l.clone(), cb.clone()], p2wsh()).is_empty(), "P2WSH");
+        assert!(
+            one(vec![vec![1u8; 64], l.clone(), cb.clone()], p2wsh()).is_empty(),
+            "P2WSH"
+        );
         // missing prevout: not read
-        assert!(extract_envelopes(&tx_with_witnesses(vec![vec![vec![1u8; 64], l.clone(), cb.clone()]]), &[]).is_empty());
+        assert!(extract_envelopes(
+            &tx_with_witnesses(vec![vec![vec![1u8; 64], l.clone(), cb.clone()]]),
+            &[]
+        )
+        .is_empty());
         let (a, c) = (b"a".to_vec(), b"ccc".to_vec());
         let t = tx_with_witnesses(vec![
             vec![vec![1u8; 64]],
@@ -322,7 +377,10 @@ mod tests {
             vec![vec![1u8; 64], leaf_bytes(&c), cb.clone()],
             vec![vec![1u8; 64], leaf_bytes(&c), cb.clone()],
         ]);
-        assert_eq!(extract_envelopes(&t, &[p2tr(), p2tr(), p2tr(), p2wsh()]), vec![(1, a), (2, c)]);
+        assert_eq!(
+            extract_envelopes(&t, &[p2tr(), p2tr(), p2tr(), p2wsh()]),
+            vec![(1, a), (2, c)]
+        );
     }
 
     #[test]
@@ -330,38 +388,82 @@ mod tests {
         use bitcoin::hashes::{sha256, Hash};
         use bitcoin::secp256k1::{Keypair, Secp256k1, SecretKey};
         use bitcoin::taproot::{LeafVersion, TapLeafHash, TaprootBuilder};
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../transport/vectors/envelope_v0.json");
-        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).expect("vectors")).unwrap();
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../transport/vectors/envelope_v0.json"
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("vectors")).unwrap();
         let secp = Secp256k1::new();
-        let sk = SecretKey::from_slice(&hex::decode(v["signing_secret_key"].as_str().unwrap()).unwrap()).unwrap();
+        let sk =
+            SecretKey::from_slice(&hex::decode(v["signing_secret_key"].as_str().unwrap()).unwrap())
+                .unwrap();
         let (xonly, _) = Keypair::from_secret_key(&secp, &sk).x_only_public_key();
-        assert_eq!(hex::encode(xonly.serialize()), v["signing_xonly"].as_str().unwrap());
+        assert_eq!(
+            hex::encode(xonly.serialize()),
+            v["signing_xonly"].as_str().unwrap()
+        );
         for lv in v["leaf_vectors"].as_array().unwrap() {
             let n = lv["payload_len"].as_u64().unwrap() as usize;
             let p: Vec<u8> = (0..n).map(|i| ((7 * i + n) % 256) as u8).collect();
             let leaf = envelope_leaf(&xonly, &p);
             assert_eq!(leaf.len() as u64, lv["leaf_len"].as_u64().unwrap(), "n={n}");
-            assert_eq!(sha256::Hash::hash(leaf.as_bytes()).to_string(), lv["leaf_sha256"].as_str().unwrap(), "n={n}");
+            assert_eq!(
+                sha256::Hash::hash(leaf.as_bytes()).to_string(),
+                lv["leaf_sha256"].as_str().unwrap(),
+                "n={n}"
+            );
             let lh = TapLeafHash::from_script(&leaf, LeafVersion::TapScript);
-            assert_eq!(hex::encode(lh.to_byte_array()), lv["tapleaf_hash"].as_str().unwrap(), "n={n}");
-            let info = TaprootBuilder::new().add_leaf(0, leaf.clone()).unwrap().finalize(&secp, xonly).unwrap();
-            assert_eq!(hex::encode(info.output_key().to_x_only_public_key().serialize()), lv["output_key"].as_str().unwrap());
-            let cb = info.control_block(&(leaf.clone(), LeafVersion::TapScript)).unwrap();
-            assert_eq!(hex::encode(cb.serialize()), lv["control_block"].as_str().unwrap());
+            assert_eq!(
+                hex::encode(lh.to_byte_array()),
+                lv["tapleaf_hash"].as_str().unwrap(),
+                "n={n}"
+            );
+            let info = TaprootBuilder::new()
+                .add_leaf(0, leaf.clone())
+                .unwrap()
+                .finalize(&secp, xonly)
+                .unwrap();
+            assert_eq!(
+                hex::encode(info.output_key().to_x_only_public_key().serialize()),
+                lv["output_key"].as_str().unwrap()
+            );
+            let cb = info
+                .control_block(&(leaf.clone(), LeafVersion::TapScript))
+                .unwrap();
+            assert_eq!(
+                hex::encode(cb.serialize()),
+                lv["control_block"].as_str().unwrap()
+            );
             let addr = bitcoin::Address::p2tr_tweaked(info.output_key(), bitcoin::Network::Regtest);
             assert_eq!(addr.to_string(), lv["address_regtest"].as_str().unwrap());
             assert_eq!(parse_envelope_leaf(leaf.as_bytes()), Some(p));
         }
         for iv in v["input_vectors"].as_array().unwrap() {
-            let wit: Vec<Vec<u8>> = iv["witness_hex"].as_array().unwrap().iter().map(|x| hex::decode(x.as_str().unwrap()).unwrap()).collect();
-            let prev = TxOut { value: bitcoin::Amount::from_sat(1000), script_pubkey: ScriptBuf::from_bytes(hex::decode(iv["prevout_spk_hex"].as_str().unwrap()).unwrap()) };
+            let wit: Vec<Vec<u8>> = iv["witness_hex"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| hex::decode(x.as_str().unwrap()).unwrap())
+                .collect();
+            let prev = TxOut {
+                value: bitcoin::Amount::from_sat(1000),
+                script_pubkey: ScriptBuf::from_bytes(
+                    hex::decode(iv["prevout_spk_hex"].as_str().unwrap()).unwrap(),
+                ),
+            };
             let got = extract_envelopes(&tx_with_witnesses(vec![wit]), &[prev]);
-            let expect: Vec<(u32, Vec<u8>)> = iv["expected_payload_hex"].as_str().map(|x| vec![(0, hex::decode(x).unwrap())]).unwrap_or_default();
+            let expect: Vec<(u32, Vec<u8>)> = iv["expected_payload_hex"]
+                .as_str()
+                .map(|x| vec![(0, hex::decode(x).unwrap())])
+                .unwrap_or_default();
             assert_eq!(got, expect, "{}", iv["name"]);
         }
         for dv in v["decoder_vectors"].as_array().unwrap() {
             let s = hex::decode(dv["tapscript_hex"].as_str().unwrap()).unwrap();
-            let expect = dv["expected_payload_hex"].as_str().map(|x| hex::decode(x).unwrap());
+            let expect = dv["expected_payload_hex"]
+                .as_str()
+                .map(|x| hex::decode(x).unwrap());
             assert_eq!(parse_envelope_leaf(&s), expect, "{}", dv["name"]);
         }
     }

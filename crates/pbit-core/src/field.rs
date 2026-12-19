@@ -20,10 +20,14 @@ pub fn fr_to_le(x: &Fr) -> [u8; 32] {
     out
 }
 
-pub fn fr_from_u64(v: u64) -> Fr { Fr::from(v) }
+pub fn fr_from_u64(v: u64) -> Fr {
+    Fr::from(v)
+}
 
 /// int_LE(bytes) mod r, for 64-byte inputs (key derivation, spec §3.2) and 32/64-byte hashes.
-pub fn fr_from_le_bytes_mod_order(b: &[u8]) -> Fr { Fr::from_le_bytes_mod_order(b) }
+pub fn fr_from_le_bytes_mod_order(b: &[u8]) -> Fr {
+    Fr::from_le_bytes_mod_order(b)
+}
 
 /// ext_hash conversion: int_BE(h) mod 2^253 (spec §2.2). The result is < 2^253 < r, so no reduction mod r occurs.
 pub fn fr_from_sha256_be_253(h: &[u8; 32]) -> Fr {
@@ -37,10 +41,18 @@ mod tests {
     use super::*;
     use ark_ff::{One, Zero};
 
-    fn r_le() -> [u8; 32] { let mut o = [0u8; 32]; o.copy_from_slice(&Fr::MODULUS.to_bytes_le()); o }
+    fn r_le() -> [u8; 32] {
+        let mut o = [0u8; 32];
+        o.copy_from_slice(&Fr::MODULUS.to_bytes_le());
+        o
+    }
     fn add_small_le(mut b: [u8; 32], k: u8) -> [u8; 32] {
         let mut carry = k as u16;
-        for x in b.iter_mut() { let s = *x as u16 + carry; *x = s as u8; carry = s >> 8; }
+        for x in b.iter_mut() {
+            let s = *x as u16 + carry;
+            *x = s as u8;
+            carry = s >> 8;
+        }
         b
     }
 
@@ -51,13 +63,25 @@ mod tests {
             assert_eq!(fr_from_le_canonical(&fr_to_le(&x)).unwrap(), x);
         }
         let minus_one = -Fr::one();
-        assert_eq!(fr_from_le_canonical(&fr_to_le(&minus_one)).unwrap(), minus_one);
+        assert_eq!(
+            fr_from_le_canonical(&fr_to_le(&minus_one)).unwrap(),
+            minus_one
+        );
         // r, r+1 and 2^256-1 are rejected, never reduced
         assert_eq!(fr_from_le_canonical(&r_le()), Err(CoreError::NonCanonical));
-        assert_eq!(fr_from_le_canonical(&add_small_le(r_le(), 1)), Err(CoreError::NonCanonical));
-        assert_eq!(fr_from_le_canonical(&[0xff; 32]), Err(CoreError::NonCanonical));
+        assert_eq!(
+            fr_from_le_canonical(&add_small_le(r_le(), 1)),
+            Err(CoreError::NonCanonical)
+        );
+        assert_eq!(
+            fr_from_le_canonical(&[0xff; 32]),
+            Err(CoreError::NonCanonical)
+        );
         // the reducing conversion maps r+5 to 5 (this is why decoders must not use it)
-        assert_eq!(fr_from_le_bytes_mod_order(&add_small_le(r_le(), 5)), fr_from_u64(5));
+        assert_eq!(
+            fr_from_le_bytes_mod_order(&add_small_le(r_le(), 5)),
+            fr_from_u64(5)
+        );
         assert!(fr_from_le_bytes_mod_order(&r_le()).is_zero());
     }
 

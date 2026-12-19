@@ -11,7 +11,9 @@ pub const BURN_WARNING: &str =
 
 /// True when a public amount equals an amount that entered this wallet (receipt or mint):
 /// an observer can match them (F: likelihood ratio 20-87 for equal amounts).
-pub fn amount_matches_receipt(amount: u64, receipts: &[u64]) -> bool { receipts.contains(&amount) }
+pub fn amount_matches_receipt(amount: u64, receipts: &[u64]) -> bool {
+    receipts.contains(&amount)
+}
 
 pub const MATCHING_AMOUNT_WARNING: &str =
     "Privacy: this amount equals an amount you received. Observers can link the two. \
@@ -26,7 +28,11 @@ pub fn suggested_delay<R: Rng>(rng: &mut R) -> Duration {
 
 pub fn format_delay(d: Duration) -> String {
     let m = d.as_secs() / 60;
-    if m >= 120 { format!("about {} hours", (m + 30) / 60) } else { format!("about {m} minutes") }
+    if m >= 120 {
+        format!("about {} hours", (m + 30) / 60)
+    } else {
+        format!("about {m} minutes")
+    }
 }
 
 /// Anonymity-set hint: number of valid records in the last `window` blocks (spec §10).
@@ -37,7 +43,9 @@ pub fn anonymity_hint(recent_records: usize, window: u32) -> String {
         100..=999 => "moderate",
         _ => "good",
     };
-    format!("Privacy level: {level} ({recent_records} private records in the last {window} blocks).")
+    format!(
+        "Privacy level: {level} ({recent_records} private records in the last {window} blocks)."
+    )
 }
 
 #[cfg(test)]
@@ -48,11 +56,16 @@ mod tests {
     #[test]
     fn delay_range_and_variance() {
         let mut rng = StdRng::seed_from_u64(1);
-        let ds: Vec<u64> = (0..2000).map(|_| suggested_delay(&mut rng).as_secs()).collect();
+        let ds: Vec<u64> = (0..2000)
+            .map(|_| suggested_delay(&mut rng).as_secs())
+            .collect();
         assert!(ds.iter().all(|d| (7200..=172_800).contains(d)));
         let short = ds.iter().filter(|d| **d < 6 * 3600).count();
         let long = ds.iter().filter(|d| **d > 24 * 3600).count();
-        assert!(short > 400 && long > 300, "log-uniform: both tails populated ({short}, {long})");
+        assert!(
+            short > 400 && long > 300,
+            "log-uniform: both tails populated ({short}, {long})"
+        );
     }
 
     #[test]

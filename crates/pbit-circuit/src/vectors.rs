@@ -6,23 +6,34 @@
 use super::*;
 use pbit_core::field::{fr_from_le_bytes_mod_order, fr_from_sha256_be_253, fr_from_u64, fr_to_le};
 use pbit_core::merkle::Tree;
-#[allow(deprecated)] // commit_key_i kept in keys.json until A and C migrate (spec DRAFT 0.9 §3.2)
+#[allow(deprecated)]
+// commit_key_i kept in keys.json until A and C migrate (spec DRAFT 0.9 §3.2)
 use pbit_core::note::commit_key;
-use pbit_core::note::{asset_from_manifest_id, commit_key_for_payload, rcm_from_rseed, SpendingKey};
+use pbit_core::note::{
+    asset_from_manifest_id, commit_key_for_payload, rcm_from_rseed, SpendingKey,
+};
 use serde_json::{json, Value};
 use sha2::Sha512;
 use std::path::PathBuf;
 
-fn root_dir() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..") }
-fn f(x: &Fr) -> Value { json!({"le": hex::encode(fr_to_le(x)), "dec": x.to_string()}) }
+fn root_dir() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+fn f(x: &Fr) -> Value {
+    json!({"le": hex::encode(fr_to_le(x)), "dec": x.to_string()})
+}
 fn prf(label: &str, i: u64) -> Fr {
     let mut h = Sha512::new();
     h.update(format!("PBIT/v0/vector/{label}").as_bytes());
     h.update(i.to_le_bytes());
     fr_from_le_bytes_mod_order(&h.finalize())
 }
-fn seed_a() -> [u8; 64] { std::array::from_fn(|i| i as u8) }
-fn seed_b() -> [u8; 64] { Sha512::digest(b"PBIT/v0/vector/seed-b").into() }
+fn seed_a() -> [u8; 64] {
+    std::array::from_fn(|i| i as u8)
+}
+fn seed_b() -> [u8; 64] {
+    Sha512::digest(b"PBIT/v0/vector/seed-b").into()
+}
 
 fn check_or_write(rel: &str, text: &str) {
     let path = root_dir().join(rel);
@@ -30,16 +41,30 @@ fn check_or_write(rel: &str, text: &str) {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
     }
-    let on_disk = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("{rel} missing (run with PBIT_WRITE_VECTORS=1)"));
+    let on_disk = std::fs::read_to_string(&path)
+        .unwrap_or_else(|_| panic!("{rel} missing (run with PBIT_WRITE_VECTORS=1)"));
     assert_eq!(on_disk, text, "{rel} differs from the implementation");
 }
-fn pretty(v: &Value) -> String { serde_json::to_string_pretty(v).unwrap() + "\n" }
+fn pretty(v: &Value) -> String {
+    serde_json::to_string_pretty(v).unwrap() + "\n"
+}
 
-fn params_text() -> String { pbit_core::poseidon::export_params_json() + "\n" }
+fn params_text() -> String {
+    pbit_core::poseidon::export_params_json() + "\n"
+}
 
 fn field_vectors() -> Value {
     let r_le: Vec<u8> = ark_ff::BigInteger::to_bytes_le(&<Fr as ark_ff::PrimeField>::MODULUS);
-    let add = |k: u8| { let mut b = r_le.clone(); let mut c = k as u16; for x in b.iter_mut() { let s = *x as u16 + c; *x = s as u8; c = s >> 8; } hex::encode(b) };
+    let add = |k: u8| {
+        let mut b = r_le.clone();
+        let mut c = k as u16;
+        for x in b.iter_mut() {
+            let s = *x as u16 + c;
+            *x = s as u8;
+            c = s >> 8;
+        }
+        hex::encode(b)
+    };
     let minus_one = -Fr::from(1u64);
     let sha_abc: [u8; 32] = Sha256::digest(b"abc").into();
     json!({
@@ -60,12 +85,23 @@ fn field_vectors() -> Value {
 }
 
 fn poseidon_vectors() -> Value {
-    let tags = [(Tag::Ak, "AK"), (Tag::Nk, "NK"), (Tag::Own, "OWN"), (Tag::Cm, "CM"), (Tag::Nf, "NF"), (Tag::Rho, "RHO"), (Tag::Mt, "MT"), (Tag::Asset, "ASSET")];
+    let tags = [
+        (Tag::Ak, "AK"),
+        (Tag::Nk, "NK"),
+        (Tag::Own, "OWN"),
+        (Tag::Cm, "CM"),
+        (Tag::Nf, "NF"),
+        (Tag::Rho, "RHO"),
+        (Tag::Mt, "MT"),
+        (Tag::Asset, "ASSET"),
+    ];
     let mut cases = Vec::new();
     for (tag, name) in tags {
         let n = tag.arity();
         let small: Vec<Fr> = (1..=n as u64).map(Fr::from).collect();
-        let big: Vec<Fr> = (0..n as u64).map(|i| prf(&format!("poseidon/{name}"), i)).collect();
+        let big: Vec<Fr> = (0..n as u64)
+            .map(|i| prf(&format!("poseidon/{name}"), i))
+            .collect();
         for xs in [small, big] {
             cases.push(json!({"tag": name, "tag_value": tag as u64, "inputs": xs.iter().map(f).collect::<Vec<_>>(), "output": f(&hash(tag, &xs))}));
         }
@@ -111,8 +147,16 @@ fn note_vectors() -> Value {
     let rcm = rcm_from_rseed(&rseed);
     let (nf0, nf1) = (prf("nf", 0), prf("nf", 1));
     let rhos: Vec<Fr> = (0..3u8).map(|j| rho_out(&nf0, &nf1, j)).collect();
-    let note = Note { owner: fvk.a_pk(), v: 37, asset, rho: rhos[1], rcm };
-    let mut h = Sha256::new(); h.update(b"PBIT/v0/asset"); h.update(mid);
+    let note = Note {
+        owner: fvk.a_pk(),
+        v: 37,
+        asset,
+        rho: rhos[1],
+        rcm,
+    };
+    let mut h = Sha256::new();
+    h.update(b"PBIT/v0/asset");
+    h.update(mid);
     json!({
         "_format": "spec §4. asset_id = int_LE(SHA256('PBIT/v0/asset' || manifest_id)) mod r; asset = H_ASSET(asset_id); rcm = int_LE(SHA512('PBIT/v0/rcm' || rseed)) mod r",
         "manifest_id": hex::encode(mid), "asset_id": f(&fr_from_le_bytes_mod_order(&h.finalize())), "asset": f(&asset),
@@ -130,7 +174,9 @@ fn merkle_vectors() -> Value {
     let mut t = Tree::new();
     for (i, l) in leaves.iter().enumerate() {
         t.append(*l);
-        if [1, 2, 3, 5].contains(&(i + 1)) { roots.push(json!({"n": i + 1, "root": f(&t.root())})); }
+        if [1, 2, 3, 5].contains(&(i + 1)) {
+            roots.push(json!({"n": i + 1, "root": f(&t.root())}));
+        }
     }
     let p = t.path(2).unwrap();
     assert_eq!(root_from_path(&leaves[2], &p), t.root());
@@ -153,9 +199,13 @@ fn primitive_vectors_match_files() {
     check_or_write("vectors/crypto/merkle.json", &pretty(&merkle_vectors()));
     // truncation statement of merkle.json
     let mut t = Tree::new();
-    for i in 0..5 { t.append(prf("leaf", i)); }
+    for i in 0..5 {
+        t.append(prf("leaf", i));
+    }
     let mut u = Tree::new();
-    for i in 0..3 { u.append(prf("leaf", i)); }
+    for i in 0..3 {
+        u.append(prf("leaf", i));
+    }
     t.truncate(3);
     assert_eq!(t.root(), u.root());
 }
@@ -188,16 +238,34 @@ fn groth16_vectors_verify() {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, pretty(&v)).unwrap();
     }
-    let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("{rel} missing"))).unwrap();
+    let v: Value = serde_json::from_str(
+        &std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("{rel} missing")),
+    )
+    .unwrap();
     let vk = vk_from_bytes(&hex::decode(v["vk_hex"].as_str().unwrap()).unwrap()).unwrap();
     assert_eq!(hex::encode(vk_id(&vk)), v["vk_id"].as_str().unwrap());
-    assert_eq!(vk_id(&vk), vk_id(&keys.vk), "VK must be reproducible from the stated seed");
+    assert_eq!(
+        vk_id(&vk),
+        vk_id(&keys.vk),
+        "VK must be reproducible from the stated seed"
+    );
     for tx in v["txs"].as_array().unwrap() {
-        let x: Vec<Fr> = tx["public"].as_array().unwrap().iter().map(|e| {
-            let b: [u8; 32] = hex::decode(e["le"].as_str().unwrap()).unwrap().try_into().unwrap();
-            pbit_core::field::fr_from_le_canonical(&b).unwrap()
-        }).collect();
-        let p: [u8; 192] = hex::decode(tx["proof_hex"].as_str().unwrap()).unwrap().try_into().unwrap();
+        let x: Vec<Fr> = tx["public"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| {
+                let b: [u8; 32] = hex::decode(e["le"].as_str().unwrap())
+                    .unwrap()
+                    .try_into()
+                    .unwrap();
+                pbit_core::field::fr_from_le_canonical(&b).unwrap()
+            })
+            .collect();
+        let p: [u8; 192] = hex::decode(tx["proof_hex"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
         assert!(verify(&vk, &x.try_into().unwrap(), &p));
     }
 }

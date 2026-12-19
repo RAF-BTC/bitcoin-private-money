@@ -21,25 +21,44 @@ pub struct Home {
 }
 
 impl Home {
-    pub fn new(dir: PathBuf) -> Self { Home { dir } }
-    pub fn dir(&self) -> &Path { &self.dir }
-    pub fn wallet_path(&self) -> PathBuf { self.dir.join("wallet.json") }
-    pub fn cache_path(&self) -> PathBuf { self.dir.join("cache.json") }
-    pub fn ledger_path(&self) -> PathBuf { self.dir.join("ledger.json") }
-    pub fn exists(&self) -> bool { self.wallet_path().exists() }
+    pub fn new(dir: PathBuf) -> Self {
+        Home { dir }
+    }
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+    pub fn wallet_path(&self) -> PathBuf {
+        self.dir.join("wallet.json")
+    }
+    pub fn cache_path(&self) -> PathBuf {
+        self.dir.join("cache.json")
+    }
+    pub fn ledger_path(&self) -> PathBuf {
+        self.dir.join("ledger.json")
+    }
+    pub fn exists(&self) -> bool {
+        self.wallet_path().exists()
+    }
 
     pub fn create(&self, w: &WalletFile) -> Result<()> {
         if self.exists() {
-            bail!("A wallet already exists in {}. Use another --home.", self.dir.display());
+            bail!(
+                "A wallet already exists in {}. Use another --home.",
+                self.dir.display()
+            );
         }
-        fs::create_dir_all(&self.dir).with_context(|| format!("cannot create {}", self.dir.display()))?;
+        fs::create_dir_all(&self.dir)
+            .with_context(|| format!("cannot create {}", self.dir.display()))?;
         restrict_dir(&self.dir)?;
         self.save_wallet(w)
     }
 
     pub fn load_wallet(&self) -> Result<WalletFile> {
         if !self.exists() {
-            bail!("No wallet in {}. Run `pbit init` or `pbit restore` first.", self.dir.display());
+            bail!(
+                "No wallet in {}. Run `pbit init` or `pbit restore` first.",
+                self.dir.display()
+            );
         }
         let w: WalletFile = read_json(&self.wallet_path())?;
         if w.format != WALLET_FORMAT {
@@ -47,7 +66,9 @@ impl Home {
         }
         Ok(w)
     }
-    pub fn save_wallet(&self, w: &WalletFile) -> Result<()> { write_json(&self.wallet_path(), w) }
+    pub fn save_wallet(&self, w: &WalletFile) -> Result<()> {
+        write_json(&self.wallet_path(), w)
+    }
 
     /// Missing cache = fresh scan from the birth height.
     pub fn load_cache(&self) -> Result<Cache> {
@@ -57,7 +78,9 @@ impl Home {
         }
         read_json(&p)
     }
-    pub fn save_cache(&self, c: &Cache) -> Result<()> { write_json(&self.cache_path(), c) }
+    pub fn save_cache(&self, c: &Cache) -> Result<()> {
+        write_json(&self.cache_path(), c)
+    }
 }
 
 /// Persistent part of the wallet.
@@ -171,7 +194,9 @@ pub fn write_private(p: &Path, bytes: &[u8]) -> Result<()> {
             use std::os::unix::fs::OpenOptionsExt;
             opts.mode(0o600);
         }
-        let mut f = opts.open(&tmp).with_context(|| format!("cannot write {}", tmp.display()))?;
+        let mut f = opts
+            .open(&tmp)
+            .with_context(|| format!("cannot write {}", tmp.display()))?;
         f.write_all(bytes)?;
         f.sync_all()?;
     }
@@ -193,14 +218,20 @@ mod tests {
     use super::*;
 
     fn tmpdir(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("pbit-store-test-{}-{}", name, std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("pbit-store-test-{}-{}", name, std::process::id()));
         let _ = fs::remove_dir_all(&d);
         d
     }
     fn wallet() -> WalletFile {
         WalletFile {
-            format: WALLET_FORMAT.into(), network: "regtest".into(), mnemonic: "test words".into(),
-            birth_height: 7, deployment: None, next_record_id: 0, outbox: vec![],
+            format: WALLET_FORMAT.into(),
+            network: "regtest".into(),
+            mnemonic: "test words".into(),
+            birth_height: 7,
+            deployment: None,
+            next_record_id: 0,
+            outbox: vec![],
         }
     }
 
@@ -210,12 +241,21 @@ mod tests {
         assert!(h.load_wallet().is_err());
         h.create(&wallet()).unwrap();
         assert_eq!(h.load_wallet().unwrap(), wallet());
-        assert!(h.create(&wallet()).is_err(), "never overwrite an existing wallet");
+        assert!(
+            h.create(&wallet()).is_err(),
+            "never overwrite an existing wallet"
+        );
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(h.wallet_path()).unwrap().permissions().mode() & 0o777, 0o600);
-            assert_eq!(fs::metadata(h.dir()).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(
+                fs::metadata(h.wallet_path()).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            assert_eq!(
+                fs::metadata(h.dir()).unwrap().permissions().mode() & 0o777,
+                0o700
+            );
         }
         fs::remove_dir_all(h.dir()).unwrap();
     }
@@ -225,11 +265,27 @@ mod tests {
         let h = Home::new(tmpdir("cache"));
         let mut w = wallet();
         w.outbox.push(Outgoing {
-            id: 0, kind: "transfer".into(), created_at_height: 10, expiry_height: 154, amount: 37, to: "pbrt1..".into(),
-            relayer_fee: 0, nullifiers: ["00".into(), "01".into()], record_hex: "00".into(), status: "ready".into(),
+            id: 0,
+            kind: "transfer".into(),
+            created_at_height: 10,
+            expiry_height: 154,
+            amount: 37,
+            to: "pbrt1..".into(),
+            relayer_fee: 0,
+            nullifiers: ["00".into(), "01".into()],
+            record_hex: "00".into(),
+            status: "ready".into(),
             publication: Some(Publication {
-                commit: SignedTx { txid: "c0".into(), hex: "02c0".into() }, commit_vout: 1,
-                reveal: SignedTx { txid: "e0".into(), hex: "02e0".into() }, cancel: None,
+                commit: SignedTx {
+                    txid: "c0".into(),
+                    hex: "02c0".into(),
+                },
+                commit_vout: 1,
+                reveal: SignedTx {
+                    txid: "e0".into(),
+                    hex: "02e0".into(),
+                },
+                cancel: None,
             }),
         });
         h.create(&w).unwrap();
@@ -239,7 +295,11 @@ mod tests {
         assert_eq!(h.load_cache().unwrap().synced_height, Some(99));
         fs::remove_file(h.cache_path()).unwrap();
         assert_eq!(h.load_cache().unwrap(), Cache::default());
-        assert_eq!(h.load_wallet().unwrap().outbox, w.outbox, "records and raw transactions survive");
+        assert_eq!(
+            h.load_wallet().unwrap().outbox,
+            w.outbox,
+            "records and raw transactions survive"
+        );
         fs::remove_dir_all(h.dir()).unwrap();
     }
 }

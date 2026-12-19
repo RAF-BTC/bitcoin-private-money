@@ -2,7 +2,9 @@
 //! relayer (public inputs from M, spent nullifiers) so a REAL Groth16 proof can be produced and
 //! verified without a chain. The binary uses `pbit_ledger::Ledger` (see `LedgerView for Ledger`).
 use super::*;
-use pbit_circuit::{prove, setup_insecure_single_party, vk_id, InputWitness, OutputWitness, TransferWitness};
+use pbit_circuit::{
+    prove, setup_insecure_single_party, vk_id, InputWitness, OutputWitness, TransferWitness,
+};
 use pbit_core::encryption::{encrypt_outputs, NotePlaintext};
 use pbit_core::field::fr_from_u64;
 use pbit_core::merkle::{MerklePath, Tree, DEPTH};
@@ -62,21 +64,52 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
     let bob = sk(2);
     let a = asset();
     let fvk = alice.fvk();
-    let in0 = Note { owner: fvk.a_pk(), v: 100, asset: a, rho: fr_from_u64(11), rcm: fr_from_u64(12) };
-    let in1 = Note { owner: fvk.a_pk(), v: 0, asset: a, rho: fr_from_u64(13), rcm: fr_from_u64(14) };
+    let in0 = Note {
+        owner: fvk.a_pk(),
+        v: 100,
+        asset: a,
+        rho: fr_from_u64(11),
+        rcm: fr_from_u64(12),
+    };
+    let in1 = Note {
+        owner: fvk.a_pk(),
+        v: 0,
+        asset: a,
+        rho: fr_from_u64(13),
+        rcm: fr_from_u64(14),
+    };
     let mut tree = Tree::new();
     tree.append(fr_from_u64(5));
     let pos = tree.append(in0.cm());
     let path = tree.path(pos).unwrap();
     let nf = [in0.nullifier(&fvk.nk), in1.nullifier(&fvk.nk)];
-    let outs = [(bob.address(), 37u64), (alice.address(), 100 - 37 - fee), (fee_to.clone(), fee)];
+    let outs = [
+        (bob.address(), 37u64),
+        (alice.address(), 100 - 37 - fee),
+        (fee_to.clone(), fee),
+    ];
     let rseeds = [[21u8; 32], [22u8; 32], [23u8; 32]];
     let cm: [Fr; 3] = std::array::from_fn(|j| {
-        Note { owner: outs[j].0.a_pk, v: outs[j].1, asset: a, rho: rho_out(&nf[0], &nf[1], j as u8), rcm: rcm_from_rseed(&rseeds[j]) }.cm()
+        Note {
+            owner: outs[j].0.a_pk,
+            v: outs[j].1,
+            asset: a,
+            rho: rho_out(&nf[0], &nf[1], j as u8),
+            rcm: rcm_from_rseed(&rseeds[j]),
+        }
+        .cm()
     });
-    let pts: [NotePlaintext; 3] = std::array::from_fn(|j| NotePlaintext { v: outs[j].1, rseed: rseeds[j], asset: a });
+    let pts: [NotePlaintext; 3] = std::array::from_fn(|j| NotePlaintext {
+        v: outs[j].1,
+        rseed: rseeds[j],
+        asset: a,
+    });
     let esk = SecretKey::from_slice(&[0x42; 32]).unwrap();
-    let (epk, ct) = encrypt_outputs(&esk, &[outs[0].0.pk_enc, outs[1].0.pk_enc, outs[2].0.pk_enc], &pts);
+    let (epk, ct) = encrypt_outputs(
+        &esk,
+        &[outs[0].0.pk_enc, outs[1].0.pk_enc, outs[2].0.pk_enc],
+        &pts,
+    );
     let mut rec = Record {
         record_version: 0,
         kind: Kind::Transfer,
@@ -94,17 +127,41 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
         dest: vec![],
         memo: vec![],
     };
-    let ledger = FakeLedger { tip: 120, asset: a, anchor_height: 100, anchor: tree.root(), vk_id: vk_id(&keys().vk), spent: vec![] };
+    let ledger = FakeLedger {
+        tip: 120,
+        asset: a,
+        anchor_height: 100,
+        anchor: tree.root(),
+        vk_id: vk_id(&keys().vk),
+        spent: vec![],
+    };
     let public = ledger.precheck(&rec, 121).unwrap();
     let w = TransferWitness {
         ask: alice.ask,
         nsk: alice.nsk,
         asset: a,
         inputs: [
-            InputWitness { v: 100, rho: in0.rho, rcm: in0.rcm, path },
-            InputWitness { v: 0, rho: in1.rho, rcm: in1.rcm, path: MerklePath { siblings: [Fr::from(0u64); DEPTH], bits: [false; DEPTH] } },
+            InputWitness {
+                v: 100,
+                rho: in0.rho,
+                rcm: in0.rcm,
+                path,
+            },
+            InputWitness {
+                v: 0,
+                rho: in1.rho,
+                rcm: in1.rcm,
+                path: MerklePath {
+                    siblings: [Fr::from(0u64); DEPTH],
+                    bits: [false; DEPTH],
+                },
+            },
         ],
-        outputs: std::array::from_fn(|j| OutputWitness { owner: outs[j].0.a_pk, v: outs[j].1, rcm: rcm_from_rseed(&rseeds[j]) }),
+        outputs: std::array::from_fn(|j| OutputWitness {
+            owner: outs[j].0.a_pk,
+            v: outs[j].1,
+            rcm: rcm_from_rseed(&rseeds[j]),
+        }),
     };
     rec.proof = prove(&keys().pk, &public, &w).expect("witness satisfies R_transfer");
     (ledger, rec.encode())
@@ -130,7 +187,10 @@ fn tampered_proof_is_rejected_individually() {
     // flip one bit of the C point (last proof byte at offset 471 + 191): either undecodable or invalid
     bytes[471 + 191] ^= 1;
     let e = check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err();
-    assert!(matches!(e, RelayError::BadProof | RelayError::Decode(_)), "{e:?}");
+    assert!(
+        matches!(e, RelayError::BadProof | RelayError::Decode(_)),
+        "{e:?}"
+    );
     // a valid proof for another record (bytes of M changed: memo) does not verify either
     let (l2, b2) = transfer(1, &r.address());
     let mut rec = Record::decode(&b2).unwrap();
@@ -145,10 +205,19 @@ fn ledger_rejection_and_unknown_vk() {
     let (mut l, bytes) = transfer(1, &r.address());
     let rec = Record::decode(&bytes).unwrap();
     l.spent.push(rec.nf[0]);
-    assert_eq!(check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(), RelayError::Ledger(Reject::NullifierSpent));
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(),
+        RelayError::Ledger(Reject::NullifierSpent)
+    );
     l.spent.clear();
-    assert_eq!(check_record(&l, &[], &r, 1, &bytes).unwrap_err(), RelayError::UnknownVk(0));
-    assert!(matches!(check_record(&l, &verifiers(), &r, 1, &bytes[..600]).unwrap_err(), RelayError::Decode(_)));
+    assert_eq!(
+        check_record(&l, &[], &r, 1, &bytes).unwrap_err(),
+        RelayError::UnknownVk(0)
+    );
+    assert!(matches!(
+        check_record(&l, &verifiers(), &r, 1, &bytes[..600]).unwrap_err(),
+        RelayError::Decode(_)
+    ));
 }
 
 #[test]
@@ -156,17 +225,29 @@ fn fee_note_checks() {
     let r = relayer();
     // fee to someone else: output 2 does not decrypt with the relayer key
     let (l, bytes) = transfer(1, &sk(3).address());
-    assert_eq!(check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(), RelayError::FeeNoteUnreadable);
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(),
+        RelayError::FeeNoteUnreadable
+    );
     // fee below the relayer's minimum
     let (l, bytes) = transfer(1, &r.address());
-    assert_eq!(check_record(&l, &verifiers(), &r, 2, &bytes).unwrap_err(), RelayError::FeeTooLow { got: 1, min: 2 });
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, 2, &bytes).unwrap_err(),
+        RelayError::FeeTooLow { got: 1, min: 2 }
+    );
     // cm_2 not opening to the plaintext (direct check, proof not involved)
     let mut rec = Record::decode(&bytes).unwrap();
     assert_eq!(check_fee_note(&r, &rec, asset()), Ok(1));
     rec.cm[2] = rec.cm[1];
-    assert_eq!(check_fee_note(&r, &rec, asset()), Err(RelayError::FeeNoteMismatch));
+    assert_eq!(
+        check_fee_note(&r, &rec, asset()),
+        Err(RelayError::FeeNoteMismatch)
+    );
     let rec = Record::decode(&bytes).unwrap();
-    assert_eq!(check_fee_note(&r, &rec, fr_from_u64(1)), Err(RelayError::WrongAsset));
+    assert_eq!(
+        check_fee_note(&r, &rec, fr_from_u64(1)),
+        Err(RelayError::WrongAsset)
+    );
 }
 
 #[test]
@@ -190,9 +271,21 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     deep6.record.nf = [fr_from_u64(3001), fr_from_u64(3002)];
     deep6.record.anchor_height = tip - 5; // exactly 6 confirmations
     let q2 = vec![shallow.clone(), c1.clone(), deep6];
-    assert_eq!(plan_envelopes(&q2, 10, tip, false), vec![vec![1, 2]], "shallow record waits");
-    assert_eq!(plan_envelopes(&q2, 10, tip, true), vec![vec![1, 2], vec![0]], "shallow record travels alone");
-    assert_eq!(plan_envelopes(&[shallow.clone(), shallow], 10, tip, true), vec![vec![0]], "same nullifiers once");
+    assert_eq!(
+        plan_envelopes(&q2, 10, tip, false),
+        vec![vec![1, 2]],
+        "shallow record waits"
+    );
+    assert_eq!(
+        plan_envelopes(&q2, 10, tip, true),
+        vec![vec![1, 2], vec![0]],
+        "shallow record travels alone"
+    );
+    assert_eq!(
+        plan_envelopes(&[shallow.clone(), shallow], 10, tip, true),
+        vec![vec![0]],
+        "same nullifiers once"
+    );
     // weight cap: 664-byte records, at most 595 fit under 400,000 WU (transport/README.md §5)
     let big: Vec<Checked> = (0..600u64)
         .map(|i| {
@@ -215,7 +308,10 @@ fn fee_note_is_checked_before_ledger_and_proof() {
     let r = relayer();
     let (mut l, bytes) = transfer(1, &sk(3).address());
     l.spent.push(Record::decode(&bytes).unwrap().nf[0]);
-    assert_eq!(check_record(&l, &[], &r, 1, &bytes).unwrap_err(), RelayError::FeeNoteUnreadable);
+    assert_eq!(
+        check_record(&l, &[], &r, 1, &bytes).unwrap_err(),
+        RelayError::FeeNoteUnreadable
+    );
 }
 
 #[test]
@@ -245,18 +341,34 @@ fn mnemonic_derivation_matches_spec_and_wallet() {
     // BIP-39 vector (also in pbit-wallet keys.rs): 11 x "abandon" + "about", empty passphrase
     let m = parse_mnemonic("  Abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon ABOUT ").unwrap();
     let seed = m.to_seed("");
-    assert_eq!(hex::encode(&seed[..20]), "5eb00bbddcf069084889a8ab9155568165f5c453");
+    assert_eq!(
+        hex::encode(&seed[..20]),
+        "5eb00bbddcf069084889a8ab9155568165f5c453"
+    );
     let k = RelayerKeys::from_mnemonic(&m);
     assert_eq!(k.address(), SpendingKey::from_seed64(&seed).address());
     // spec DRAFT 0.9 §3.2, vectors/crypto/keys.json seed_a (00..3f): the relayer key is the payload key of D
     let seed_a: [u8; 64] = std::array::from_fn(|i| i as u8);
     let ka = RelayerKeys::from_seed64(seed_a);
-    assert_eq!(hex::encode(ka.commit_key(b"PBIT test payload").secret_bytes()), "a4f68a57fc450244d98828ca3b4f6d0fe444c53250b02edd3057be927430fe0c");
+    assert_eq!(
+        hex::encode(ka.commit_key(b"PBIT test payload").secret_bytes()),
+        "a4f68a57fc450244d98828ca3b4f6d0fe444c53250b02edd3057be927430fe0c"
+    );
     assert_eq!(k.commit_key(b"x"), commit_key_for_payload(&seed, b"x"));
-    assert_ne!(k.commit_key(b"x"), k.commit_key(b"y"), "one key per payload");
-    assert!(parse_mnemonic(&["abandon"; 12].join(" ")).is_err(), "bad checksum");
+    assert_ne!(
+        k.commit_key(b"x"),
+        k.commit_key(b"y"),
+        "one key per payload"
+    );
+    assert!(
+        parse_mnemonic(&["abandon"; 12].join(" ")).is_err(),
+        "bad checksum"
+    );
     assert!(parse_mnemonic("abandon about").is_err());
     let fresh = new_mnemonic();
     assert_eq!(fresh.word_count(), 12);
-    assert_eq!(parse_mnemonic(&fresh.to_string()).unwrap().to_seed(""), fresh.to_seed(""));
+    assert_eq!(
+        parse_mnemonic(&fresh.to_string()).unwrap().to_seed(""),
+        fresh.to_seed("")
+    );
 }

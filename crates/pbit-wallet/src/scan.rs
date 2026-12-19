@@ -32,10 +32,14 @@ pub struct Found {
 
 /// Outputs of `rec` that belong to `keys`: AEAD opens AND the recomputed commitment matches cm_j.
 pub fn own_outputs(keys: &ViewKeys, rec: &pbit_core::record::Record) -> Vec<Found> {
-    let Some(shared) = shared_secret(&keys.ivk_enc, &rec.epk) else { return vec![] };
+    let Some(shared) = shared_secret(&keys.ivk_enc, &rec.epk) else {
+        return vec![];
+    };
     let mut out = Vec::new();
     for j in 0u8..3 {
-        let Some(pt) = try_decrypt(&shared, &rec.epk, &rec.ct[j as usize], j) else { continue };
+        let Some(pt) = try_decrypt(&shared, &rec.epk, &rec.ct[j as usize], j) else {
+            continue;
+        };
         if pt.asset != keys.asset {
             continue;
         }
@@ -51,12 +55,19 @@ pub fn own_outputs(keys: &ViewKeys, rec: &pbit_core::record::Record) -> Vec<Foun
             continue; // readable but not the committed note: ignore (spec §6.4 recipient check)
         }
         let nf = note.nullifier(&keys.nk);
-        out.push(Found { output: j, note, cm, nf });
+        out.push(Found {
+            output: j,
+            note,
+            cm,
+            nf,
+        });
     }
     out
 }
 
-fn hex_fr(x: &Fr) -> String { hex::encode(fr_to_le(x)) }
+fn hex_fr(x: &Fr) -> String {
+    hex::encode(fr_to_le(x))
+}
 
 /// Rebuild the cache from the ledger's records since `birth`.
 pub fn rescan(keys: &ViewKeys, chain: &dyn Chain, birth: u32) -> Cache {
@@ -69,8 +80,14 @@ pub fn rescan(keys: &ViewKeys, chain: &dyn Chain, birth: u32) -> Cache {
         apply_record(keys, r, &mut notes, &mut by_nf, &mut events);
     }
     // the hint counts every record in the window, also those before this wallet's birth height
-    let hint_from = tip.map(|(h, _)| h.saturating_sub(HINT_WINDOW - 1)).unwrap_or(0);
-    let recent_record_heights = chain.records_since(hint_from).iter().map(|r| r.height).collect();
+    let hint_from = tip
+        .map(|(h, _)| h.saturating_sub(HINT_WINDOW - 1))
+        .unwrap_or(0);
+    let recent_record_heights = chain
+        .records_since(hint_from)
+        .iter()
+        .map(|r| r.height)
+        .collect();
     Cache {
         synced_height: tip.map(|t| t.0),
         synced_hash: tip.map(|t| hex::encode(t.1)),
@@ -80,7 +97,13 @@ pub fn rescan(keys: &ViewKeys, chain: &dyn Chain, birth: u32) -> Cache {
     }
 }
 
-fn apply_record(keys: &ViewKeys, r: &ChainRecord, notes: &mut Vec<OwnedNote>, by_nf: &mut HashMap<String, usize>, events: &mut Vec<Event>) {
+fn apply_record(
+    keys: &ViewKeys,
+    r: &ChainRecord,
+    notes: &mut Vec<OwnedNote>,
+    by_nf: &mut HashMap<String, usize>,
+    events: &mut Vec<Event>,
+) {
     // 1. spends of my notes
     let mut spent_value: u64 = 0;
     for nf in &r.record.nf {
@@ -112,9 +135,18 @@ fn apply_record(keys: &ViewKeys, r: &ChainRecord, notes: &mut Vec<OwnedNote>, by
         notes.push(n);
     }
     // 3. history, in plain terms
-    let ev = |kind: &str, amount: u64| Event { height: r.height, txid: r.txid.clone(), kind: kind.into(), amount };
+    let ev = |kind: &str, amount: u64| Event {
+        height: r.height,
+        txid: r.txid.clone(),
+        kind: kind.into(),
+        amount,
+    };
     if spent_value > 0 {
-        let burned = if r.record.kind == Kind::Burn { r.record.v_pub_out } else { 0 };
+        let burned = if r.record.kind == Kind::Burn {
+            r.record.v_pub_out
+        } else {
+            0
+        };
         if burned > 0 {
             events.push(ev("burned", burned));
         }
@@ -123,15 +155,28 @@ fn apply_record(keys: &ViewKeys, r: &ChainRecord, notes: &mut Vec<OwnedNote>, by
             events.push(ev("sent", sent));
         }
     } else if received > 0 {
-        events.push(ev(if r.record.kind == Kind::Mint { "received (mint)" } else { "received" }, received));
+        events.push(ev(
+            if r.record.kind == Kind::Mint {
+                "received (mint)"
+            } else {
+                "received"
+            },
+            received,
+        ));
     }
 }
 
 /// Spendable now: unspent, inside the anchor tree, not reserved by a record waiting in the outbox.
-pub fn spendable<'a>(cache: &'a Cache, anchor_height: u32, reserved_nfs: &[String]) -> Vec<&'a OwnedNote> {
+pub fn spendable<'a>(
+    cache: &'a Cache,
+    anchor_height: u32,
+    reserved_nfs: &[String],
+) -> Vec<&'a OwnedNote> {
     cache
         .notes
         .iter()
-        .filter(|n| n.spent_height.is_none() && n.height <= anchor_height && !reserved_nfs.contains(&n.nf))
+        .filter(|n| {
+            n.spent_height.is_none() && n.height <= anchor_height && !reserved_nfs.contains(&n.nf)
+        })
         .collect()
 }

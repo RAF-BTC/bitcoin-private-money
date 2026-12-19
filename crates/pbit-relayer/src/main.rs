@@ -18,8 +18,9 @@ use pbit_core::manifest::Manifest;
 use pbit_core::record::{encode_payload, Record};
 use pbit_ledger::Ledger;
 use pbit_relayer::{
-    anchor_depth, check_feerate, check_record, is_pending, new_mnemonic, parse_mnemonic, plan_envelopes, read_record_file,
-    verifiers_from_vk_bytes, Checked, RelayError, RelayerKeys, MIN_SHARED_ANCHOR_DEPTH,
+    anchor_depth, check_feerate, check_record, is_pending, new_mnemonic, parse_mnemonic,
+    plan_envelopes, read_record_file, verifiers_from_vk_bytes, Checked, RelayError, RelayerKeys,
+    MIN_SHARED_ANCHOR_DEPTH,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -132,13 +133,20 @@ struct Ctx {
 
 fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path)?;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)?;
     f.write_all(data)?;
     Ok(())
 }
 
 fn append_line(path: &Path, v: &serde_json::Value) -> Result<()> {
-    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path)?;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
     writeln!(f, "{v}")?;
     Ok(())
 }
@@ -149,7 +157,10 @@ fn load_keys(dir: &Path) -> Result<RelayerKeys> {
 }
 
 fn nf_hex(r: &Record) -> [String; 2] {
-    [hex::encode(fr_to_le(&r.nf[0])), hex::encode(fr_to_le(&r.nf[1]))]
+    [
+        hex::encode(fr_to_le(&r.nf[0])),
+        hex::encode(fr_to_le(&r.nf[1])),
+    ]
 }
 
 impl Ctx {
@@ -157,19 +168,30 @@ impl Ctx {
     /// ledger state cannot be loaded (e.g. its format changed), rebuild it from the pinned manifest and
     /// the saved VKs by syncing from the activation height (C REVIEW-of-A-code R-4).
     fn open(dir: &Path) -> Result<Self> {
-        let cfg: Config = serde_json::from_slice(&std::fs::read(dir.join("config.json")).context("config.json")?)?;
+        let cfg: Config = serde_json::from_slice(
+            &std::fs::read(dir.join("config.json")).context("config.json")?,
+        )?;
         let keys = load_keys(dir)?;
         let rpc = Rpc::new(&cfg.rpc_url, &cfg.cookie)?;
         rpc.assert_regtest()?;
-        let vks = (0..cfg.vk_count).map(|i| std::fs::read(dir.join(format!("vk/{i}.bin")))).collect::<std::io::Result<Vec<_>>>()?;
+        let vks = (0..cfg.vk_count)
+            .map(|i| std::fs::read(dir.join(format!("vk/{i}.bin"))))
+            .collect::<std::io::Result<Vec<_>>>()?;
         let mut ledger = match Ledger::load(&dir.join("ledger.json")) {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("note: ledger state not loadable ({e}); rebuilding it from the chain");
-                let m = Manifest::from_canonical_json(std::fs::read_to_string(dir.join("manifest.json"))?.trim_end_matches('\n'))
-                    .map_err(|e| anyhow!("manifest: {e}"))?;
-                let mid: [u8; 36] = hex::decode(&cfg.manifest_id)?.try_into().map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-                let vk_objs = vks.iter().map(|b| pbit_circuit::vk_from_bytes(b)).collect::<Result<Vec<_>>>()?;
+                let m = Manifest::from_canonical_json(
+                    std::fs::read_to_string(dir.join("manifest.json"))?.trim_end_matches('\n'),
+                )
+                .map_err(|e| anyhow!("manifest: {e}"))?;
+                let mid: [u8; 36] = hex::decode(&cfg.manifest_id)?
+                    .try_into()
+                    .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
+                let vk_objs = vks
+                    .iter()
+                    .map(|b| pbit_circuit::vk_from_bytes(b))
+                    .collect::<Result<Vec<_>>>()?;
                 Ledger::try_new(m, mid, vk_objs)?
             }
         };
@@ -178,7 +200,14 @@ impl Ctx {
             bail!("ledger sync halted at height {h}: {why}");
         }
         ledger.save(&dir.join("ledger.json"))?;
-        let ctx = Self { dir: dir.to_path_buf(), cfg, keys, rpc, ledger, vks };
+        let ctx = Self {
+            dir: dir.to_path_buf(),
+            cfg,
+            keys,
+            rpc,
+            ledger,
+            vks,
+        };
         ctx.prune_pending()?;
         Ok(ctx)
     }
@@ -197,7 +226,10 @@ impl Ctx {
 
     fn next_counter(&self, name: &str) -> Result<u32> {
         let p = self.dir.join(name);
-        let n: u32 = std::fs::read_to_string(&p).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(0);
+        let n: u32 = std::fs::read_to_string(&p)
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+            .unwrap_or(0);
         std::fs::write(&p, (n + 1).to_string())?; // persisted before use: a crash never re-uses a key
         Ok(n)
     }
@@ -230,8 +262,12 @@ impl Ctx {
     /// Confirmations of our commit per the funding wallet (`gettransaction`): > 0 confirmed, 0 in the
     /// mempool or evicted, < 0 conflicted.
     fn commit_confirmations(&self, txid: &str) -> i64 {
-        self.rpc.wallet(&self.cfg.wallet).call("gettransaction", json!([txid]))
-            .ok().and_then(|v| v["confirmations"].as_i64()).unwrap_or(0)
+        self.rpc
+            .wallet(&self.cfg.wallet)
+            .call("gettransaction", json!([txid]))
+            .ok()
+            .and_then(|v| v["confirmations"].as_i64())
+            .unwrap_or(0)
     }
 
     /// Drop pending batches that are settled: confirmed (a nullifier is spent on the ledger chain);
@@ -241,7 +277,9 @@ impl Ctx {
     fn prune_pending(&self) -> Result<()> {
         for p in self.pending()? {
             let spent_on_chain = p.nullifiers.iter().any(|h| {
-                hex::decode(h).ok().and_then(|b| <[u8; 32]>::try_from(b).ok())
+                hex::decode(h)
+                    .ok()
+                    .and_then(|b| <[u8; 32]>::try_from(b).ok())
                     .and_then(|b| pbit_core::field::fr_from_le_canonical(&b).ok())
                     .is_some_and(|nf| self.ledger.is_spent(&nf))
             });
@@ -250,7 +288,10 @@ impl Ctx {
                 || conf < 0
                 || (conf > 0
                     && !self.in_mempool(&p.reveal_txid)
-                    && self.rpc.call("gettxout", json!([p.commit_txid, p.commit_vout, false]))?.is_null());
+                    && self
+                        .rpc
+                        .call("gettxout", json!([p.commit_txid, p.commit_vout, false]))?
+                        .is_null());
             if settled {
                 self.remove_pending(&p.commit_txid)?;
             }
@@ -271,11 +312,21 @@ impl Ctx {
                 if self.in_mempool(&p.reveal_txid) {
                     return false;
                 }
-                let commit_known = self.in_mempool(&p.commit_txid) || self.commit_confirmations(&p.commit_txid) > 0;
-                if !commit_known && self.rpc.call("sendrawtransaction", json!([p.commit_hex])).is_err() {
+                let commit_known = self.in_mempool(&p.commit_txid)
+                    || self.commit_confirmations(&p.commit_txid) > 0;
+                if !commit_known
+                    && self
+                        .rpc
+                        .call("sendrawtransaction", json!([p.commit_hex]))
+                        .is_err()
+                {
                     return true; // parent missing for now, or commit spent: retry, then prune_pending settles it
                 }
-                if self.rpc.call("sendrawtransaction", json!([p.reveal_hex])).is_ok() {
+                if self
+                    .rpc
+                    .call("sendrawtransaction", json!([p.reveal_hex]))
+                    .is_ok()
+                {
                     sent.push(p.reveal_txid.clone());
                     progress = true;
                     return false;
@@ -309,7 +360,16 @@ fn main() -> Result<()> {
     let cli = Cli::parse();
     let dir = cli.state;
     match cli.cmd {
-        Cmd::Init { rpc_url, cookie, wallet, manifest, manifest_id, manifest_sha256, vks, min_fee } => {
+        Cmd::Init {
+            rpc_url,
+            cookie,
+            wallet,
+            manifest,
+            manifest_id,
+            manifest_sha256,
+            vks,
+            min_fee,
+        } => {
             if dir.exists() {
                 bail!("{} already exists", dir.display());
             }
@@ -317,13 +377,24 @@ fn main() -> Result<()> {
             rpc.assert_regtest()?;
             let text = std::fs::read_to_string(&manifest)?;
             let canonical = text.trim_end_matches('\n');
-            if sha256::Hash::hash(canonical.as_bytes()).to_string() != manifest_sha256.trim().to_lowercase() {
+            if sha256::Hash::hash(canonical.as_bytes()).to_string()
+                != manifest_sha256.trim().to_lowercase()
+            {
                 bail!("manifest file does not match --manifest-sha256 (spec §9 pin)");
             }
-            let m = Manifest::from_canonical_json(canonical).map_err(|e| anyhow!("manifest: {e}"))?;
-            let mid: [u8; 36] = hex::decode(manifest_id.trim())?.try_into().map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-            let vk_bytes = vks.iter().map(std::fs::read).collect::<std::io::Result<Vec<_>>>()?;
-            let vk_objs = vk_bytes.iter().map(|b| pbit_circuit::vk_from_bytes(b)).collect::<Result<Vec<_>>>()?;
+            let m =
+                Manifest::from_canonical_json(canonical).map_err(|e| anyhow!("manifest: {e}"))?;
+            let mid: [u8; 36] = hex::decode(manifest_id.trim())?
+                .try_into()
+                .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
+            let vk_bytes = vks
+                .iter()
+                .map(std::fs::read)
+                .collect::<std::io::Result<Vec<_>>>()?;
+            let vk_objs = vk_bytes
+                .iter()
+                .map(|b| pbit_circuit::vk_from_bytes(b))
+                .collect::<Result<Vec<_>>>()?;
             let mut ledger = Ledger::try_new(m, mid, vk_objs)?;
             ledger.sync(&rpc)?;
             for sub in ["queue", "vk", "pending"] {
@@ -338,19 +409,35 @@ fn main() -> Result<()> {
             }
             std::fs::write(dir.join("manifest.json"), canonical)?;
             let mnemonic = new_mnemonic();
-            write_private(&dir.join("mnemonic.txt"), format!("{mnemonic}\n").as_bytes())?;
+            write_private(
+                &dir.join("mnemonic.txt"),
+                format!("{mnemonic}\n").as_bytes(),
+            )?;
             let birth = ledger.tip().map(|t| t.0).unwrap_or(0);
-            let cfg = Config { rpc_url, cookie, wallet, min_fee, vk_count: vk_bytes.len(), manifest_id: hex::encode(mid) };
+            let cfg = Config {
+                rpc_url,
+                cookie,
+                wallet,
+                min_fee,
+                vk_count: vk_bytes.len(),
+                manifest_id: hex::encode(mid),
+            };
             std::fs::write(dir.join("config.json"), serde_json::to_vec_pretty(&cfg)?)?;
             ledger.save(&dir.join("ledger.json"))?;
             let keys = RelayerKeys::from_mnemonic(&mnemonic);
             // the words are printed once; they are the backup of the fee notes (with the birth height)
-            println!("{}", json!({"address": encode_address(&keys.address(), HRP_REGTEST), "min_fee": min_fee,
+            println!(
+                "{}",
+                json!({"address": encode_address(&keys.address(), HRP_REGTEST), "min_fee": min_fee,
                 "tip": ledger.tip().map(|t| t.0), "backup_words": mnemonic.to_string(), "birth_height": birth,
-                "note": "write the words and the birth height down; `pbit restore --words … --birth …` spends the collected fees"}));
+                "note": "write the words and the birth height down; `pbit restore --words … --birth …` spends the collected fees"})
+            );
         }
         Cmd::Address => {
-            println!("{}", encode_address(&load_keys(&dir)?.address(), HRP_REGTEST));
+            println!(
+                "{}",
+                encode_address(&load_keys(&dir)?.address(), HRP_REGTEST)
+            );
         }
         Cmd::Submit { file } => {
             let ctx = Ctx::open(&dir)?;
@@ -372,12 +459,19 @@ fn main() -> Result<()> {
             std::fs::write(ctx.dir.join(format!("queue/{seq:010}.rec")), &bytes)?;
             let tip = ctx.ledger.tip().map(|t| t.0).unwrap_or(0);
             let depth = anchor_depth(&checked, tip);
-            println!("{}", json!({"queued": seq, "fee": checked.fee, "checked_at_height": checked.height,
+            println!(
+                "{}",
+                json!({"queued": seq, "fee": checked.fee, "checked_at_height": checked.height,
                 "nf0": hex::encode(fr_to_le(&checked.record.nf[0])), "anchor_depth": depth,
                 "batching": if depth >= MIN_SHARED_ANCHOR_DEPTH { "shared envelope" }
-                            else { "anchor shallower than 6 blocks: waits, or travels alone (--shallow-alone)" }}));
+                            else { "anchor shallower than 6 blocks: waits, or travels alone (--shallow-alone)" }})
+            );
         }
-        Cmd::Publish { max_batch, feerate, shallow_alone } => {
+        Cmd::Publish {
+            max_batch,
+            feerate,
+            shallow_alone,
+        } => {
             let ctx = Ctx::open(&dir)?;
             let min_feerate = ctx.ledger.manifest().min_carrier_feerate;
             check_feerate(feerate, min_feerate)?;
@@ -387,12 +481,22 @@ fn main() -> Result<()> {
             // re-check every queued record at the new tip; drop the ones that no longer pass
             let mut ok: Vec<(PathBuf, Checked)> = Vec::new();
             for (path, bytes) in ctx.queue()? {
-                let verdict = check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.min_fee, &bytes)
-                    .and_then(|c| if is_pending(&c.record, &pending) { Err(RelayError::AlreadyPublished) } else { Ok(c) });
+                let verdict =
+                    check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.min_fee, &bytes)
+                        .and_then(|c| {
+                            if is_pending(&c.record, &pending) {
+                                Err(RelayError::AlreadyPublished)
+                            } else {
+                                Ok(c)
+                            }
+                        });
                 match verdict {
                     Ok(c) => ok.push((path, c)),
                     Err(e) => {
-                        append_line(&ctx.dir.join("rejected.jsonl"), &json!({"file": path.file_name().map(|f| f.to_string_lossy().to_string()), "reason": e.to_string()}))?;
+                        append_line(
+                            &ctx.dir.join("rejected.jsonl"),
+                            &json!({"file": path.file_name().map(|f| f.to_string_lossy().to_string()), "reason": e.to_string()}),
+                        )?;
                         std::fs::remove_file(&path)?;
                     }
                 }
@@ -405,25 +509,46 @@ fn main() -> Result<()> {
                 let records: Vec<Vec<u8>> = env.iter().map(|&i| queue[i].bytes.clone()).collect();
                 let payload = encode_payload(&records);
                 let key = ctx.keys.commit_key(&payload);
-                let prepared = prepare_publish(&ctx.rpc, &ctx.cfg.wallet, &key, &payload, feerate, min_feerate as f64)?;
+                let prepared = prepare_publish(
+                    &ctx.rpc,
+                    &ctx.cfg.wallet,
+                    &key,
+                    &payload,
+                    feerate,
+                    min_feerate as f64,
+                )?;
                 let op = prepared.commit_outpoint();
                 let entry = Pending {
                     commit_txid: op.txid.to_string(),
                     commit_vout: op.vout,
                     reveal_txid: prepared.reveal.compute_txid().to_string(),
                     nullifiers: env.iter().flat_map(|&i| nf_hex(&queue[i].record)).collect(),
-                    expiry_height: env.iter().map(|&i| queue[i].record.expiry_height).min().unwrap_or(u32::MAX),
+                    expiry_height: env
+                        .iter()
+                        .map(|&i| queue[i].record.expiry_height)
+                        .min()
+                        .unwrap_or(u32::MAX),
                     payload_sha256: sha256::Hash::hash(&payload).to_string(),
                     commit_hex: bitcoin::consensus::encode::serialize_hex(&prepared.commit),
                     reveal_hex: bitcoin::consensus::encode::serialize_hex(&prepared.reveal),
                 };
                 // R-5: everything needed to cancel the commit is on disk before anything is broadcast
-                std::fs::write(ctx.dir.join(format!("pending/{}.payload", entry.commit_txid)), &payload)?;
-                std::fs::write(ctx.dir.join(format!("pending/{}.json", entry.commit_txid)), serde_json::to_vec_pretty(&entry)?)?;
+                std::fs::write(
+                    ctx.dir
+                        .join(format!("pending/{}.payload", entry.commit_txid)),
+                    &payload,
+                )?;
+                std::fs::write(
+                    ctx.dir.join(format!("pending/{}.json", entry.commit_txid)),
+                    serde_json::to_vec_pretty(&entry)?,
+                )?;
                 let p = prepared.submit(&ctx.rpc, SubmitMode::PackageThenSequential)?;
-                append_line(&ctx.dir.join("published.jsonl"), &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
+                append_line(
+                    &ctx.dir.join("published.jsonl"),
+                    &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
                     "commit_vout": p.commit_vout, "records": env.len(), "nullifiers": entry.nullifiers,
-                    "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}))?;
+                    "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}),
+                )?;
                 for &i in env {
                     std::fs::remove_file(&ok[i].0)?;
                 }
@@ -431,38 +556,69 @@ fn main() -> Result<()> {
                     "reveal_vsize": p.reveal_vsize, "fee_sat": p.reveal_fee_sat}));
             }
             let in_plan: usize = plan.iter().map(|e| e.len()).sum();
-            println!("{}", json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan,
-                "rebroadcast": rebroadcast}));
+            println!(
+                "{}",
+                json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan,
+                "rebroadcast": rebroadcast})
+            );
         }
         Cmd::Recover { commit, feerate } => {
             let ctx = Ctx::open(&dir)?;
-            let op = OutPoint::from_str(commit.trim()).map_err(|e| anyhow!("commit outpoint: {e}"))?;
-            let entry: Pending = serde_json::from_slice(&std::fs::read(ctx.dir.join(format!("pending/{}.json", op.txid)))
-                .context("no pending batch with this commit")?)?;
+            let op =
+                OutPoint::from_str(commit.trim()).map_err(|e| anyhow!("commit outpoint: {e}"))?;
+            let entry: Pending = serde_json::from_slice(
+                &std::fs::read(ctx.dir.join(format!("pending/{}.json", op.txid)))
+                    .context("no pending batch with this commit")?,
+            )?;
             if entry.commit_vout != op.vout {
-                bail!("pending batch {} uses output {}", entry.commit_txid, entry.commit_vout);
+                bail!(
+                    "pending batch {} uses output {}",
+                    entry.commit_txid,
+                    entry.commit_vout
+                );
             }
             if ctx.in_mempool(&entry.reveal_txid) {
-                bail!("the reveal {} is in the mempool: nothing to recover", entry.reveal_txid);
+                bail!(
+                    "the reveal {} is in the mempool: nothing to recover",
+                    entry.reveal_txid
+                );
             }
-            let payload = std::fs::read(ctx.dir.join(format!("pending/{}.payload", entry.commit_txid)))?;
+            let payload = std::fs::read(
+                ctx.dir
+                    .join(format!("pending/{}.payload", entry.commit_txid)),
+            )?;
             if sha256::Hash::hash(&payload).to_string() != entry.payload_sha256 {
-                bail!("pending/{}.payload does not match its recorded SHA-256", entry.commit_txid);
+                bail!(
+                    "pending/{}.payload does not match its recorded SHA-256",
+                    entry.commit_txid
+                );
             }
             let key = ctx.keys.commit_key(&payload);
             let txid = recover_commit(&ctx.rpc, &ctx.cfg.wallet, &key, &payload, op, feerate)?;
             ctx.remove_pending(&entry.commit_txid)?;
             for h in &entry.nullifiers {
-                append_line(&ctx.dir.join("rejected.jsonl"), &json!({"nullifier": h, "reason": format!("commit {op} cancelled by {txid}")}))?;
+                append_line(
+                    &ctx.dir.join("rejected.jsonl"),
+                    &json!({"nullifier": h, "reason": format!("commit {op} cancelled by {txid}")}),
+                )?;
             }
-            println!("{}", json!({"cancelled": op.to_string(), "txid": txid.to_string()}));
+            println!(
+                "{}",
+                json!({"cancelled": op.to_string(), "txid": txid.to_string()})
+            );
         }
         Cmd::Status => {
             let ctx = Ctx::open(&dir)?;
-            let published = std::fs::read_to_string(ctx.dir.join("published.jsonl")).unwrap_or_default().lines().count();
-            println!("{}", json!({"tip": ctx.ledger.tip().map(|t| t.0), "digest": hex::encode(ctx.ledger.state_digest()),
+            let published = std::fs::read_to_string(ctx.dir.join("published.jsonl"))
+                .unwrap_or_default()
+                .lines()
+                .count();
+            println!(
+                "{}",
+                json!({"tip": ctx.ledger.tip().map(|t| t.0), "digest": hex::encode(ctx.ledger.state_digest()),
                 "queue": ctx.queue()?.len(), "pending_batches": ctx.pending()?.len(), "published_batches": published,
-                "address": encode_address(&ctx.keys.address(), HRP_REGTEST)}));
+                "address": encode_address(&ctx.keys.address(), HRP_REGTEST)})
+            );
         }
     }
     Ok(())

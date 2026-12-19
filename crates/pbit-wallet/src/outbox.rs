@@ -20,20 +20,31 @@ pub const FINAL_CONFIRMATIONS: u32 = 6;
 
 /// The envelope payload of a self-published record: one record per envelope.
 fn payload_of(o: &Outgoing) -> Result<Vec<u8>> {
-    Ok(encode_payload(&[hex::decode(&o.record_hex).context("damaged record in wallet.json")?]))
+    Ok(encode_payload(&[
+        hex::decode(&o.record_hex).context("damaged record in wallet.json")?
+    ]))
 }
 
 fn entry(w: &mut WalletFile, id: u32) -> Result<&mut Outgoing> {
-    w.outbox.iter_mut().find(|o| o.id == id).with_context(|| format!("No waiting payment #{id}. See `pbit history`."))
+    w.outbox
+        .iter_mut()
+        .find(|o| o.id == id)
+        .with_context(|| format!("No waiting payment #{id}. See `pbit history`."))
 }
 
 /// A record can still enter the next block (it is valid in blocks up to `expiry_height`).
-fn still_valid(o: &Outgoing, tip: u32) -> bool { tip < o.expiry_height }
+fn still_valid(o: &Outgoing, tip: u32) -> bool {
+    tip < o.expiry_height
+}
 
 /// Nullifiers of records that may still be mined. An expired entry kept only for its commit does not
 /// lock its notes.
 pub fn reserved_nfs(w: &WalletFile, tip: u32) -> Vec<String> {
-    w.outbox.iter().filter(|o| tip <= o.expiry_height).flat_map(|o| o.nullifiers.clone()).collect()
+    w.outbox
+        .iter()
+        .filter(|o| tip <= o.expiry_height)
+        .flat_map(|o| o.nullifiers.clone())
+        .collect()
 }
 
 /// Self-publish record `id`: sign commit + reveal, save them, then broadcast.
@@ -57,11 +68,23 @@ pub fn publish(
         None => {}
     }
     if !still_valid(o, tip) {
-        bail!("Payment #{id} expired at block {}: it can no longer be published.", o.expiry_height);
+        bail!(
+            "Payment #{id} expired at block {}: it can no longer be published.",
+            o.expiry_height
+        );
     }
     let payload = payload_of(o)?;
-    let prepared = publisher.prepare(&commit_key_for_payload(seed, &payload), &payload, feerate_sat_vb)?;
-    let p = Publication { commit: prepared.commit, commit_vout: prepared.commit_vout, reveal: prepared.reveal, cancel: None };
+    let prepared = publisher.prepare(
+        &commit_key_for_payload(seed, &payload),
+        &payload,
+        feerate_sat_vb,
+    )?;
+    let p = Publication {
+        commit: prepared.commit,
+        commit_vout: prepared.commit_vout,
+        reveal: prepared.reveal,
+        cancel: None,
+    };
     o.publication = Some(p.clone());
     o.status = "signed, not yet sent".into();
     persist(w)?;
@@ -85,9 +108,14 @@ pub fn cancel(
     persist: &mut dyn FnMut(&WalletFile) -> Result<()>,
 ) -> Result<SignedTx> {
     let o = entry(w, id)?;
-    let p = o.publication.clone().with_context(|| format!("Payment #{id} was not self-published: there is no commit to cancel."))?;
+    let p = o.publication.clone().with_context(|| {
+        format!("Payment #{id} was not self-published: there is no commit to cancel.")
+    })?;
     if let Some(c) = &p.cancel {
-        bail!("Payment #{id} is already cancelled (transaction {}). `pbit sync` follows it.", c.txid);
+        bail!(
+            "Payment #{id} is already cancelled (transaction {}). `pbit sync` follows it.",
+            c.txid
+        );
     }
     match publisher.commit_status(&p.commit, p.commit_vout, &[&p.reveal.txid])? {
         CommitStatus::Spent { .. } => bail!("Payment #{id} is already revealed (transaction {}): it cannot be cancelled.", p.reveal.txid),
@@ -97,7 +125,13 @@ pub fn cancel(
         CommitStatus::Unspent => {}
     }
     let payload = payload_of(o)?;
-    let tx = publisher.cancel(&commit_key_for_payload(seed, &payload), &payload, &p.commit.txid, p.commit_vout, feerate_sat_vb)?;
+    let tx = publisher.cancel(
+        &commit_key_for_payload(seed, &payload),
+        &payload,
+        &p.commit.txid,
+        p.commit_vout,
+        feerate_sat_vb,
+    )?;
     let o = entry(w, id)?;
     o.publication.as_mut().expect("checked above").cancel = Some(tx.clone());
     o.status = "cancellation sent, waiting for a block".into();
@@ -108,7 +142,10 @@ pub fn cancel(
 /// Whether `reconcile` sends again what the node lost. `pbit cancel` syncs with `No`: sending the
 /// reveal again would publish the payment the user is cancelling.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Resend { Yes, No }
+pub enum Resend {
+    Yes,
+    No,
+}
 
 /// Update every entry at `tip`. `ledger_height` gives the block in which the ledger accepted the
 /// record, if it did. With `Resend::Yes`, sends again whatever our publications lost from the node.
@@ -229,8 +266,15 @@ mod tests {
     struct FakeNode(RefCell<Node>);
 
     impl FakeNode {
-        fn new(tip: u32) -> Self { FakeNode(RefCell::new(Node { tip, ..Default::default() })) }
-        fn known(n: &Node, txid: &str) -> bool { n.mempool.iter().any(|t| t == txid) || n.mined.contains_key(txid) }
+        fn new(tip: u32) -> Self {
+            FakeNode(RefCell::new(Node {
+                tip,
+                ..Default::default()
+            }))
+        }
+        fn known(n: &Node, txid: &str) -> bool {
+            n.mempool.iter().any(|t| t == txid) || n.mined.contains_key(txid)
+        }
         fn mine(&self, blocks: u32) {
             let mut n = self.0.borrow_mut();
             for _ in 0..blocks {
@@ -249,21 +293,43 @@ mod tests {
             n.mined.retain(|_, h| *h != top);
             n.mempool.clear();
         }
-        fn log(&self) -> Vec<String> { self.0.borrow().log.clone() }
-        fn tip(&self) -> u32 { self.0.borrow().tip }
+        fn log(&self) -> Vec<String> {
+            self.0.borrow().log.clone()
+        }
+        fn tip(&self) -> u32 {
+            self.0.borrow().tip
+        }
     }
 
-    fn xonly(k: &SecretKey) -> XOnlyPublicKey { k.x_only_public_key(&Secp256k1::new()).0 }
+    fn xonly(k: &SecretKey) -> XOnlyPublicKey {
+        k.x_only_public_key(&Secp256k1::new()).0
+    }
 
     impl Publisher for FakeNode {
-        fn prepare(&self, commit_key: &SecretKey, payload: &[u8], _feerate: f64) -> Result<Prepared> {
+        fn prepare(
+            &self,
+            commit_key: &SecretKey,
+            payload: &[u8],
+            _feerate: f64,
+        ) -> Result<Prepared> {
             let mut n = self.0.borrow_mut();
             let tag = hex::encode(&sha256::Hash::hash(payload).to_byte_array()[..6]);
             let (c, r) = (format!("commit-{tag}"), format!("reveal-{tag}"));
-            n.commits.insert(c.clone(), (xonly(commit_key), payload.to_vec()));
+            n.commits
+                .insert(c.clone(), (xonly(commit_key), payload.to_vec()));
             n.spends.insert(r.clone(), c.clone());
             n.log.push(format!("prepare {c}"));
-            Ok(Prepared { commit: SignedTx { hex: format!("hex-{c}"), txid: c }, commit_vout: 0, reveal: SignedTx { hex: format!("hex-{r}"), txid: r } })
+            Ok(Prepared {
+                commit: SignedTx {
+                    hex: format!("hex-{c}"),
+                    txid: c,
+                },
+                commit_vout: 0,
+                reveal: SignedTx {
+                    hex: format!("hex-{r}"),
+                    txid: r,
+                },
+            })
         }
         fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize> {
             let mut n = self.0.borrow_mut();
@@ -276,7 +342,10 @@ mod tests {
                     if !Self::known(&n, &c) {
                         bail!("missing inputs");
                     }
-                    if n.spends.iter().any(|(s, sc)| *sc == c && s != &t.txid && Self::known(&n, s)) {
+                    if n.spends
+                        .iter()
+                        .any(|(s, sc)| *sc == c && s != &t.txid && Self::known(&n, s))
+                    {
                         bail!("conflict");
                     }
                 }
@@ -286,7 +355,12 @@ mod tests {
             }
             Ok(new)
         }
-        fn commit_status(&self, commit: &SignedTx, _vout: u32, spenders: &[&str]) -> Result<CommitStatus> {
+        fn commit_status(
+            &self,
+            commit: &SignedTx,
+            _vout: u32,
+            spenders: &[&str],
+        ) -> Result<CommitStatus> {
             let n = self.0.borrow();
             if let Some(c) = n.conflicted.get(&commit.txid) {
                 return Ok(CommitStatus::Conflicted { confirmations: *c });
@@ -294,22 +368,52 @@ mod tests {
             if !Self::known(&n, &commit.txid) {
                 return Ok(CommitStatus::NotOnNode);
             }
-            let spent_by = n.spends.iter().find(|(s, c)| **c == commit.txid && Self::known(&n, s)).map(|(s, _)| s.clone());
+            let spent_by = n
+                .spends
+                .iter()
+                .find(|(s, c)| **c == commit.txid && Self::known(&n, s))
+                .map(|(s, _)| s.clone());
             Ok(match spent_by {
                 None => CommitStatus::Unspent,
                 Some(s) => {
                     assert!(spenders.contains(&s.as_str()), "spender not passed in");
                     let confirmations = n.mined.get(&s).map_or(0, |h| n.tip + 1 - h);
-                    CommitStatus::Spent { txid: s, confirmations }
+                    CommitStatus::Spent {
+                        txid: s,
+                        confirmations,
+                    }
                 }
             })
         }
-        fn cancel(&self, commit_key: &SecretKey, payload: &[u8], commit_txid: &str, _vout: u32, _feerate: f64) -> Result<SignedTx> {
-            let (k, p) = self.0.borrow().commits.get(commit_txid).cloned().context("unknown commit")?;
-            assert_eq!((k, p.as_slice()), (xonly(commit_key), payload), "cancel needs the commit key and the record bytes");
+        fn cancel(
+            &self,
+            commit_key: &SecretKey,
+            payload: &[u8],
+            commit_txid: &str,
+            _vout: u32,
+            _feerate: f64,
+        ) -> Result<SignedTx> {
+            let (k, p) = self
+                .0
+                .borrow()
+                .commits
+                .get(commit_txid)
+                .cloned()
+                .context("unknown commit")?;
+            assert_eq!(
+                (k, p.as_slice()),
+                (xonly(commit_key), payload),
+                "cancel needs the commit key and the record bytes"
+            );
             let x = format!("cancel-{commit_txid}");
-            self.0.borrow_mut().spends.insert(x.clone(), commit_txid.to_string());
-            let tx = SignedTx { hex: format!("hex-{x}"), txid: x };
+            self.0
+                .borrow_mut()
+                .spends
+                .insert(x.clone(), commit_txid.to_string());
+            let tx = SignedTx {
+                hex: format!("hex-{x}"),
+                txid: x,
+            };
             self.broadcast(&[&tx])?;
             Ok(tx)
         }
@@ -319,17 +423,36 @@ mod tests {
 
     fn record(tag: u8, expiry_height: u32) -> Outgoing {
         Outgoing {
-            id: tag as u32, kind: "sent".into(), created_at_height: 100, expiry_height, amount: 10, to: "pbrt1…".into(),
-            relayer_fee: 0, nullifiers: [hex::encode([tag; 32]), hex::encode([tag ^ 0xff; 32])],
-            record_hex: hex::encode(vec![tag; 664]), status: "ready".into(), publication: None,
+            id: tag as u32,
+            kind: "sent".into(),
+            created_at_height: 100,
+            expiry_height,
+            amount: 10,
+            to: "pbrt1…".into(),
+            relayer_fee: 0,
+            nullifiers: [hex::encode([tag; 32]), hex::encode([tag ^ 0xff; 32])],
+            record_hex: hex::encode(vec![tag; 664]),
+            status: "ready".into(),
+            publication: None,
         }
     }
     fn wallet(outbox: Vec<Outgoing>) -> WalletFile {
-        WalletFile { format: WALLET_FORMAT.into(), network: "regtest".into(), mnemonic: String::new(), birth_height: 0,
-            deployment: None, next_record_id: 10, outbox }
+        WalletFile {
+            format: WALLET_FORMAT.into(),
+            network: "regtest".into(),
+            mnemonic: String::new(),
+            birth_height: 0,
+            deployment: None,
+            next_record_id: 10,
+            outbox,
+        }
     }
-    fn no_save() -> impl FnMut(&WalletFile) -> Result<()> { |_| Ok(()) }
-    fn never_accepted(_: &Outgoing) -> Option<u32> { None }
+    fn no_save() -> impl FnMut(&WalletFile) -> Result<()> {
+        |_| Ok(())
+    }
+    fn never_accepted(_: &Outgoing) -> Option<u32> {
+        None
+    }
 
     /// C2 (spec 0.9 §3.2): the commit key is `commit_key(P)`. Different records get different internal
     /// keys, and a restored wallet (no counter, empty outbox) never repeats a key used before the restore.
@@ -341,12 +464,18 @@ mod tests {
         let p2 = publish(&mut w, &SEED, &node, 2, 200, 1.0, &mut no_save()).unwrap();
         let key_of = |p: &Publication| node.0.borrow().commits[&p.commit.txid].0;
         for (p, o) in [(&p1, record(1, 344)), (&p2, record(2, 344))] {
-            assert_eq!(key_of(p), xonly(&commit_key_for_payload(&SEED, &payload_of(&o).unwrap())));
+            assert_eq!(
+                key_of(p),
+                xonly(&commit_key_for_payload(&SEED, &payload_of(&o).unwrap()))
+            );
         }
         assert_ne!(key_of(&p1), key_of(&p2));
         let mut restored = wallet(vec![record(3, 344)]);
         let p3 = publish(&mut restored, &SEED, &node, 3, 200, 1.0, &mut no_save()).unwrap();
-        assert!(![key_of(&p1), key_of(&p2)].contains(&key_of(&p3)), "no internal key is reused after a restore");
+        assert!(
+            ![key_of(&p1), key_of(&p2)].contains(&key_of(&p3)),
+            "no internal key is reused after a restore"
+        );
     }
 
     /// C3: the raw commit and reveal are in wallet.json before anything reaches the node, and a record
@@ -357,7 +486,10 @@ mod tests {
         let mut w = wallet(vec![record(1, 344)]);
         let saved = RefCell::new(vec![]);
         let mut persist = |w: &WalletFile| -> Result<()> {
-            let p = w.outbox[0].publication.clone().expect("saved with its transactions");
+            let p = w.outbox[0]
+                .publication
+                .clone()
+                .expect("saved with its transactions");
             assert!(p.commit.hex.starts_with("hex-") && p.reveal.hex.starts_with("hex-"));
             saved.borrow_mut().push(node.log().len());
             Ok(())
@@ -365,12 +497,27 @@ mod tests {
         publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut persist).unwrap();
         let log = node.log();
         assert_eq!(log.len(), 3, "{log:?}");
-        assert!(log[0].starts_with("prepare") && log[1].starts_with("broadcast commit") && log[2].starts_with("broadcast reveal"));
-        assert_eq!(saved.borrow()[0], 1, "first save right after signing, before the first broadcast");
-        let e = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap_err().to_string();
+        assert!(
+            log[0].starts_with("prepare")
+                && log[1].starts_with("broadcast commit")
+                && log[2].starts_with("broadcast reveal")
+        );
+        assert_eq!(
+            saved.borrow()[0],
+            1,
+            "first save right after signing, before the first broadcast"
+        );
+        let e = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save())
+            .unwrap_err()
+            .to_string();
         assert!(e.contains("already self-published"), "{e}");
         let mut late = wallet(vec![record(2, 210)]);
-        assert!(publish(&mut late, &SEED, &node, 2, 210, 1.0, &mut no_save()).unwrap_err().to_string().contains("expired"));
+        assert!(
+            publish(&mut late, &SEED, &node, 2, 210, 1.0, &mut no_save())
+                .unwrap_err()
+                .to_string()
+                .contains("expired")
+        );
     }
 
     /// C3 (A finding): after a one-block reorg Core drops commit and reveal; the next sync sends them
@@ -385,14 +532,22 @@ mod tests {
         node.mine(1);
         let accepted = |_: &Outgoing| node.0.borrow().mined.get(&p.reveal.txid).copied();
         let msgs = reconcile(&mut w, node.tip(), &accepted, &node, Resend::Yes);
-        assert!(msgs.iter().any(|m| m.contains("sent 2 Bitcoin transaction(s) again")), "{msgs:?}");
+        assert!(
+            msgs.iter()
+                .any(|m| m.contains("sent 2 Bitcoin transaction(s) again")),
+            "{msgs:?}"
+        );
         node.mine(5);
         let msgs = reconcile(&mut w, node.tip(), &accepted, &node, Resend::Yes);
         assert_eq!(w.outbox.len(), 1, "5 confirmations: still kept ({msgs:?})");
         assert_eq!(w.outbox[0].status, "in block 203, 5 confirmation(s)");
         node.mine(1);
         let msgs = reconcile(&mut w, node.tip(), &accepted, &node, Resend::Yes);
-        assert!(w.outbox.is_empty() && msgs == vec!["Payment #1 is final (6 confirmations).".to_string()], "{msgs:?}");
+        assert!(
+            w.outbox.is_empty()
+                && msgs == vec!["Payment #1 is final (6 confirmations).".to_string()],
+            "{msgs:?}"
+        );
     }
 
     /// C3: a commit mined without its reveal outlives the record's expiry; the reveal is no longer sent
@@ -412,28 +567,57 @@ mod tests {
         let tip = node.tip();
         assert!(tip > 210);
         let msgs = reconcile(&mut w, tip, &never_accepted, &node, Resend::Yes);
-        assert_eq!(w.outbox.len(), 1, "kept after expiry: the commit is unspent");
+        assert_eq!(
+            w.outbox.len(),
+            1,
+            "kept after expiry: the commit is unspent"
+        );
         assert!(msgs[0].contains("run `pbit cancel 1`"), "{msgs:?}");
-        assert_eq!(node.0.borrow().mempool.len(), 0, "an expired reveal is not sent again");
-        assert!(reserved_nfs(&w, tip).is_empty(), "the notes of an expired record are free");
+        assert_eq!(
+            node.0.borrow().mempool.len(),
+            0,
+            "an expired reveal is not sent again"
+        );
+        assert!(
+            reserved_nfs(&w, tip).is_empty(),
+            "the notes of an expired record are free"
+        );
 
         let tx = cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save()).unwrap();
-        assert_eq!(w.outbox[0].publication.as_ref().unwrap().cancel.as_ref(), Some(&tx));
-        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save()).unwrap_err().to_string().contains("already cancelled"));
-        let e = publish(&mut w, &SEED, &node, 1, 100, 1.0, &mut no_save()).unwrap_err().to_string();
-        assert!(e.contains("would reuse its commit address"), "an identical payload is never published again: {e}");
+        assert_eq!(
+            w.outbox[0].publication.as_ref().unwrap().cancel.as_ref(),
+            Some(&tx)
+        );
+        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save())
+            .unwrap_err()
+            .to_string()
+            .contains("already cancelled"));
+        let e = publish(&mut w, &SEED, &node, 1, 100, 1.0, &mut no_save())
+            .unwrap_err()
+            .to_string();
+        assert!(
+            e.contains("would reuse its commit address"),
+            "an identical payload is never published again: {e}"
+        );
         node.mine(1);
         node.reorg_one_block();
         node.mine(1);
         let msgs = reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
-        assert!(msgs.iter().any(|m| m.contains("sent 1 Bitcoin transaction(s) again")), "cancellation sent again after the reorg: {msgs:?}");
+        assert!(
+            msgs.iter()
+                .any(|m| m.contains("sent 1 Bitcoin transaction(s) again")),
+            "cancellation sent again after the reorg: {msgs:?}"
+        );
         node.mine(5);
         reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
         assert_eq!(w.outbox[0].status, "cancelled, 5 confirmation(s)");
         node.mine(1);
         let msgs = reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
         assert!(w.outbox.is_empty(), "{msgs:?}");
-        assert_eq!(msgs, vec!["Payment #1 was cancelled and has expired; its funds are free again.".to_string()]);
+        assert_eq!(
+            msgs,
+            vec!["Payment #1 was cancelled and has expired; its funds are free again.".to_string()]
+        );
     }
 
     /// `pbit cancel` refuses a revealed payment and a record never self-published; a commit that never
@@ -442,21 +626,45 @@ mod tests {
     fn cancel_cases() {
         let node = FakeNode::new(200);
         let mut w = wallet(vec![record(1, 344), record(2, 344), record(3, 344)]);
-        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save()).unwrap_err().to_string().contains("not self-published"));
+        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save())
+            .unwrap_err()
+            .to_string()
+            .contains("not self-published"));
         publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap();
-        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save()).unwrap_err().to_string().contains("already revealed"));
+        assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save())
+            .unwrap_err()
+            .to_string()
+            .contains("already revealed"));
         let p2 = publish(&mut w, &SEED, &node, 2, 200, 1.0, &mut no_save()).unwrap();
         node.0.borrow_mut().mempool.clear(); // both dropped
         reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::No);
-        assert!(node.0.borrow().mempool.is_empty(), "the sync before a cancel sends nothing again");
+        assert!(
+            node.0.borrow().mempool.is_empty(),
+            "the sync before a cancel sends nothing again"
+        );
         let tx = cancel(&mut w, &SEED, &node, 2, 1.0, &mut no_save()).unwrap();
-        assert_eq!(node.0.borrow().mempool, vec![p2.commit.txid.clone(), tx.txid]);
+        assert_eq!(
+            node.0.borrow().mempool,
+            vec![p2.commit.txid.clone(), tx.txid]
+        );
         // a commit whose coins went elsewhere can never be mined: released once the conflict is final
         let p3 = publish(&mut w, &SEED, &node, 3, 200, 1.0, &mut no_save()).unwrap();
-        node.0.borrow_mut().mempool.retain(|t| *t != p3.commit.txid && *t != p3.reveal.txid);
-        node.0.borrow_mut().conflicted.insert(p3.commit.txid.clone(), FINAL_CONFIRMATIONS);
+        node.0
+            .borrow_mut()
+            .mempool
+            .retain(|t| *t != p3.commit.txid && *t != p3.reveal.txid);
+        node.0
+            .borrow_mut()
+            .conflicted
+            .insert(p3.commit.txid.clone(), FINAL_CONFIRMATIONS);
         node.mine(145);
         let msgs = reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
-        assert!(msgs.contains(&"Payment #3 expired without being accepted on chain; its funds are free again.".to_string()), "{msgs:?}");
+        assert!(
+            msgs.contains(
+                &"Payment #3 expired without being accepted on chain; its funds are free again."
+                    .to_string()
+            ),
+            "{msgs:?}"
+        );
     }
 }

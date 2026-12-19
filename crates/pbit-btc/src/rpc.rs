@@ -27,20 +27,38 @@ impl Rpc {
         if !cookie.contains(':') {
             bail!("malformed cookie file {}", cookie_file.display());
         }
-        let auth = format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(cookie));
-        let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(600)).build();
+        let auth = format!(
+            "Basic {}",
+            base64::engine::general_purpose::STANDARD.encode(cookie)
+        );
+        let agent = ureq::AgentBuilder::new()
+            .timeout(Duration::from_secs(600))
+            .build();
         let base = url.trim_end_matches('/').to_string();
-        Ok(Self { url: base.clone(), base, auth, agent })
+        Ok(Self {
+            url: base.clone(),
+            base,
+            auth,
+            agent,
+        })
     }
 
     /// Same node, requests routed to wallet `name` (`/wallet/<name>`).
     pub fn wallet(&self, name: &str) -> Rpc {
-        Rpc { url: format!("{}/wallet/{}", self.base, name), ..self.clone() }
+        Rpc {
+            url: format!("{}/wallet/{}", self.base, name),
+            ..self.clone()
+        }
     }
 
     pub fn call(&self, method: &str, params: Value) -> Result<Value> {
         let body = json!({"jsonrpc": "1.0", "id": "pbit", "method": method, "params": params});
-        let resp = match self.agent.post(&self.url).set("Authorization", &self.auth).send_json(body) {
+        let resp = match self
+            .agent
+            .post(&self.url)
+            .set("Authorization", &self.auth)
+            .send_json(body)
+        {
             Ok(r) => r,
             // bitcoind answers RPC-level errors with HTTP 500 and a JSON body
             Err(ureq::Error::Status(_, r)) => r,
@@ -61,19 +79,26 @@ impl Rpc {
         let info = self.call("getblockchaininfo", json!([]))?;
         match info["chain"].as_str() {
             Some("regtest") => Ok(()),
-            other => bail!("node reports chain {:?}, expected \"regtest\": refusing to continue", other),
+            other => bail!(
+                "node reports chain {:?}, expected \"regtest\": refusing to continue",
+                other
+            ),
         }
     }
 
     pub fn block_count(&self) -> Result<u32> {
         let v = self.call("getblockcount", json!([]))?;
-        let n = v.as_u64().ok_or_else(|| anyhow!("getblockcount: not a number"))?;
+        let n = v
+            .as_u64()
+            .ok_or_else(|| anyhow!("getblockcount: not a number"))?;
         u32::try_from(n).map_err(|_| anyhow!("block count out of range"))
     }
 
     pub fn block_hash(&self, h: u32) -> Result<BlockHash> {
         let v = self.call("getblockhash", json!([h]))?;
-        let s = v.as_str().ok_or_else(|| anyhow!("getblockhash: not a string"))?;
+        let s = v
+            .as_str()
+            .ok_or_else(|| anyhow!("getblockhash: not a string"))?;
         BlockHash::from_str(s).map_err(|e| anyhow!("getblockhash: bad hash {s}: {e}"))
     }
 }

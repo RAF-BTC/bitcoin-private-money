@@ -14,5 +14,8 @@ pub mod rpc;
 
 pub use block::{fetch_block, BlockData, CarrierTx};
 pub use envelope::{envelope_leaf, extract_envelopes, parse_envelope_leaf};
-pub use publish::{prepare_publish, publish, publish_with, recover_commit, CommitInfo, Prepared, Published, SubmitMode, V0_MIN_CARRIER_FEERATE};
+pub use publish::{
+    prepare_publish, publish, publish_with, recover_commit, CommitInfo, Prepared, Published,
+    SubmitMode, V0_MIN_CARRIER_FEERATE,
+};
 pub use rpc::Rpc;

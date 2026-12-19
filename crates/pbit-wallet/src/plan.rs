@@ -28,12 +28,21 @@ pub fn choose_anchor(tip: u32, activation_height: u32) -> Option<u32> {
 /// Blocks to wait until notes inside the anchor tree cover `needed` with at most two notes, or `None`
 /// if the unspent notes can never cover it. `notes` = (value, height) of every unspent, unreserved
 /// note, also those too recent to spend now. 0 means "spendable now".
-pub fn blocks_until_spendable(notes: &[(u64, u32)], needed: u64, tip: u32, activation_height: u32) -> Option<u32> {
+pub fn blocks_until_spendable(
+    notes: &[(u64, u32)],
+    needed: u64,
+    tip: u32,
+    activation_height: u32,
+) -> Option<u32> {
     let newest = notes.iter().map(|n| n.1).max()?;
     let last_wait = (newest + ANCHOR_CONFIRMATIONS).saturating_sub(tip + 1);
     (0..=last_wait).find(|&wait| {
-        let Some(anchor) = choose_anchor(tip + wait, activation_height) else { return false };
-        let cands: Vec<Candidate> = notes.iter().enumerate()
+        let Some(anchor) = choose_anchor(tip + wait, activation_height) else {
+            return false;
+        };
+        let cands: Vec<Candidate> = notes
+            .iter()
+            .enumerate()
             .filter(|(_, n)| n.1 <= anchor)
             .map(|(i, n)| Candidate { index: i, v: n.0 })
             .collect();
@@ -71,9 +80,20 @@ impl fmt::Display for SelectError {
 
 /// Pick at most two notes covering `needed`. Prefer one note (the smallest that covers it),
 /// otherwise the pair with the smallest sum that covers it. `needed` must be > 0.
-pub fn select_inputs(cands: &[Candidate], needed: u64) -> Result<(Candidate, Option<Candidate>), SelectError> {
-    let spendable: u64 = cands.iter().map(|c| c.v as u128).sum::<u128>().min(u64::MAX as u128) as u64;
-    if let Some(one) = cands.iter().filter(|c| c.v >= needed && c.v > 0).min_by_key(|c| (c.v, c.index)) {
+pub fn select_inputs(
+    cands: &[Candidate],
+    needed: u64,
+) -> Result<(Candidate, Option<Candidate>), SelectError> {
+    let spendable: u64 = cands
+        .iter()
+        .map(|c| c.v as u128)
+        .sum::<u128>()
+        .min(u64::MAX as u128) as u64;
+    if let Some(one) = cands
+        .iter()
+        .filter(|c| c.v >= needed && c.v > 0)
+        .min_by_key(|c| (c.v, c.index))
+    {
         return Ok((*one, None));
     }
     let mut best: Option<(u128, Candidate, Candidate)> = None;
@@ -91,7 +111,10 @@ pub fn select_inputs(cands: &[Candidate], needed: u64) -> Result<(Candidate, Opt
         None if spendable >= needed => {
             let mut v: Vec<u64> = cands.iter().map(|c| c.v).collect();
             v.sort_unstable_by(|a, b| b.cmp(a));
-            Err(SelectError::TooFragmented { needed, best_two: v.iter().take(2).sum() })
+            Err(SelectError::TooFragmented {
+                needed,
+                best_two: v.iter().take(2).sum(),
+            })
         }
         None => Err(SelectError::Insufficient { needed, spendable }),
     }
@@ -115,7 +138,9 @@ pub fn check_feerate(feerate_sat_vb: f64, min_carrier_feerate: u64) -> Result<f6
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn c(index: usize, v: u64) -> Candidate { Candidate { index, v } }
+    fn c(index: usize, v: u64) -> Candidate {
+        Candidate { index, v }
+    }
 
     #[test]
     fn anchor_has_six_confirmations() {
@@ -130,9 +155,15 @@ mod tests {
         assert_eq!(blocks_until_spendable(&[(37, 199)], 12, 200, 1), Some(4));
         assert_eq!(blocks_until_spendable(&[(37, 190)], 12, 200, 1), Some(0));
         // two notes, the second one recent: the pair is needed, so wait for the recent one
-        assert_eq!(blocks_until_spendable(&[(10, 150), (10, 200)], 15, 200, 1), Some(5));
+        assert_eq!(
+            blocks_until_spendable(&[(10, 150), (10, 200)], 15, 200, 1),
+            Some(5)
+        );
         // never enough
-        assert_eq!(blocks_until_spendable(&[(10, 150), (10, 200)], 25, 200, 1), None);
+        assert_eq!(
+            blocks_until_spendable(&[(10, 150), (10, 200)], 25, 200, 1),
+            None
+        );
         assert_eq!(blocks_until_spendable(&[], 1, 200, 1), None);
     }
 
@@ -140,10 +171,18 @@ mod tests {
     fn anchor_floor_is_activation_minus_one() {
         // activation at 115: the ledger's first block is 114 (empty root)
         assert_eq!(choose_anchor(113, 115), None, "block 114 not mined yet");
-        assert_eq!(choose_anchor(114, 115), Some(114), "first MINT: anchor on the block before activation");
+        assert_eq!(
+            choose_anchor(114, 115),
+            Some(114),
+            "first MINT: anchor on the block before activation"
+        );
         assert_eq!(choose_anchor(115, 115), Some(114));
         assert_eq!(choose_anchor(119, 115), Some(114));
-        assert_eq!(choose_anchor(120, 115), Some(115), "6 confirmations once the chain is long enough");
+        assert_eq!(
+            choose_anchor(120, 115),
+            Some(115),
+            "6 confirmations once the chain is long enough"
+        );
         assert_eq!(choose_anchor(200, 115), Some(195));
         assert_eq!(choose_anchor(0, 0), Some(0));
         assert_eq!(choose_anchor(10, 1), Some(5));
@@ -167,16 +206,36 @@ mod tests {
     #[test]
     fn errors_are_distinguished() {
         let cs = [c(0, 10), c(1, 10), c(2, 10)];
-        assert_eq!(select_inputs(&cs, 25), Err(SelectError::TooFragmented { needed: 25, best_two: 20 }));
-        assert_eq!(select_inputs(&cs, 31), Err(SelectError::Insufficient { needed: 31, spendable: 30 }));
-        assert_eq!(select_inputs(&[], 1), Err(SelectError::Insufficient { needed: 1, spendable: 0 }));
+        assert_eq!(
+            select_inputs(&cs, 25),
+            Err(SelectError::TooFragmented {
+                needed: 25,
+                best_two: 20
+            })
+        );
+        assert_eq!(
+            select_inputs(&cs, 31),
+            Err(SelectError::Insufficient {
+                needed: 31,
+                spendable: 30
+            })
+        );
+        assert_eq!(
+            select_inputs(&[], 1),
+            Err(SelectError::Insufficient {
+                needed: 1,
+                spendable: 0
+            })
+        );
     }
 
     #[test]
     fn feerate_floor() {
         assert_eq!(check_feerate(1.0, 1), Ok(1.0));
         assert_eq!(check_feerate(2.5, 1), Ok(2.5));
-        assert!(check_feerate(0.99, 1).unwrap_err().contains("minimum of 1 sat/vB"));
+        assert!(check_feerate(0.99, 1)
+            .unwrap_err()
+            .contains("minimum of 1 sat/vB"));
         assert!(check_feerate(0.1, 1).is_err());
         assert!(check_feerate(f64::NAN, 1).is_err());
         assert!(check_feerate(f64::INFINITY, 1).is_err());

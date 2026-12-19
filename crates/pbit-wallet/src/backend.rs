@@ -43,9 +43,18 @@ pub trait Chain {
 
 /// Same fields as pbit-circuit's `TransferWitness` (frozen interface).
 #[derive(Clone)]
-pub struct InputWitness { pub v: u64, pub rho: Fr, pub rcm: Fr, pub path: MerklePath }
+pub struct InputWitness {
+    pub v: u64,
+    pub rho: Fr,
+    pub rcm: Fr,
+    pub path: MerklePath,
+}
 #[derive(Clone)]
-pub struct OutputWitness { pub owner: Fr, pub v: u64, pub rcm: Fr }
+pub struct OutputWitness {
+    pub owner: Fr,
+    pub v: u64,
+    pub rcm: Fr,
+}
 #[derive(Clone)]
 pub struct TransferWitness {
     pub ask: Fr,
@@ -88,14 +97,31 @@ pub trait Publisher {
     /// implementation is pbit-btc `prepare_publish`, which signs the reveal with SIGHASH_DEFAULT, sets
     /// fee = ceil(vsize * feerate) inside the reveal and refuses a feerate below the manifest's floor;
     /// the wallet never adds a child.
-    fn prepare(&self, commit_key: &SecretKey, payload: &[u8], feerate_sat_vb: f64) -> Result<Prepared>;
+    fn prepare(
+        &self,
+        commit_key: &SecretKey,
+        payload: &[u8],
+        feerate_sat_vb: f64,
+    ) -> Result<Prepared>;
     /// Send `txs` in order. A transaction the node already has (mempool or chain) counts as sent.
     /// Returns how many the node did not have.
     fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize>;
     /// State of output `vout` of `commit`; `spenders` are the txids of ours that may spend it.
-    fn commit_status(&self, commit: &SignedTx, vout: u32, spenders: &[&str]) -> Result<CommitStatus>;
+    fn commit_status(
+        &self,
+        commit: &SignedTx,
+        vout: u32,
+        spenders: &[&str],
+    ) -> Result<CommitStatus>;
     /// Key-path spend of an unrevealed commit (the envelope is not published), broadcast.
-    fn cancel(&self, commit_key: &SecretKey, payload: &[u8], commit_txid: &str, vout: u32, feerate_sat_vb: f64) -> Result<SignedTx>;
+    fn cancel(
+        &self,
+        commit_key: &SecretKey,
+        payload: &[u8],
+        commit_txid: &str,
+        vout: u32,
+        feerate_sat_vb: f64,
+    ) -> Result<SignedTx>;
 }
 
 pub struct Backends {
@@ -118,17 +144,29 @@ struct BtcSource {
 }
 
 impl ChainSource for BtcSource {
-    fn tip_height(&self) -> Result<u32> { self.rpc.block_count() }
-    fn hash_at(&self, height: u32) -> Result<bitcoin::BlockHash> { self.rpc.block_hash(height) }
+    fn tip_height(&self) -> Result<u32> {
+        self.rpc.block_count()
+    }
+    fn hash_at(&self, height: u32) -> Result<bitcoin::BlockHash> {
+        self.rpc.block_hash(height)
+    }
     fn block(&self, height: u32) -> Result<BlockData> {
         let b = pbit_btc::fetch_block(&self.rpc, height)?;
         Ok(BlockData {
             height: b.height,
             hash: b.hash,
             prev: b.prev,
-            txs: b.txs.into_iter().map(|t| CarrierTx {
-                index_in_block: t.index_in_block, tx: t.tx, prevouts: t.prevouts, fee_sat: t.fee_sat, vsize: t.vsize,
-            }).collect(),
+            txs: b
+                .txs
+                .into_iter()
+                .map(|t| CarrierTx {
+                    index_in_block: t.index_in_block,
+                    tx: t.tx,
+                    prevouts: t.prevouts,
+                    fee_sat: t.fee_sat,
+                    vsize: t.vsize,
+                })
+                .collect(),
         })
     }
 }
@@ -142,7 +180,12 @@ struct LedgerChain {
 impl LedgerChain {
     /// Leaves in the tree at the end of block `h` (each record appends exactly 3 commitments).
     fn leaf_count_at(&self, h: u32) -> u64 {
-        self.ledger.records_since(0).take_while(|r| r.height <= h).map(|r| r.cm_positions[2] + 1).max().unwrap_or(0)
+        self.ledger
+            .records_since(0)
+            .take_while(|r| r.height <= h)
+            .map(|r| r.cm_positions[2] + 1)
+            .max()
+            .unwrap_or(0)
     }
 }
 
@@ -150,13 +193,24 @@ impl Chain for LedgerChain {
     fn sync(&mut self) -> Result<u32> {
         let report = self.ledger.sync_from(&self.src)?;
         if report.rolled_back > 0 {
-            eprintln!("Note: the chain reorganised; {} block(s) were replaced.", report.rolled_back);
+            eprintln!(
+                "Note: the chain reorganised; {} block(s) were replaced.",
+                report.rolled_back
+            );
         }
-        self.tip().map(|t| t.0).context("the ledger has no blocks yet (chain below the activation height?)")
+        self.tip()
+            .map(|t| t.0)
+            .context("the ledger has no blocks yet (chain below the activation height?)")
     }
-    fn tip(&self) -> Option<(u32, [u8; 32])> { self.ledger.tip().map(|(h, b)| (h, b.to_byte_array())) }
+    fn tip(&self) -> Option<(u32, [u8; 32])> {
+        self.ledger.tip().map(|(h, b)| (h, b.to_byte_array()))
+    }
     fn anchor(&self, height: u32) -> Option<Anchor> {
-        self.ledger.root_at(height).map(|(root, hash)| Anchor { height, root, block_hash: hash.to_byte_array() })
+        self.ledger.root_at(height).map(|(root, hash)| Anchor {
+            height,
+            root,
+            block_hash: hash.to_byte_array(),
+        })
     }
     fn path_at(&self, pos: u64, anchor_height: u32) -> Option<MerklePath> {
         let (root, _) = self.ledger.root_at(anchor_height)?;
@@ -168,11 +222,19 @@ impl Chain for LedgerChain {
         tree.path(pos)
     }
     fn records_since(&self, height: u32) -> Vec<ChainRecord> {
-        self.ledger.records_since(height).map(|r| ChainRecord {
-            height: r.height, txid: r.txid.to_string(), record: r.record.clone(), cm_positions: r.cm_positions,
-        }).collect()
+        self.ledger
+            .records_since(height)
+            .map(|r| ChainRecord {
+                height: r.height,
+                txid: r.txid.to_string(),
+                record: r.record.clone(),
+                cm_positions: r.cm_positions,
+            })
+            .collect()
     }
-    fn save(&self) -> Result<()> { self.ledger.save(&self.path) }
+    fn save(&self) -> Result<()> {
+        self.ledger.save(&self.path)
+    }
 }
 
 struct Groth16Prover {
@@ -183,7 +245,9 @@ struct Groth16Prover {
 }
 
 impl Prover for Groth16Prover {
-    fn vk_id(&self) -> [u8; 32] { self.vk_id }
+    fn vk_id(&self) -> [u8; 32] {
+        self.vk_id
+    }
     fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]> {
         let pk = pbit_circuit::pk_load(&self.pk_path)
             .with_context(|| format!("cannot load the proving key {}", self.pk_path.display()))?;
@@ -200,10 +264,21 @@ impl Prover for Groth16Prover {
 
 /// The circuit's witness type (frozen interface of pbit-circuit), field for field.
 pub fn to_circuit_witness(w: &TransferWitness) -> pbit_circuit::TransferWitness {
-    let inp = |i: &InputWitness| pbit_circuit::InputWitness { v: i.v, rho: i.rho, rcm: i.rcm, path: i.path.clone() };
-    let out = |o: &OutputWitness| pbit_circuit::OutputWitness { owner: o.owner, v: o.v, rcm: o.rcm };
+    let inp = |i: &InputWitness| pbit_circuit::InputWitness {
+        v: i.v,
+        rho: i.rho,
+        rcm: i.rcm,
+        path: i.path.clone(),
+    };
+    let out = |o: &OutputWitness| pbit_circuit::OutputWitness {
+        owner: o.owner,
+        v: o.v,
+        rcm: o.rcm,
+    };
     pbit_circuit::TransferWitness {
-        ask: w.ask, nsk: w.nsk, asset: w.asset,
+        ask: w.ask,
+        nsk: w.nsk,
+        asset: w.asset,
         inputs: [inp(&w.inputs[0]), inp(&w.inputs[1])],
         outputs: [out(&w.outputs[0]), out(&w.outputs[1]), out(&w.outputs[2])],
     }
@@ -217,11 +292,16 @@ struct BtcPublisher {
 }
 
 fn signed(tx: &bitcoin::Transaction) -> SignedTx {
-    SignedTx { txid: tx.compute_txid().to_string(), hex: bitcoin::consensus::encode::serialize_hex(tx) }
+    SignedTx {
+        txid: tx.compute_txid().to_string(),
+        hex: bitcoin::consensus::encode::serialize_hex(tx),
+    }
 }
 
 /// bitcoind's "not found" answer (RPC_INVALID_ADDRESS_OR_KEY), as opposed to a transport failure.
-fn not_found(e: &anyhow::Error) -> bool { e.to_string().contains("\"code\":-5") }
+fn not_found(e: &anyhow::Error) -> bool {
+    e.to_string().contains("\"code\":-5")
+}
 
 impl BtcPublisher {
     fn in_mempool(&self, txid: &str) -> Result<bool> {
@@ -234,9 +314,25 @@ impl BtcPublisher {
 }
 
 impl Publisher for BtcPublisher {
-    fn prepare(&self, commit_key: &SecretKey, payload: &[u8], feerate_sat_vb: f64) -> Result<Prepared> {
-        let p = pbit_btc::prepare_publish(&self.rpc, &self.core_wallet, commit_key, payload, feerate_sat_vb, self.min_carrier_feerate)?;
-        Ok(Prepared { commit: signed(&p.commit), commit_vout: p.commit_vout, reveal: signed(&p.reveal) })
+    fn prepare(
+        &self,
+        commit_key: &SecretKey,
+        payload: &[u8],
+        feerate_sat_vb: f64,
+    ) -> Result<Prepared> {
+        let p = pbit_btc::prepare_publish(
+            &self.rpc,
+            &self.core_wallet,
+            commit_key,
+            payload,
+            feerate_sat_vb,
+            self.min_carrier_feerate,
+        )?;
+        Ok(Prepared {
+            commit: signed(&p.commit),
+            commit_vout: p.commit_vout,
+            reveal: signed(&p.reveal),
+        })
     }
 
     fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize> {
@@ -245,58 +341,123 @@ impl Publisher for BtcPublisher {
             if self.in_mempool(&t.txid)? {
                 continue;
             }
-            match self.rpc.call("sendrawtransaction", serde_json::json!([t.hex])) {
+            match self
+                .rpc
+                .call("sendrawtransaction", serde_json::json!([t.hex]))
+            {
                 Ok(_) => new += 1,
                 // RPC_VERIFY_ALREADY_IN_UTXO_SET (-27): already in a block
-                Err(e) if e.to_string().contains("\"code\":-27") || e.to_string().contains("txn-already-known") => {}
-                Err(e) => return Err(e).with_context(|| format!("transaction {} was not accepted", t.txid)),
+                Err(e)
+                    if e.to_string().contains("\"code\":-27")
+                        || e.to_string().contains("txn-already-known") => {}
+                Err(e) => {
+                    return Err(e)
+                        .with_context(|| format!("transaction {} was not accepted", t.txid))
+                }
             }
         }
         Ok(new)
     }
 
-    fn commit_status(&self, commit: &SignedTx, vout: u32, spenders: &[&str]) -> Result<CommitStatus> {
+    fn commit_status(
+        &self,
+        commit: &SignedTx,
+        vout: u32,
+        spenders: &[&str],
+    ) -> Result<CommitStatus> {
         // The commit spends coins of the Core wallet, so the wallet knows it once it was broadcast,
         // and reports a mined conflict as negative confirmations.
-        let tx = match self.rpc.wallet(&self.core_wallet).call("gettransaction", serde_json::json!([commit.txid])) {
+        let tx = match self
+            .rpc
+            .wallet(&self.core_wallet)
+            .call("gettransaction", serde_json::json!([commit.txid]))
+        {
             Ok(v) => v,
             Err(e) if not_found(&e) => return Ok(CommitStatus::NotOnNode),
             Err(e) => return Err(e),
         };
-        let confirmations = tx["confirmations"].as_i64().context("gettransaction: no confirmations")?;
+        let confirmations = tx["confirmations"]
+            .as_i64()
+            .context("gettransaction: no confirmations")?;
         if confirmations < 0 {
-            return Ok(CommitStatus::Conflicted { confirmations: confirmations.unsigned_abs() as u32 });
+            return Ok(CommitStatus::Conflicted {
+                confirmations: confirmations.unsigned_abs() as u32,
+            });
         }
         if confirmations == 0 && !self.in_mempool(&commit.txid)? {
             return Ok(CommitStatus::NotOnNode);
         }
-        if !self.rpc.call("gettxout", serde_json::json!([commit.txid, vout, true]))?.is_null() {
+        if !self
+            .rpc
+            .call("gettxout", serde_json::json!([commit.txid, vout, true]))?
+            .is_null()
+        {
             return Ok(CommitStatus::Unspent);
         }
         for s in spenders {
             if self.in_mempool(s)? {
-                return Ok(CommitStatus::Spent { txid: s.to_string(), confirmations: 0 });
+                return Ok(CommitStatus::Spent {
+                    txid: s.to_string(),
+                    confirmations: 0,
+                });
             }
         }
         // Spent in a block at or after the commit's: find which (no txindex needed).
-        let from = tx["blockheight"].as_u64().context("gettransaction: no blockheight")? as u32;
+        let from = tx["blockheight"]
+            .as_u64()
+            .context("gettransaction: no blockheight")? as u32;
         let tip = self.rpc.block_count()?;
         for h in from..=tip {
-            let block = self.rpc.call("getblock", serde_json::json!([self.rpc.block_hash(h)?.to_string(), 1]))?;
+            let block = self.rpc.call(
+                "getblock",
+                serde_json::json!([self.rpc.block_hash(h)?.to_string(), 1]),
+            )?;
             let txids = block["tx"].as_array().context("getblock: no tx array")?;
-            if let Some(s) = spenders.iter().find(|s| txids.iter().any(|t| t.as_str() == Some(**s))) {
-                return Ok(CommitStatus::Spent { txid: s.to_string(), confirmations: tip + 1 - h });
+            if let Some(s) = spenders
+                .iter()
+                .find(|s| txids.iter().any(|t| t.as_str() == Some(**s)))
+            {
+                return Ok(CommitStatus::Spent {
+                    txid: s.to_string(),
+                    confirmations: tip + 1 - h,
+                });
             }
         }
-        bail!("the commit output {}:{vout} is spent by a transaction this wallet did not sign", commit.txid)
+        bail!(
+            "the commit output {}:{vout} is spent by a transaction this wallet did not sign",
+            commit.txid
+        )
     }
 
-    fn cancel(&self, commit_key: &SecretKey, payload: &[u8], commit_txid: &str, vout: u32, feerate_sat_vb: f64) -> Result<SignedTx> {
-        let txid = bitcoin::Txid::from_str(commit_txid).map_err(|e| anyhow!("bad commit txid: {e}"))?;
-        let cancel = pbit_btc::recover_commit(&self.rpc, &self.core_wallet, commit_key, payload, bitcoin::OutPoint { txid, vout }, feerate_sat_vb)?;
+    fn cancel(
+        &self,
+        commit_key: &SecretKey,
+        payload: &[u8],
+        commit_txid: &str,
+        vout: u32,
+        feerate_sat_vb: f64,
+    ) -> Result<SignedTx> {
+        let txid =
+            bitcoin::Txid::from_str(commit_txid).map_err(|e| anyhow!("bad commit txid: {e}"))?;
+        let cancel = pbit_btc::recover_commit(
+            &self.rpc,
+            &self.core_wallet,
+            commit_key,
+            payload,
+            bitcoin::OutPoint { txid, vout },
+            feerate_sat_vb,
+        )?;
         // just accepted, so still in the mempool: keep its bytes to send it again after a reorg
-        let hex = self.rpc.call("getrawtransaction", serde_json::json!([cancel.to_string()]))?;
-        Ok(SignedTx { txid: cancel.to_string(), hex: hex.as_str().context("getrawtransaction: not a string")?.to_string() })
+        let hex = self
+            .rpc
+            .call("getrawtransaction", serde_json::json!([cancel.to_string()]))?;
+        Ok(SignedTx {
+            txid: cancel.to_string(),
+            hex: hex
+                .as_str()
+                .context("getrawtransaction: not a string")?
+                .to_string(),
+        })
     }
 }
 
@@ -307,15 +468,26 @@ pub fn connect(deployment: &Deployment, home: &Home) -> Result<Backends> {
     rpc.assert_regtest()?;
     let manifest = deployment.manifest()?;
     let manifest_id = deployment.manifest_id_bytes()?;
-    let vk_bytes = std::fs::read(&deployment.vk_path)
-        .with_context(|| format!("cannot read the verifying key {}", deployment.vk_path.display()))?;
+    let vk_bytes = std::fs::read(&deployment.vk_path).with_context(|| {
+        format!(
+            "cannot read the verifying key {}",
+            deployment.vk_path.display()
+        )
+    })?;
     let vk = pbit_circuit::vk_from_bytes(&vk_bytes)?;
     let vk_id = pbit_circuit::vk_id(&vk);
-    let pinned = manifest.vks.first().context("the manifest lists no verifying key")?;
+    let pinned = manifest
+        .vks
+        .first()
+        .context("the manifest lists no verifying key")?;
     if hex::encode(vk_id) != pinned.vk_sha256 {
-        bail!("The verifying key file does not match the manifest (vk_sha256). Check the deployment.");
+        bail!(
+            "The verifying key file does not match the manifest (vk_sha256). Check the deployment."
+        );
     }
-    let pk_sha256 = manifest.pk_sha256(0).map_err(|e| anyhow!("manifest pk_sha256: {e}"))?;
+    let pk_sha256 = manifest
+        .pk_sha256(0)
+        .map_err(|e| anyhow!("manifest pk_sha256: {e}"))?;
     let min_carrier_feerate = manifest.min_carrier_feerate;
     let asset = pbit_core::note::asset_from_manifest_id(&manifest_id);
     let path = home.ledger_path();
@@ -324,9 +496,21 @@ pub fn connect(deployment: &Deployment, home: &Home) -> Result<Backends> {
         _ => Ledger::try_new(manifest, manifest_id, vec![vk])?,
     };
     Ok(Backends {
-        chain: Box::new(LedgerChain { ledger, src: BtcSource { rpc: rpc.clone() }, path }),
-        prover: Box::new(Groth16Prover { pk_path: deployment.pk_path.clone(), vk_id, pk_sha256 }),
-        publisher: Box::new(BtcPublisher { rpc, core_wallet: deployment.core_wallet.clone(), min_carrier_feerate: min_carrier_feerate as f64 }),
+        chain: Box::new(LedgerChain {
+            ledger,
+            src: BtcSource { rpc: rpc.clone() },
+            path,
+        }),
+        prover: Box::new(Groth16Prover {
+            pk_path: deployment.pk_path.clone(),
+            vk_id,
+            pk_sha256,
+        }),
+        publisher: Box::new(BtcPublisher {
+            rpc,
+            core_wallet: deployment.core_wallet.clone(),
+            min_carrier_feerate: min_carrier_feerate as f64,
+        }),
     })
 }
 
@@ -338,21 +522,43 @@ mod tests {
     #[test]
     fn proving_key_pin_is_checked_before_proving() {
         let keys = crate::scenario_tests::circuit_keys();
-        let path = std::env::temp_dir().join(format!("pbit-pk-pin-test-{}.bin", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("pbit-pk-pin-test-{}.bin", std::process::id()));
         pbit_circuit::pk_save(&keys.pk, &path).unwrap();
         let w = TransferWitness {
-            ask: Fr::from(0u64), nsk: Fr::from(0u64), asset: Fr::from(0u64),
-            inputs: std::array::from_fn(|_| InputWitness { v: 0, rho: Fr::from(0u64), rcm: Fr::from(0u64),
-                path: MerklePath { siblings: [Fr::from(0u64); pbit_core::merkle::DEPTH], bits: [false; pbit_core::merkle::DEPTH] } }),
-            outputs: std::array::from_fn(|_| OutputWitness { owner: Fr::from(0u64), v: 0, rcm: Fr::from(0u64) }),
+            ask: Fr::from(0u64),
+            nsk: Fr::from(0u64),
+            asset: Fr::from(0u64),
+            inputs: std::array::from_fn(|_| InputWitness {
+                v: 0,
+                rho: Fr::from(0u64),
+                rcm: Fr::from(0u64),
+                path: MerklePath {
+                    siblings: [Fr::from(0u64); pbit_core::merkle::DEPTH],
+                    bits: [false; pbit_core::merkle::DEPTH],
+                },
+            }),
+            outputs: std::array::from_fn(|_| OutputWitness {
+                owner: Fr::from(0u64),
+                v: 0,
+                rcm: Fr::from(0u64),
+            }),
         };
         let public = [Fr::from(0u64); 10];
         let vk_id = pbit_circuit::vk_id(&keys.vk);
-        let wrong = Groth16Prover { pk_path: path.clone(), vk_id, pk_sha256: [0xab; 32] };
+        let wrong = Groth16Prover {
+            pk_path: path.clone(),
+            vk_id,
+            pk_sha256: [0xab; 32],
+        };
         let e = wrong.prove(&public, &w).unwrap_err().to_string();
         assert!(e.contains("does not match the manifest (pk_sha256)"), "{e}");
         // with the right pin the check passes; the (meaningless) witness then fails inside the prover, not at the pin
-        let right = Groth16Prover { pk_path: path.clone(), vk_id, pk_sha256: pbit_circuit::pk_sha256(&keys.pk) };
+        let right = Groth16Prover {
+            pk_path: path.clone(),
+            vk_id,
+            pk_sha256: pbit_circuit::pk_sha256(&keys.pk),
+        };
         if let Err(e) = right.prove(&public, &w) {
             assert!(!e.to_string().contains("pk_sha256"), "{e}");
         }

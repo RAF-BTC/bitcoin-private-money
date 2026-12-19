@@ -6,7 +6,9 @@
 //! Tree, Poseidon, asset derivation and field encoding are the real pbit-core implementations.
 use super::*;
 use bitcoin::secp256k1::{Keypair, SecretKey};
-use bitcoin::{absolute, transaction, Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Witness};
+use bitcoin::{
+    absolute, transaction, Amount, OutPoint, ScriptBuf, Sequence, Transaction, TxIn, TxOut, Witness,
+};
 use pbit_core::encryption::CT_LEN;
 use pbit_core::field::fr_from_u64;
 use pbit_core::manifest::{AssetInfo, VkEntry};
@@ -17,7 +19,9 @@ const W: u32 = 6; // anchor window used by the tests
 const CAP: u64 = 1000;
 
 #[derive(Clone, Default)]
-struct RegistryVerifier { valid: Arc<Mutex<HashSet<Vec<u8>>>> }
+struct RegistryVerifier {
+    valid: Arc<Mutex<HashSet<Vec<u8>>>>,
+}
 
 fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
     let mut k = vec![vk];
@@ -31,28 +35,48 @@ fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
 impl ProofVerifier for RegistryVerifier {
     fn batch_verify(&self, vk_index: u8, _txid: &[u8; 32], items: &[verify::Item]) -> bool {
         let v = self.valid.lock().unwrap();
-        items.iter().all(|(p, pr)| v.contains(&key(vk_index, p, pr)))
+        items
+            .iter()
+            .all(|(p, pr)| v.contains(&key(vk_index, p, pr)))
     }
-    fn num_vks(&self) -> usize { 1 }
-    fn vk_bytes(&self, _: u8) -> Vec<u8> { vec![] }
+    fn num_vks(&self) -> usize {
+        1
+    }
+    fn vk_bytes(&self, _: u8) -> Vec<u8> {
+        vec![]
+    }
 }
 
 fn issuer() -> Keypair {
-    Keypair::from_secret_key(&Secp256k1::new(), &SecretKey::from_slice(&[0x42; 32]).unwrap())
+    Keypair::from_secret_key(
+        &Secp256k1::new(),
+        &SecretKey::from_slice(&[0x42; 32]).unwrap(),
+    )
 }
 
 fn manifest() -> Manifest {
     Manifest {
         activation_height: 1,
         anchor_window: W,
-        asset: AssetInfo { decimals: 0, issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()), name: "PBIT-TEST".into(), supply_cap: CAP },
+        asset: AssetInfo {
+            decimals: 0,
+            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
+            name: "PBIT-TEST".into(),
+            supply_cap: CAP,
+        },
         min_carrier_feerate: 1,
         network: "regtest".into(),
         poseidon_params_sha256: hex::encode(poseidon_params_sha256()),
         protocol: "PBIT".into(),
         spec_sha256: "00".repeat(32),
         version: 0,
-        vks: vec![VkEntry { index: 0, system: "test".into(), vk_sha256: "ab".repeat(32), vk_inscription: "test".into(), pk_sha256: "cd".repeat(32) }],
+        vks: vec![VkEntry {
+            index: 0,
+            system: "test".into(),
+            vk_sha256: "ab".repeat(32),
+            vk_inscription: "test".into(),
+            pk_sha256: "cd".repeat(32),
+        }],
     }
 }
 
@@ -77,20 +101,40 @@ fn bhash(chain: u8, h: u32) -> BlockHash {
 
 /// In-memory active chain (also the ChainSource for sync tests).
 #[derive(Clone, Default)]
-struct MemChain { blocks: Vec<BlockData> }
+struct MemChain {
+    blocks: Vec<BlockData>,
+}
 impl ChainSource for MemChain {
-    fn tip_height(&self) -> anyhow::Result<u32> { Ok(self.blocks.last().unwrap().height) }
-    fn hash_at(&self, h: u32) -> anyhow::Result<BlockHash> { Ok(self.blocks[h as usize].hash) }
-    fn block(&self, h: u32) -> anyhow::Result<BlockData> { Ok(self.blocks[h as usize].clone()) }
+    fn tip_height(&self) -> anyhow::Result<u32> {
+        Ok(self.blocks.last().unwrap().height)
+    }
+    fn hash_at(&self, h: u32) -> anyhow::Result<BlockHash> {
+        Ok(self.blocks[h as usize].hash)
+    }
+    fn block(&self, h: u32) -> anyhow::Result<BlockData> {
+        Ok(self.blocks[h as usize].clone())
+    }
 }
 
-struct Env { l: Ledger, reg: RegistryVerifier, chain: MemChain, tag: u8, nonce: u32 }
+struct Env {
+    l: Ledger,
+    reg: RegistryVerifier,
+    chain: MemChain,
+    tag: u8,
+    nonce: u32,
+}
 
 impl Env {
     fn new() -> Env {
         let reg = RegistryVerifier::default();
         let l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(reg.clone())).unwrap();
-        let mut e = Env { l, reg, chain: MemChain::default(), tag: 0, nonce: 0 };
+        let mut e = Env {
+            l,
+            reg,
+            chain: MemChain::default(),
+            tag: 0,
+            nonce: 0,
+        };
         e.mine(vec![]); // height 0 = start height (activation − 1)
         e
     }
@@ -98,13 +142,24 @@ impl Env {
     /// Append a block with the given carrier transactions to the chain and to the ledger.
     fn mine(&mut self, txs: Vec<CarrierTx>) -> BlockReport {
         let h = self.chain.blocks.len() as u32;
-        let prev = if h == 0 { BlockHash::all_zeros() } else { self.chain.blocks[h as usize - 1].hash };
-        let b = BlockData { height: h, hash: bhash(self.tag, h), prev, txs };
+        let prev = if h == 0 {
+            BlockHash::all_zeros()
+        } else {
+            self.chain.blocks[h as usize - 1].hash
+        };
+        let b = BlockData {
+            height: h,
+            hash: bhash(self.tag, h),
+            prev,
+            txs,
+        };
         self.chain.blocks.push(b.clone());
         self.l.try_apply_block(&b).unwrap()
     }
 
-    fn height(&self) -> u32 { self.chain.blocks.len() as u32 }
+    fn height(&self) -> u32 {
+        self.chain.blocks.len() as u32
+    }
 
     /// A record of `kind` for inclusion in the next block, anchored at `anchor`; registered as having
     /// a valid proof if `valid`.
@@ -112,22 +167,39 @@ impl Env {
         self.nonce += 1;
         let n = self.nonce as u64 * 1000;
         let mut r = Record {
-            record_version: 0, kind, vk_index: 0, anchor_height: anchor, expiry_height: EXPIRY_NONE,
+            record_version: 0,
+            kind,
+            vk_index: 0,
+            anchor_height: anchor,
+            expiry_height: EXPIRY_NONE,
             nf: [fr_from_u64(nf[0]), fr_from_u64(nf[1])],
             cm: [fr_from_u64(n + 1), fr_from_u64(n + 2), fr_from_u64(n + 3)],
-            epk: Keypair::from_secret_key(&Secp256k1::new(), &SecretKey::from_slice(&[9; 32]).unwrap()).public_key().serialize(),
+            epk: Keypair::from_secret_key(
+                &Secp256k1::new(),
+                &SecretKey::from_slice(&[9; 32]).unwrap(),
+            )
+            .public_key()
+            .serialize(),
             ct: [[1; CT_LEN], [2; CT_LEN], [3; CT_LEN]],
             proof: generator_proof(),
             v_pub_in: if kind == Kind::Mint { v_pub } else { 0 },
             v_pub_out: if kind == Kind::Burn { v_pub } else { 0 },
             issuer_sig: None,
-            dest: if kind == Kind::Burn { vec![0x51] } else { vec![] },
+            dest: if kind == Kind::Burn {
+                vec![0x51]
+            } else {
+                vec![]
+            },
             memo: vec![],
         };
         if kind == Kind::Mint {
             r.issuer_sig = Some([0u8; 64]);
             let msg = Message::from_digest(r.mint_sighash());
-            r.issuer_sig = Some(*Secp256k1::new().sign_schnorr_no_aux_rand(&msg, &issuer()).as_ref());
+            r.issuer_sig = Some(
+                *Secp256k1::new()
+                    .sign_schnorr_no_aux_rand(&msg, &issuer())
+                    .as_ref(),
+            );
         }
         if valid {
             self.register(&r);
@@ -142,24 +214,55 @@ impl Env {
         self.reg.valid.lock().unwrap().insert(key(0, &p, &r.proof));
     }
 
-    fn prev(&self) -> u32 { self.height() - 1 }
+    fn prev(&self) -> u32 {
+        self.height() - 1
+    }
 }
 
 /// Carrier transaction with one envelope per payload (one input each).
 fn carrier(index: u32, payloads: &[Vec<Vec<u8>>], fee_sat: u64, vsize: u64) -> CarrierTx {
-    let input = payloads.iter().enumerate().map(|(i, recs)| TxIn {
-        previous_output: OutPoint { txid: Txid::from_byte_array([index as u8; 32]), vout: i as u32 },
-        script_sig: ScriptBuf::new(),
-        sequence: Sequence::MAX,
-        witness: Witness::from_slice(&[vec![0u8; 64], leaf(&encode_payload(recs)), vec![0xc0; 33]]),
-    }).collect();
+    let input = payloads
+        .iter()
+        .enumerate()
+        .map(|(i, recs)| TxIn {
+            previous_output: OutPoint {
+                txid: Txid::from_byte_array([index as u8; 32]),
+                vout: i as u32,
+            },
+            script_sig: ScriptBuf::new(),
+            sequence: Sequence::MAX,
+            witness: Witness::from_slice(&[
+                vec![0u8; 64],
+                leaf(&encode_payload(recs)),
+                vec![0xc0; 33],
+            ]),
+        })
+        .collect();
     let tx = Transaction {
-        version: transaction::Version::TWO, lock_time: absolute::LockTime::ZERO, input,
-        output: vec![TxOut { value: Amount::from_sat(330), script_pubkey: ScriptBuf::new() }],
+        version: transaction::Version::TWO,
+        lock_time: absolute::LockTime::ZERO,
+        input,
+        output: vec![TxOut {
+            value: Amount::from_sat(330),
+            script_pubkey: ScriptBuf::new(),
+        }],
     };
     // one taproot prevout per input (spec 0.7 §7.1 reads only taproot script-path inputs)
-    let prevouts = tx.input.iter().map(|_| TxOut { value: Amount::from_sat(10_000), script_pubkey: ScriptBuf::from_bytes([&[0x51u8, 0x20][..], &[7u8; 32]].concat()) }).collect();
-    CarrierTx { index_in_block: index, tx, prevouts, fee_sat, vsize }
+    let prevouts = tx
+        .input
+        .iter()
+        .map(|_| TxOut {
+            value: Amount::from_sat(10_000),
+            script_pubkey: ScriptBuf::from_bytes([&[0x51u8, 0x20][..], &[7u8; 32]].concat()),
+        })
+        .collect();
+    CarrierTx {
+        index_in_block: index,
+        tx,
+        prevouts,
+        fee_sat,
+        vsize,
+    }
 }
 
 /// Canonical envelope leaf (pbit-btc, owner A) with an arbitrary key.
@@ -167,9 +270,18 @@ fn leaf(payload: &[u8]) -> Vec<u8> {
     pbit_btc::envelope_leaf(&issuer().x_only_public_key().0, payload).into_bytes()
 }
 
-fn tx(index: u32, recs: &[&Record]) -> CarrierTx { carrier(index, &[recs.iter().map(|r| r.encode()).collect()], 1000, 500) }
+fn tx(index: u32, recs: &[&Record]) -> CarrierTx {
+    carrier(
+        index,
+        &[recs.iter().map(|r| r.encode()).collect()],
+        1000,
+        500,
+    )
+}
 
-fn rejected(rep: &BlockReport) -> Vec<Reject> { rep.rejected.iter().map(|(_, r)| r.clone()).collect() }
+fn rejected(rep: &BlockReport) -> Vec<Reject> {
+    rep.rejected.iter().map(|(_, r)| r.clone()).collect()
+}
 
 /// Mint 500 so that transfers and burns have something to work with.
 fn funded() -> Env {
@@ -231,13 +343,19 @@ fn a1b_double_spend_same_tx_and_same_block() {
     let t4 = e.record(Kind::Transfer, [31, 32], 0, a, true);
     let rep = e.mine(vec![tx(1, &[&t1, &t2]), tx(2, &[&t3]), tx(3, &[&t4])]);
     assert_eq!(rep.accepted.len(), 2);
-    assert_eq!(rejected(&rep), vec![Reject::NullifierSpent, Reject::NullifierSpent]);
+    assert_eq!(
+        rejected(&rep),
+        vec![Reject::NullifierSpent, Reject::NullifierSpent]
+    );
     assert_eq!(rep.rejected[0].0.index, 1); // t2, only the duplicate is dropped
     assert!(!e.l.is_spent(&fr_from_u64(22)) && !e.l.is_spent(&fr_from_u64(32)));
     // and in a later block
     let a = e.prev();
     let t5 = e.record(Kind::Transfer, [40, 20], 0, a, true);
-    assert_eq!(rejected(&e.mine(vec![tx(1, &[&t5])])), vec![Reject::NullifierSpent]);
+    assert_eq!(
+        rejected(&e.mine(vec![tx(1, &[&t5])])),
+        vec![Reject::NullifierSpent]
+    );
 }
 
 #[test]
@@ -273,9 +391,15 @@ fn mint_cap_including_staged_records() {
     assert_eq!(e.l.minted(), CAP);
     let a = e.prev();
     let m4 = e.record(Kind::Mint, [7, 8], 1, a, true);
-    assert_eq!(rejected(&e.mine(vec![tx(1, &[&m4])])), vec![Reject::MintCap]);
+    assert_eq!(
+        rejected(&e.mine(vec![tx(1, &[&m4])])),
+        vec![Reject::MintCap]
+    );
     let z = e.record(Kind::Mint, [9, 10], 0, a, true);
-    assert_eq!(rejected(&e.mine(vec![tx(1, &[&z])])), vec![Reject::ZeroPublicValue]);
+    assert_eq!(
+        rejected(&e.mine(vec![tx(1, &[&z])])),
+        vec![Reject::ZeroPublicValue]
+    );
 }
 
 #[test]
@@ -290,7 +414,10 @@ fn burn_over_supply_turnstile() {
     assert_eq!((e.l.minted(), e.l.burned(), e.l.supply()), (500, 500, 0));
     let a = e.prev();
     let b4 = e.record(Kind::Burn, [16, 17], 1, a, true);
-    assert_eq!(rejected(&e.mine(vec![tx(1, &[&b4])])), vec![Reject::BurnExceedsSupply]);
+    assert_eq!(
+        rejected(&e.mine(vec![tx(1, &[&b4])])),
+        vec![Reject::BurnExceedsSupply]
+    );
 }
 
 #[test]
@@ -310,8 +437,21 @@ fn anchor_window_and_expiry() {
     let mut last_ok = e.record(Kind::Transfer, [18, 19], 0, h - 1, true);
     last_ok.expiry_height = h;
     e.register(&last_ok);
-    let rep = e.mine(vec![tx(1, &[&old]), tx(2, &[&edge]), tx(3, &[&future]), tx(4, &[&expired]), tx(5, &[&last_ok])]);
-    assert_eq!(rejected(&rep), vec![Reject::AnchorOutOfWindow, Reject::AnchorOutOfWindow, Reject::Expired]);
+    let rep = e.mine(vec![
+        tx(1, &[&old]),
+        tx(2, &[&edge]),
+        tx(3, &[&future]),
+        tx(4, &[&expired]),
+        tx(5, &[&last_ok]),
+    ]);
+    assert_eq!(
+        rejected(&rep),
+        vec![
+            Reject::AnchorOutOfWindow,
+            Reject::AnchorOutOfWindow,
+            Reject::Expired
+        ]
+    );
     assert_eq!(rep.accepted.len(), 2);
 }
 
@@ -371,7 +511,10 @@ fn duplicate_record_in_a_batch_drops_only_itself() {
     let rep = e.mine(vec![tx(1, &[&t1, &t1, &t2])]);
     assert_eq!(rejected(&rep), vec![Reject::NullifierSpent]);
     assert_eq!(rep.rejected[0].0.index, 1);
-    assert_eq!(rep.accepted.iter().map(|id| id.index).collect::<Vec<_>>(), vec![0, 2]);
+    assert_eq!(
+        rep.accepted.iter().map(|id| id.index).collect::<Vec<_>>(),
+        vec![0, 2]
+    );
 }
 
 #[test]
@@ -384,7 +527,12 @@ fn malformed_records_and_framing() {
     let mut unknown_vk = e.record(Kind::Transfer, [12, 13], 0, a, true);
     unknown_vk.vk_index = 1;
     let good = e.record(Kind::Transfer, [14, 15], 0, a, true);
-    let c1 = carrier(1, &[vec![trunc, unknown_vk.encode(), good.encode()]], 1000, 500);
+    let c1 = carrier(
+        1,
+        &[vec![trunc, unknown_vk.encode(), good.encode()]],
+        1000,
+        500,
+    );
     // an envelope whose payload framing is broken, next to a valid one in another input
     let mut c2 = carrier(2, &[vec![t.encode()]], 1000, 500);
     let mut w: Vec<Vec<u8>> = c2.tx.input[0].witness.iter().map(|x| x.to_vec()).collect();
@@ -405,8 +553,20 @@ fn not_active_before_activation() {
     m.activation_height = 5;
     let mut l = Ledger::with_verifier(m, [7u8; 36], Box::new(reg)).unwrap();
     assert_eq!(l.start_height(), 4);
-    assert!(l.try_apply_block(&BlockData { height: 3, hash: bhash(0, 3), prev: bhash(0, 2), txs: vec![] }).is_err());
-    l.apply_block(&BlockData { height: 4, hash: bhash(0, 4), prev: bhash(0, 3), txs: vec![] });
+    assert!(l
+        .try_apply_block(&BlockData {
+            height: 3,
+            hash: bhash(0, 3),
+            prev: bhash(0, 2),
+            txs: vec![]
+        })
+        .is_err());
+    l.apply_block(&BlockData {
+        height: 4,
+        hash: bhash(0, 4),
+        prev: bhash(0, 3),
+        txs: vec![],
+    });
     assert_eq!(l.tip(), Some((4, bhash(0, 4))));
 }
 
@@ -426,7 +586,13 @@ fn reorg_of_two_blocks_matches_fresh_replay() {
     assert!(e.l.is_spent(&fr_from_u64(20)) && e.l.is_spent(&fr_from_u64(30)));
 
     // branch B from block 2: different blocks 3, 4, 5; t2 is re-mined, t3 is not
-    let mut b = Env { l: Ledger::with_verifier(manifest(), [7u8; 36], Box::new(e.reg.clone())).unwrap(), reg: e.reg.clone(), chain: fork, tag: 1, nonce: 100 };
+    let mut b = Env {
+        l: Ledger::with_verifier(manifest(), [7u8; 36], Box::new(e.reg.clone())).unwrap(),
+        reg: e.reg.clone(),
+        chain: fork,
+        tag: 1,
+        nonce: 100,
+    };
     b.l.sync_from(&b.chain.clone()).unwrap();
     let a = b.prev();
     let t2b = b.record(Kind::Transfer, [20, 21], 0, a, true); // same nullifiers, anchored on branch B
@@ -447,7 +613,12 @@ fn reorg_of_two_blocks_matches_fresh_replay() {
     let a = 3; // branch-A anchor height, now holds branch-B block 3
     let mut t3b = t3.clone();
     t3b.anchor_height = a;
-    let next = BlockData { height: 6, hash: bhash(1, 6), prev: bhash(1, 5), txs: vec![tx(1, &[&t3b])] };
+    let next = BlockData {
+        height: 6,
+        hash: bhash(1, 6),
+        prev: bhash(1, 5),
+        txs: vec![tx(1, &[&t3b])],
+    };
     let rep = e.l.apply_block(&next);
     assert_eq!(rejected(&rep), vec![Reject::BatchProof]);
 }
@@ -460,13 +631,26 @@ fn apply_block_handles_a_competing_block_at_the_tip() {
     e.mine(vec![tx(1, &[&t])]); // block 2
     let d1 = e.l.digest_at(1).unwrap();
     // a competing block 2 on top of block 1 (empty): the ledger rolls back block 2 and applies it
-    let alt = BlockData { height: 2, hash: bhash(9, 2), prev: e.chain.blocks[1].hash, txs: vec![] };
+    let alt = BlockData {
+        height: 2,
+        hash: bhash(9, 2),
+        prev: e.chain.blocks[1].hash,
+        txs: vec![],
+    };
     e.l.apply_block(&alt);
     assert!(!e.l.is_spent(&fr_from_u64(10)));
     assert_eq!(e.l.digest_at(1).unwrap(), d1);
     assert_eq!(e.l.tip(), Some((2, bhash(9, 2))));
     // an unrelated block does not connect
-    assert!(e.l.try_apply_block(&BlockData { height: 3, hash: bhash(8, 3), prev: bhash(8, 2), txs: vec![] }).is_err());
+    assert!(e
+        .l
+        .try_apply_block(&BlockData {
+            height: 3,
+            hash: bhash(8, 3),
+            prev: bhash(8, 2),
+            txs: vec![]
+        })
+        .is_err());
 }
 
 #[test]
@@ -529,7 +713,10 @@ fn digest_definition_spec_0_5_8_4() {
     };
     let empty = Tree::new().root();
     assert_eq!(e.l.digest_at(0).unwrap(), digest(0, empty, 0, acc0, 0));
-    assert_eq!(e.l.digest_at(3).unwrap(), digest(3, e.l.tree().root(), 6, acc3, 500));
+    assert_eq!(
+        e.l.digest_at(3).unwrap(),
+        digest(3, e.l.tree().root(), 6, acc3, 500)
+    );
     assert_ne!(acc3, acc2);
 }
 
@@ -537,10 +724,20 @@ fn digest_definition_spec_0_5_8_4() {
 fn startup_refuses_wrong_pins() {
     let mut m = manifest();
     m.poseidon_params_sha256 = "00".repeat(32);
-    assert!(matches!(Ledger::with_verifier(m, [7u8; 36], Box::new(RegistryVerifier::default())), Err(LedgerError::Manifest(_))));
+    assert!(matches!(
+        Ledger::with_verifier(m, [7u8; 36], Box::new(RegistryVerifier::default())),
+        Err(LedgerError::Manifest(_))
+    ));
     // the pinned value is the SHA256 of params/poseidon-bls12-381-v0.json
-    let file = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../params/poseidon-bls12-381-v0.json")).unwrap();
-    assert_eq!(<[u8; 32]>::from(Sha256::digest(&file)), poseidon_params_sha256());
+    let file = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../params/poseidon-bls12-381-v0.json"
+    ))
+    .unwrap();
+    assert_eq!(
+        <[u8; 32]>::from(Sha256::digest(&file)),
+        poseidon_params_sha256()
+    );
 }
 
 /// D's AT1 (REVIEW-of-B-code B1): a record whose proof A is the point at infinity must be dropped
@@ -553,11 +750,16 @@ fn at1_infinity_proof_point_is_dropped_alone() {
     let other = e.record(Kind::Transfer, [12, 13], 0, a, true);
     let mut bad = other.encode();
     let mut inf = Vec::new();
-    ark_bls12_381::G1Affine::identity().serialize_compressed(&mut inf).unwrap();
+    ark_bls12_381::G1Affine::identity()
+        .serialize_compressed(&mut inf)
+        .unwrap();
     bad[471..471 + 48].copy_from_slice(&inf);
     let rep = e.mine(vec![carrier(1, &[vec![honest.encode(), bad]], 1000, 500)]);
     assert_eq!(rep.accepted.len(), 1);
-    assert_eq!(rejected(&rep), vec![Reject::Decode("invalid curve point".into())]);
+    assert_eq!(
+        rejected(&rep),
+        vec![Reject::Decode("invalid curve point".into())]
+    );
     assert!(e.l.is_spent(&fr_from_u64(10)) && !e.l.is_spent(&fr_from_u64(12)));
 }
 
@@ -599,7 +801,15 @@ fn two_envelopes_one_invalid_only_the_valid_one_passes() {
     let injected_ok = e.record(Kind::Transfer, [12, 13], 0, a, true);
     let injected_bad = e.record(Kind::Transfer, [14, 15], 0, a, false);
     // input 0: the honest envelope; input 1: an envelope added by a third party
-    let c = carrier(1, &[vec![honest.encode()], vec![injected_ok.encode(), injected_bad.encode()]], 1000, 500);
+    let c = carrier(
+        1,
+        &[
+            vec![honest.encode()],
+            vec![injected_ok.encode(), injected_bad.encode()],
+        ],
+        1000,
+        500,
+    );
     let rep = e.mine(vec![c]);
     assert_eq!(rep.accepted.len(), 1);
     assert_eq!((rep.accepted[0].input, rep.accepted[0].index), (0, 0));
@@ -610,7 +820,12 @@ fn two_envelopes_one_invalid_only_the_valid_one_passes() {
     let a = e.prev();
     let t1 = e.record(Kind::Transfer, [20, 21], 0, a, true);
     let t2 = e.record(Kind::Transfer, [21, 22], 0, a, true);
-    let rep = e.mine(vec![carrier(1, &[vec![t1.encode()], vec![t2.encode()]], 1000, 500)]);
+    let rep = e.mine(vec![carrier(
+        1,
+        &[vec![t1.encode()], vec![t2.encode()]],
+        1000,
+        500,
+    )]);
     assert_eq!(rejected(&rep), vec![Reject::NullifierSpent]);
     assert_eq!(rep.rejected[0].0.input, 1);
 }
@@ -621,10 +836,19 @@ fn mint_and_burn_near_u64_max() {
     let reg = RegistryVerifier::default();
     let mut m = manifest();
     m.asset.supply_cap = (1u64 << 63) + 1;
-    assert!(matches!(Ledger::with_verifier(m.clone(), [7u8; 36], Box::new(reg.clone())), Err(LedgerError::Manifest(_))));
+    assert!(matches!(
+        Ledger::with_verifier(m.clone(), [7u8; 36], Box::new(reg.clone())),
+        Err(LedgerError::Manifest(_))
+    ));
     m.asset.supply_cap = 1u64 << 63;
     let l = Ledger::with_verifier(m, [7u8; 36], Box::new(reg.clone())).unwrap();
-    let mut e = Env { l, reg, chain: MemChain::default(), tag: 0, nonce: 0 };
+    let mut e = Env {
+        l,
+        reg,
+        chain: MemChain::default(),
+        tag: 0,
+        nonce: 0,
+    };
     e.mine(vec![]);
     let a = e.prev();
     let huge = e.record(Kind::Mint, [1, 2], u64::MAX, a, true);
@@ -638,16 +862,28 @@ fn mint_and_burn_near_u64_max() {
     let burn_all = e.record(Kind::Burn, [9, 10], 1u64 << 63, a, true);
     let rep = e.mine(vec![tx(1, &[&burn_max, &burn_all])]);
     assert_eq!(rejected(&rep), vec![Reject::BurnExceedsSupply]);
-    assert_eq!((e.l.minted(), e.l.burned(), e.l.supply()), (1u64 << 63, 1u64 << 63, 0));
+    assert_eq!(
+        (e.l.minted(), e.l.burned(), e.l.supply()),
+        (1u64 << 63, 1u64 << 63, 0)
+    );
 }
 
 /// A chain source that cannot deliver one height (pruned or unreachable).
-struct HoleChain { inner: MemChain, hole: u32 }
+struct HoleChain {
+    inner: MemChain,
+    hole: u32,
+}
 impl ChainSource for HoleChain {
-    fn tip_height(&self) -> anyhow::Result<u32> { self.inner.tip_height() }
-    fn hash_at(&self, h: u32) -> anyhow::Result<BlockHash> { self.inner.hash_at(h) }
+    fn tip_height(&self) -> anyhow::Result<u32> {
+        self.inner.tip_height()
+    }
+    fn hash_at(&self, h: u32) -> anyhow::Result<BlockHash> {
+        self.inner.hash_at(h)
+    }
     fn block(&self, h: u32) -> anyhow::Result<BlockData> {
-        if h == self.hole { anyhow::bail!("block {h} not available") }
+        if h == self.hole {
+            anyhow::bail!("block {h} not available")
+        }
         self.inner.block(h)
     }
 }
@@ -661,7 +897,12 @@ fn unavailable_block_halts_without_skipping() {
     src.mine(vec![tx(1, &[&t])]); // 2
     src.mine(vec![]); // 3
     let mut l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(src.reg.clone())).unwrap();
-    let rep = l.sync_from(&HoleChain { inner: src.chain.clone(), hole: 2 }).unwrap();
+    let rep = l
+        .sync_from(&HoleChain {
+            inner: src.chain.clone(),
+            hole: 2,
+        })
+        .unwrap();
     assert_eq!(rep.halted.as_ref().map(|x| x.0), Some(2));
     assert_eq!(l.tip().map(|x| x.0), Some(1));
     assert!(!l.is_spent(&fr_from_u64(10)));
@@ -678,7 +919,13 @@ fn unavailable_block_halts_without_skipping() {
     c.prevouts.clear();
     b.txs = vec![c];
     let d = l.state_digest();
-    assert!(matches!(l.try_apply_block(&b), Err(LedgerError::MissingData { height: 4, index: 1 })));
+    assert!(matches!(
+        l.try_apply_block(&b),
+        Err(LedgerError::MissingData {
+            height: 4,
+            index: 1
+        })
+    ));
     assert_eq!(l.state_digest(), d);
     assert_eq!(l.tip().map(|x| x.0), Some(3));
 }
@@ -693,17 +940,35 @@ fn envelopes_on_non_taproot_inputs_are_ignored() {
     let t_wpkh = e.record(Kind::Transfer, [12, 13], 0, a, true);
     let t_cb = e.record(Kind::Transfer, [14, 15], 0, a, true);
     let t_ok = e.record(Kind::Transfer, [16, 17], 0, a, true);
-    let mut c = carrier(1, &[vec![t_wsh.encode()], vec![t_wpkh.encode()], vec![t_cb.encode()], vec![t_ok.encode()]], 2000, 800);
+    let mut c = carrier(
+        1,
+        &[
+            vec![t_wsh.encode()],
+            vec![t_wpkh.encode()],
+            vec![t_cb.encode()],
+            vec![t_ok.encode()],
+        ],
+        2000,
+        800,
+    );
     c.prevouts[0].script_pubkey = ScriptBuf::from_bytes([&[0x00u8, 0x20][..], &[1u8; 32]].concat()); // P2WSH
     c.prevouts[1].script_pubkey = ScriptBuf::from_bytes([&[0x00u8, 0x14][..], &[2u8; 20]].concat()); // P2WPKH
     let mut w: Vec<Vec<u8>> = c.tx.input[2].witness.iter().map(|x| x.to_vec()).collect();
     w[2] = vec![0xc0; 34]; // control block length not 33 + 32k
     c.tx.input[2].witness = Witness::from_slice(&w);
     let rep = e.mine(vec![c]);
-    assert_eq!(rep.rejected.len(), 0, "non-taproot inputs are not read at all");
+    assert_eq!(
+        rep.rejected.len(),
+        0,
+        "non-taproot inputs are not read at all"
+    );
     assert_eq!(rep.accepted.len(), 1);
     assert_eq!(rep.accepted[0].input, 3);
-    assert!(!e.l.is_spent(&fr_from_u64(10)) && !e.l.is_spent(&fr_from_u64(12)) && !e.l.is_spent(&fr_from_u64(14)));
+    assert!(
+        !e.l.is_spent(&fr_from_u64(10))
+            && !e.l.is_spent(&fr_from_u64(12))
+            && !e.l.is_spent(&fr_from_u64(14))
+    );
     assert!(e.l.is_spent(&fr_from_u64(16)));
 }
 
@@ -714,9 +979,15 @@ fn manifest_pin_refuses_another_issuer() {
     let ours = manifest();
     let pin: [u8; 32] = Sha256::digest(ours.canonical_json().as_bytes()).into();
     let mut theirs = manifest();
-    let other = Keypair::from_secret_key(&Secp256k1::new(), &SecretKey::from_slice(&[0x77; 32]).unwrap());
+    let other = Keypair::from_secret_key(
+        &Secp256k1::new(),
+        &SecretKey::from_slice(&[0x77; 32]).unwrap(),
+    );
     theirs.asset.issuer_xonly = hex::encode(other.x_only_public_key().0.serialize());
-    assert!(matches!(check_manifest_pin(&theirs.canonical_json(), &pin), Err(LedgerError::Manifest(_))));
+    assert!(matches!(
+        check_manifest_pin(&theirs.canonical_json(), &pin),
+        Err(LedgerError::Manifest(_))
+    ));
     assert!(check_manifest_pin(&ours.canonical_json(), &pin).is_ok());
     // a non-canonical rendering of our own manifest has another SHA256: refused too
     assert!(check_manifest_pin(&serde_json::to_string_pretty(&ours).unwrap(), &pin).is_err());

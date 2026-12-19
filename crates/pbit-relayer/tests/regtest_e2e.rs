@@ -7,16 +7,22 @@ use bitcoin::hashes::Hash;
 use bitcoin::key::Keypair;
 use bitcoin::secp256k1::{Message, Secp256k1, SecretKey};
 use bitcoin::OutPoint;
-use pbit_btc::publish::{anti_fee_sniping_locktime, build_signed_reveal, fee_for, fund_outputs, reveal_vsize, submit_pair, wallet_script, SubmitMode};
+use pbit_btc::publish::{
+    anti_fee_sniping_locktime, build_signed_reveal, fee_for, fund_outputs, reveal_vsize,
+    submit_pair, wallet_script, SubmitMode,
+};
 use pbit_btc::{publish_with, CommitInfo, Rpc};
-use pbit_circuit::{prove, setup_insecure_single_party, vk_id, vk_to_bytes, InputWitness, OutputWitness, TransferWitness};
+use pbit_circuit::{
+    prove, setup_insecure_single_party, vk_id, vk_to_bytes, InputWitness, OutputWitness,
+    TransferWitness,
+};
+use pbit_core::address::decode_address;
 use pbit_core::encryption::{encrypt_outputs, NotePlaintext};
 use pbit_core::field::fr_from_u64;
 use pbit_core::manifest::{AssetInfo, Manifest, VkEntry};
 use pbit_core::merkle::{MerklePath, DEPTH};
 use pbit_core::note::{rcm_from_rseed, rho_out, Address, Note, SpendingKey};
 use pbit_core::record::{encode_payload, Kind, Record, EXPIRY_NONE};
-use pbit_core::address::decode_address;
 use pbit_core::MAGIC_REGTEST;
 use pbit_ledger::{Ledger, Reject};
 use pbit_relayer::{check_feerate, check_record, verifiers_from_vk_bytes, RelayError, RelayerKeys};
@@ -26,7 +32,8 @@ use std::process::Command;
 
 fn rpc() -> Rpc {
     let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
-    let cookie = std::env::var("PBIT_COOKIE").unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
+    let cookie = std::env::var("PBIT_COOKIE")
+        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
     let r = Rpc::new(&url, &PathBuf::from(cookie)).unwrap();
     r.assert_regtest().unwrap();
     r
@@ -35,22 +42,47 @@ fn wallet() -> String {
     std::env::var("PBIT_WALLET").unwrap_or_else(|_| "funder".into())
 }
 fn mine(r: &Rpc) {
-    let a = r.wallet(&wallet()).call("getnewaddress", json!([])).unwrap();
+    let a = r
+        .wallet(&wallet())
+        .call("getnewaddress", json!([]))
+        .unwrap();
     r.call("generatetoaddress", json!([1, a])).unwrap();
 }
 fn issuer() -> Keypair {
-    Keypair::from_secret_key(&Secp256k1::new(), &SecretKey::from_slice(&[0x42; 32]).unwrap())
+    Keypair::from_secret_key(
+        &Secp256k1::new(),
+        &SecretKey::from_slice(&[0x42; 32]).unwrap(),
+    )
 }
 fn dummy_path() -> MerklePath {
-    MerklePath { siblings: [fr_from_u64(0); DEPTH], bits: [false; DEPTH] }
+    MerklePath {
+        siblings: [fr_from_u64(0); DEPTH],
+        bits: [false; DEPTH],
+    }
 }
 
 /// Run the relayer binary; returns stdout, panics with stderr on failure unless `expect_fail`.
 fn cli(state: &Path, args: &[&str], expect_fail: bool) -> String {
-    let out = Command::new(env!("CARGO_BIN_EXE_pbit-relayer")).arg("--state").arg(state).args(args).output().unwrap();
-    let (so, se) = (String::from_utf8_lossy(&out.stdout).to_string(), String::from_utf8_lossy(&out.stderr).to_string());
-    assert_eq!(out.status.success(), !expect_fail, "pbit-relayer {args:?}\nstdout: {so}\nstderr: {se}");
-    if expect_fail { se } else { so }
+    let out = Command::new(env!("CARGO_BIN_EXE_pbit-relayer"))
+        .arg("--state")
+        .arg(state)
+        .args(args)
+        .output()
+        .unwrap();
+    let (so, se) = (
+        String::from_utf8_lossy(&out.stdout).to_string(),
+        String::from_utf8_lossy(&out.stderr).to_string(),
+    );
+    assert_eq!(
+        out.status.success(),
+        !expect_fail,
+        "pbit-relayer {args:?}\nstdout: {so}\nstderr: {se}"
+    );
+    if expect_fail {
+        se
+    } else {
+        so
+    }
 }
 
 struct Out {
@@ -61,30 +93,87 @@ struct Out {
 
 /// Build and prove a record anchored at `anchor` on the ledger's active chain, with real E1 ciphertexts.
 #[allow(clippy::too_many_arguments)]
-fn make(l: &Ledger, keys: &pbit_circuit::Keys, sk: &SpendingKey, kind: Kind, v_pub_in: u64, anchor: u32,
-        inputs: [(Note, Option<MerklePath>); 2], outs: [Out; 3]) -> (Record, [Note; 3]) {
+fn make(
+    l: &Ledger,
+    keys: &pbit_circuit::Keys,
+    sk: &SpendingKey,
+    kind: Kind,
+    v_pub_in: u64,
+    anchor: u32,
+    inputs: [(Note, Option<MerklePath>); 2],
+    outs: [Out; 3],
+) -> (Record, [Note; 3]) {
     let fvk = sk.fvk();
-    let nf = [inputs[0].0.nullifier(&fvk.nk), inputs[1].0.nullifier(&fvk.nk)];
+    let nf = [
+        inputs[0].0.nullifier(&fvk.nk),
+        inputs[1].0.nullifier(&fvk.nk),
+    ];
     let asset = l.asset();
-    let notes: [Note; 3] = std::array::from_fn(|j| Note { owner: outs[j].to.a_pk, v: outs[j].v, asset, rho: rho_out(&nf[0], &nf[1], j as u8), rcm: rcm_from_rseed(&outs[j].rseed) });
-    let pts: [NotePlaintext; 3] = std::array::from_fn(|j| NotePlaintext { v: outs[j].v, rseed: outs[j].rseed, asset });
+    let notes: [Note; 3] = std::array::from_fn(|j| Note {
+        owner: outs[j].to.a_pk,
+        v: outs[j].v,
+        asset,
+        rho: rho_out(&nf[0], &nf[1], j as u8),
+        rcm: rcm_from_rseed(&outs[j].rseed),
+    });
+    let pts: [NotePlaintext; 3] = std::array::from_fn(|j| NotePlaintext {
+        v: outs[j].v,
+        rseed: outs[j].rseed,
+        asset,
+    });
     let esk = SecretKey::new(&mut bitcoin::secp256k1::rand::thread_rng());
-    let (epk, ct) = encrypt_outputs(&esk, &[outs[0].to.pk_enc, outs[1].to.pk_enc, outs[2].to.pk_enc], &pts);
+    let (epk, ct) = encrypt_outputs(
+        &esk,
+        &[outs[0].to.pk_enc, outs[1].to.pk_enc, outs[2].to.pk_enc],
+        &pts,
+    );
     let mut r = Record {
-        record_version: 0, kind, vk_index: 0, anchor_height: anchor, expiry_height: EXPIRY_NONE,
-        nf, cm: std::array::from_fn(|j| notes[j].cm()), epk, ct, proof: [0; 192], v_pub_in, v_pub_out: 0,
-        issuer_sig: if kind == Kind::Mint { Some([0; 64]) } else { None }, dest: vec![], memo: vec![],
+        record_version: 0,
+        kind,
+        vk_index: 0,
+        anchor_height: anchor,
+        expiry_height: EXPIRY_NONE,
+        nf,
+        cm: std::array::from_fn(|j| notes[j].cm()),
+        epk,
+        ct,
+        proof: [0; 192],
+        v_pub_in,
+        v_pub_out: 0,
+        issuer_sig: if kind == Kind::Mint {
+            Some([0; 64])
+        } else {
+            None
+        },
+        dest: vec![],
+        memo: vec![],
     };
     let (root, hash) = l.root_at(anchor).expect("anchor on the ledger chain");
-    let public = r.public_inputs(root, asset, r.ext_hash(&MAGIC_REGTEST, &vk_id(&keys.vk), &hash.to_byte_array()));
+    let public = r.public_inputs(
+        root,
+        asset,
+        r.ext_hash(&MAGIC_REGTEST, &vk_id(&keys.vk), &hash.to_byte_array()),
+    );
     let w = TransferWitness {
-        ask: sk.ask, nsk: sk.nsk, asset,
-        inputs: [0, 1].map(|i| InputWitness { v: inputs[i].0.v, rho: inputs[i].0.rho, rcm: inputs[i].0.rcm, path: inputs[i].1.clone().unwrap_or_else(dummy_path) }),
-        outputs: std::array::from_fn(|j| OutputWitness { owner: outs[j].to.a_pk, v: outs[j].v, rcm: rcm_from_rseed(&outs[j].rseed) }),
+        ask: sk.ask,
+        nsk: sk.nsk,
+        asset,
+        inputs: [0, 1].map(|i| InputWitness {
+            v: inputs[i].0.v,
+            rho: inputs[i].0.rho,
+            rcm: inputs[i].0.rcm,
+            path: inputs[i].1.clone().unwrap_or_else(dummy_path),
+        }),
+        outputs: std::array::from_fn(|j| OutputWitness {
+            owner: outs[j].to.a_pk,
+            v: outs[j].v,
+            rcm: rcm_from_rseed(&outs[j].rseed),
+        }),
     };
     r.proof = prove(&keys.pk, &public, &w).expect("valid witness");
     if kind == Kind::Mint {
-        let sig = Secp256k1::new().sign_schnorr_no_aux_rand(&Message::from_digest(r.mint_sighash()), &issuer());
+        let sig = Secp256k1::new()
+            .sign_schnorr_no_aux_rand(&Message::from_digest(r.mint_sighash()), &issuer());
         r.issuer_sig = Some(*sig.as_ref());
     }
     (r, notes)
@@ -98,11 +187,27 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
     let m = Manifest {
-        activation_height: tip0 + 1, anchor_window: 2016,
-        asset: AssetInfo { decimals: 0, issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()), name: "PBIT-TEST".into(), supply_cap: 21_000_000 },
-        min_carrier_feerate: 1, network: "regtest".into(), poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()), protocol: "PBIT".into(),
-        spec_sha256: "00".repeat(32), version: 0,
-        vks: vec![VkEntry { index: 0, system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(), vk_sha256: hex::encode(vk_id(&keys.vk)), vk_inscription: "none".into(), pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)) }],
+        activation_height: tip0 + 1,
+        anchor_window: 2016,
+        asset: AssetInfo {
+            decimals: 0,
+            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
+            name: "PBIT-TEST".into(),
+            supply_cap: 21_000_000,
+        },
+        min_carrier_feerate: 1,
+        network: "regtest".into(),
+        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
+        protocol: "PBIT".into(),
+        spec_sha256: "00".repeat(32),
+        version: 0,
+        vks: vec![VkEntry {
+            index: 0,
+            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+            vk_sha256: hex::encode(vk_id(&keys.vk)),
+            vk_inscription: "none".into(),
+            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
+        }],
     };
     let mut l = Ledger::try_new(m.clone(), [7u8; 36], vec![keys.vk.clone()]).unwrap();
     l.sync(&r).unwrap();
@@ -114,72 +219,229 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let relayer = RelayerKeys::from_seed64([9; 64]);
     let a_pk = alice.fvk().a_pk();
     let asset = l.asset();
-    let dummy = |k: u64| Note { owner: a_pk, v: 0, asset, rho: fr_from_u64(9000 + k), rcm: fr_from_u64(9100 + k) };
+    let dummy = |k: u64| Note {
+        owner: a_pk,
+        v: 0,
+        asset,
+        rho: fr_from_u64(9000 + k),
+        rcm: fr_from_u64(9100 + k),
+    };
 
     // 1. MINT 100 to Alice, self-published with an Alice commit key
-    let (mint, mint_notes) = make(&l, &keys, &alice, Kind::Mint, 100, tip0, [(dummy(0), None), (dummy(1), None)],
-        [Out { to: alice.address(), v: 100, rseed: [10; 32] }, Out { to: alice.address(), v: 0, rseed: [11; 32] }, Out { to: alice.address(), v: 0, rseed: [12; 32] }]);
+    let (mint, mint_notes) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Mint,
+        100,
+        tip0,
+        [(dummy(0), None), (dummy(1), None)],
+        [
+            Out {
+                to: alice.address(),
+                v: 100,
+                rseed: [10; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 0,
+                rseed: [11; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 0,
+                rseed: [12; 32],
+            },
+        ],
+    );
     let mint_payload = encode_payload(&[mint.encode()]);
     let ck = pbit_core::note::commit_key_for_payload(&[1; 64], &mint_payload);
-    publish_with(&r, &wallet(), &ck, &mint_payload, 2.0, m.min_carrier_feerate as f64, SubmitMode::PackageThenSequential).unwrap();
+    publish_with(
+        &r,
+        &wallet(),
+        &ck,
+        &mint_payload,
+        2.0,
+        m.min_carrier_feerate as f64,
+        SubmitMode::PackageThenSequential,
+    )
+    .unwrap();
     mine(&r);
     let rep = l.sync(&r).unwrap();
-    assert_eq!(rep.blocks.last().unwrap().accepted.len(), 1, "{:?}", rep.blocks);
+    assert_eq!(
+        rep.blocks.last().unwrap().accepted.len(),
+        1,
+        "{:?}",
+        rep.blocks
+    );
     assert_eq!(l.minted(), 100);
     let h1 = l.tip().unwrap().0;
     let pos = l.records_since(h1).next().unwrap().cm_positions[0];
 
     // CLI relayer: init from the manifest (its ledger syncs from activation and sees the MINT)
-    let dir = PathBuf::from(format!("<scratchpad>/A-core-relayer-e2e-{}", std::process::id()));
+    let dir = PathBuf::from(format!(
+        "<scratchpad>/A-core-relayer-e2e-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
     std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
-    let cookie = std::env::var("PBIT_COOKIE").unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
+    let cookie = std::env::var("PBIT_COOKIE")
+        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
     let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
     let msha = {
         use bitcoin::hashes::{sha256, Hash as _};
         sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()
     };
     let init_args = |sha: &str| -> Vec<String> {
-        ["init", "--rpc-url", &url, "--cookie", &cookie, "--wallet", &wallet(), "--manifest", dir.join("manifest.json").to_str().unwrap(),
-         "--manifest-id", &"07".repeat(36), "--manifest-sha256", sha, "--vk", dir.join("vk0.bin").to_str().unwrap(), "--min-fee", "1"]
-            .iter().map(|s| s.to_string()).collect()
+        [
+            "init",
+            "--rpc-url",
+            &url,
+            "--cookie",
+            &cookie,
+            "--wallet",
+            &wallet(),
+            "--manifest",
+            dir.join("manifest.json").to_str().unwrap(),
+            "--manifest-id",
+            &"07".repeat(36),
+            "--manifest-sha256",
+            sha,
+            "--vk",
+            dir.join("vk0.bin").to_str().unwrap(),
+            "--min-fee",
+            "1",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect()
     };
     let bad: Vec<String> = init_args(&"00".repeat(32));
-    let e = cli(&state, &bad.iter().map(String::as_str).collect::<Vec<_>>(), true);
+    let e = cli(
+        &state,
+        &bad.iter().map(String::as_str).collect::<Vec<_>>(),
+        true,
+    );
     assert!(e.contains("does not match --manifest-sha256"), "{e}");
     let good: Vec<String> = init_args(&msha);
-    let init = cli(&state, &good.iter().map(String::as_str).collect::<Vec<_>>(), false);
+    let init = cli(
+        &state,
+        &good.iter().map(String::as_str).collect::<Vec<_>>(),
+        false,
+    );
     let init_json: serde_json::Value = serde_json::from_str(init.trim()).unwrap();
     let words = init_json["backup_words"].as_str().unwrap().to_string();
     let birth = init_json["birth_height"].as_u64().unwrap();
     assert_eq!(words.split(' ').count(), 12);
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(std::fs::metadata(state.join("mnemonic.txt")).unwrap().permissions().mode() & 0o777, 0o600);
-        assert_eq!(std::fs::metadata(&state).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(
+            std::fs::metadata(state.join("mnemonic.txt"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+        assert_eq!(
+            std::fs::metadata(&state).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
     }
     let cli_addr = decode_address(cli(&state, &["address"], false).trim()).unwrap();
-    println!("relayer init: address {} birth {birth} (words not logged)", init_json["address"]);
+    println!(
+        "relayer init: address {} birth {birth} (words not logged)",
+        init_json["address"]
+    );
 
     // 2. TRANSFER Alice → Bob 37, Alice 62, relayer 1 (fee note to the CLI relayer), anchored at h1
-    let spend = [(mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())), (dummy(2), None)];
-    let (t, t_notes) = make(&l, &keys, &alice, Kind::Transfer, 0, h1, spend,
-        [Out { to: bob.address(), v: 37, rseed: [20; 32] }, Out { to: alice.address(), v: 62, rseed: [21; 32] }, Out { to: cli_addr.clone(), v: 1, rseed: [22; 32] }]);
+    let spend = [
+        (mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())),
+        (dummy(2), None),
+    ];
+    let (t, t_notes) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Transfer,
+        0,
+        h1,
+        spend,
+        [
+            Out {
+                to: bob.address(),
+                v: 37,
+                rseed: [20; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 62,
+                rseed: [21; 32],
+            },
+            Out {
+                to: cli_addr.clone(),
+                v: 1,
+                rseed: [22; 32],
+            },
+        ],
+    );
     let verifiers = verifiers_from_vk_bytes(&[vk_bytes.clone()]).unwrap();
     // a relayer with another key cannot read the fee note of this record
-    assert_eq!(check_record(&l, &verifiers, &relayer, 1, &t.encode()).unwrap_err(), RelayError::FeeNoteUnreadable);
+    assert_eq!(
+        check_record(&l, &verifiers, &relayer, 1, &t.encode()).unwrap_err(),
+        RelayError::FeeNoteUnreadable
+    );
     // the same payment with the fee paid to Carol is refused too (real ledger path)
-    let spend2 = [(mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())), (dummy(2), None)];
-    let (t2, _) = make(&l, &keys, &alice, Kind::Transfer, 0, h1, spend2,
-        [Out { to: bob.address(), v: 37, rseed: [23; 32] }, Out { to: alice.address(), v: 62, rseed: [24; 32] }, Out { to: carol.address(), v: 1, rseed: [25; 32] }]);
-    assert_eq!(check_record(&l, &verifiers, &relayer, 1, &t2.encode()).unwrap_err(), RelayError::FeeNoteUnreadable);
+    let spend2 = [
+        (mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())),
+        (dummy(2), None),
+    ];
+    let (t2, _) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Transfer,
+        0,
+        h1,
+        spend2,
+        [
+            Out {
+                to: bob.address(),
+                v: 37,
+                rseed: [23; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 62,
+                rseed: [24; 32],
+            },
+            Out {
+                to: carol.address(),
+                v: 1,
+                rseed: [25; 32],
+            },
+        ],
+    );
+    assert_eq!(
+        check_record(&l, &verifiers, &relayer, 1, &t2.encode()).unwrap_err(),
+        RelayError::FeeNoteUnreadable
+    );
 
     // 3. feerate floor: the relayer refuses 0.5 sat/vB ...
     assert!(check_feerate(0.5, m.min_carrier_feerate).is_err());
     let payload = encode_payload(&[t.encode()]);
-    assert!(publish_with(&r, &wallet(), &relayer.commit_key(&payload), &payload, 0.5, m.min_carrier_feerate as f64, SubmitMode::Sequential).is_err());
+    assert!(publish_with(
+        &r,
+        &wallet(),
+        &relayer.commit_key(&payload),
+        &payload,
+        0.5,
+        m.min_carrier_feerate as f64,
+        SubmitMode::Sequential
+    )
+    .is_err());
     // ... because such a carrier is relayed and mined by Core v32.1 but ignored by V-1 (built here by hand)
     let secp = Secp256k1::new();
     let k = relayer.commit_key(&payload);
@@ -189,35 +451,87 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let dest = wallet_script(&w).unwrap();
     let fee = fee_for(reveal_vsize(&[&info], &dest), 0.5);
     let commit = fund_outputs(&w, &[(info.script_pubkey.clone(), 546 + fee)], 2.0).unwrap();
-    let vout = commit.output.iter().position(|o| o.script_pubkey == info.script_pubkey).unwrap() as u32;
-    let reveal = build_signed_reveal(&secp, &[(&info, &k, OutPoint { txid: commit.compute_txid(), vout }, 546 + fee)], dest, fee, anti_fee_sniping_locktime(&r).unwrap()).unwrap();
-    submit_pair(&r, &commit, &reveal, SubmitMode::Sequential).expect("Core v32.1 accepts 0.5 sat/vB");
+    let vout = commit
+        .output
+        .iter()
+        .position(|o| o.script_pubkey == info.script_pubkey)
+        .unwrap() as u32;
+    let reveal = build_signed_reveal(
+        &secp,
+        &[(
+            &info,
+            &k,
+            OutPoint {
+                txid: commit.compute_txid(),
+                vout,
+            },
+            546 + fee,
+        )],
+        dest,
+        fee,
+        anti_fee_sniping_locktime(&r).unwrap(),
+    )
+    .unwrap();
+    submit_pair(&r, &commit, &reveal, SubmitMode::Sequential)
+        .expect("Core v32.1 accepts 0.5 sat/vB");
     mine(&r);
     let rep = l.sync(&r).unwrap();
     let last = rep.blocks.last().unwrap();
     assert!(last.accepted.is_empty());
-    assert!(last.rejected.iter().any(|(id, why)| id.txid == reveal.compute_txid() && *why == Reject::FeeFloor), "{last:?}");
-    assert!(!l.is_spent(&t.nf[0]), "a record under the fee floor must not change the state");
+    assert!(
+        last.rejected
+            .iter()
+            .any(|(id, why)| id.txid == reveal.compute_txid() && *why == Reject::FeeFloor),
+        "{last:?}"
+    );
+    assert!(
+        !l.is_spent(&t.nf[0]),
+        "a record under the fee floor must not change the state"
+    );
 
     // 4. CLI: refuses a feerate under the floor; accepts the record; publishes at 2 sat/vB: applied
     let rec_file = dir.join("t.hex");
     std::fs::write(&rec_file, hex::encode(t.encode())).unwrap();
-    let e = cli(&state, &["publish", "--max-batch", "4", "--feerate", "0.5"], true);
+    let e = cli(
+        &state,
+        &["publish", "--max-batch", "4", "--feerate", "0.5"],
+        true,
+    );
     assert!(e.contains("min_carrier_feerate"), "{e}");
     let sub = cli(&state, &["submit", rec_file.to_str().unwrap()], false);
     assert!(sub.contains("\"fee\":1"), "{sub}");
     let e = cli(&state, &["submit", rec_file.to_str().unwrap()], true);
     assert!(e.contains("DuplicateNullifier"), "{e}");
-    let e = cli(&state, &["submit", dir.join("vk0.bin").to_str().unwrap()], true);
+    let e = cli(
+        &state,
+        &["submit", dir.join("vk0.bin").to_str().unwrap()],
+        true,
+    );
     assert!(e.contains("record refused"), "{e}");
     // the anchor (h1) is 2 blocks deep: the record waits until it reaches 6 (spec 0.8 §10, R-1)
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "4", "--feerate", "2"], false).trim()).unwrap();
+    let out: serde_json::Value = serde_json::from_str(
+        cli(
+            &state,
+            &["publish", "--max-batch", "4", "--feerate", "2"],
+            false,
+        )
+        .trim(),
+    )
+    .unwrap();
     assert_eq!(out["published"], 0);
     assert_eq!(out["left_in_queue"], 1);
     for _ in 0..4 {
         mine(&r);
     }
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "4", "--feerate", "2"], false).trim()).unwrap();
+    let out: serde_json::Value = serde_json::from_str(
+        cli(
+            &state,
+            &["publish", "--max-batch", "4", "--feerate", "2"],
+            false,
+        )
+        .trim(),
+    )
+    .unwrap();
     assert_eq!(out["published"], 1);
     let out = out["envelopes"][0].clone();
     // R-2: while the reveal is in the mempool the same record is refused
@@ -227,20 +541,34 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let rep = l.sync(&r).unwrap();
     let last = rep.blocks.last().unwrap();
     assert_eq!(last.accepted.len(), 1, "{last:?}");
-    assert_eq!(last.accepted[0].txid.to_string(), out["reveal"].as_str().unwrap());
+    assert_eq!(
+        last.accepted[0].txid.to_string(),
+        out["reveal"].as_str().unwrap()
+    );
     assert!(l.is_spent(&t.nf[0]));
     let applied = l.records_since(l.tip().unwrap().0).next().unwrap();
     assert_eq!(applied.record.cm[2], t_notes[2].cm());
-    let status: serde_json::Value = serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
+    let status: serde_json::Value =
+        serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
     assert_eq!(status["queue"], 0);
-    assert_eq!(status["digest"].as_str().unwrap(), hex::encode(l.state_digest()), "relayer ledger and test ledger agree");
+    assert_eq!(
+        status["digest"].as_str().unwrap(),
+        hex::encode(l.state_digest()),
+        "relayer ledger and test ledger agree"
+    );
     let p = out;
     println!("MINT block {h1}; under-floor carrier {} ignored; relayed reveal {} applied (vsize {}, fee {} sat); digest {}",
         reveal.compute_txid(), p["reveal"], p["reveal_vsize"], p["fee_sat"], hex::encode(l.state_digest()));
 
     // 5. the relayer's collected fee is spendable by C's wallet restored from the relayer's words
-    let pbit = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/debug/pbit"));
-    assert!(pbit.exists(), "build the wallet first: cargo build -p pbit-wallet");
+    let pbit = PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../target/debug/pbit"
+    ));
+    assert!(
+        pbit.exists(),
+        "build the wallet first: cargo build -p pbit-wallet"
+    );
     pbit_circuit::pk_save(&keys.pk, &dir.join("pk.bin")).unwrap();
     std::fs::write(dir.join("deployment.json"), json!({"network": "regtest", "manifest_path": "manifest.json", "manifest_id": "07".repeat(36),
         "vk_path": "vk0.bin", "pk_path": "pk.bin", "rpc_url": url, "cookie_file": cookie, "core_wallet": wallet(), "feerate_sat_vb": 2.0}).to_string()).unwrap();
@@ -249,21 +577,54 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     }
     let home = dir.join("pbit-home");
     let run = |args: &[&str]| {
-        let o = Command::new(&pbit).arg("--home").arg(&home).args(args).output().unwrap();
-        assert!(o.status.success(), "pbit {:?}: {}", args.first(), String::from_utf8_lossy(&o.stderr));
+        let o = Command::new(&pbit)
+            .arg("--home")
+            .arg(&home)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            o.status.success(),
+            "pbit {:?}: {}",
+            args.first(),
+            String::from_utf8_lossy(&o.stderr)
+        );
         String::from_utf8_lossy(&o.stdout).to_string()
     };
-    run(&["restore", "--words", &words, "--birth", &birth.to_string(), "--deployment", dir.join("deployment.json").to_str().unwrap()]);
+    run(&[
+        "restore",
+        "--words",
+        &words,
+        "--birth",
+        &birth.to_string(),
+        "--deployment",
+        dir.join("deployment.json").to_str().unwrap(),
+    ]);
     let synced = run(&["sync"]);
     assert!(synced.contains("Balance: 1 spendable"), "{synced}");
-    assert_eq!(run(&["address"]).trim(), cli(&state, &["address"], false).trim(), "same words, same address");
-    println!("pbit restored from the relayer words: {}", synced.lines().find(|l| l.starts_with("Balance")).unwrap_or(""));
+    assert_eq!(
+        run(&["address"]).trim(),
+        cli(&state, &["address"], false).trim(),
+        "same words, same address"
+    );
+    println!(
+        "pbit restored from the relayer words: {}",
+        synced
+            .lines()
+            .find(|l| l.starts_with("Balance"))
+            .unwrap_or("")
+    );
     std::fs::remove_dir_all(&dir).ok();
 }
 
 /// Authentication path of leaf `pos` against `root(h)` (tree truncated to the leaves of block h).
 fn path_at(l: &Ledger, pos: u64, h: u32) -> MerklePath {
-    let n = l.records_since(0).take_while(|a| a.height <= h).map(|a| a.cm_positions[2] + 1).max().unwrap_or(0);
+    let n = l
+        .records_since(0)
+        .take_while(|a| a.height <= h)
+        .map(|a| a.cm_positions[2] + 1)
+        .max()
+        .unwrap_or(0);
     let mut t = l.tree().clone();
     t.truncate(n);
     assert_eq!(t.root(), l.root_at(h).unwrap().0);
@@ -272,15 +633,27 @@ fn path_at(l: &Ledger, pos: u64, h: u32) -> MerklePath {
 
 /// Restart our regtest node without its saved mempool (simulates a reveal lost after the commit).
 fn restart_node_without_mempool() -> Rpc {
-    let datadir = std::env::var("PBIT_DATADIR").unwrap_or_else(|_| "research/A-core/regtest".into());
+    let datadir =
+        std::env::var("PBIT_DATADIR").unwrap_or_else(|_| "research/A-core/regtest".into());
     rpc().call("stop", json!([])).unwrap();
     for _ in 0..60 {
         std::thread::sleep(std::time::Duration::from_millis(500));
-        if !Command::new("pgrep").args(["-f", &format!("bitcoind -datadir={datadir}")]).output().unwrap().status.success() {
+        if !Command::new("pgrep")
+            .args(["-f", &format!("bitcoind -datadir={datadir}")])
+            .output()
+            .unwrap()
+            .status
+            .success()
+        {
             break;
         }
     }
-    assert!(Command::new("bitcoind").arg(format!("-datadir={datadir}")).args(["-persistmempool=0", "-daemon"]).status().unwrap().success());
+    assert!(Command::new("bitcoind")
+        .arg(format!("-datadir={datadir}"))
+        .args(["-persistmempool=0", "-daemon"])
+        .status()
+        .unwrap()
+        .success());
     for _ in 0..60 {
         std::thread::sleep(std::time::Duration::from_millis(500));
         if let Ok(r) = std::panic::catch_unwind(rpc) {
@@ -306,54 +679,169 @@ fn shallow_anchor_reorg_pending_and_recover() {
     let tw = format!("a_e2e_{}", std::process::id());
     r.call("createwallet", json!([tw])).unwrap();
     let to = r.wallet(&tw).call("getnewaddress", json!([])).unwrap();
-    r.wallet(&wallet()).call("sendtoaddress", json!([to, 5.0])).unwrap();
+    r.wallet(&wallet())
+        .call("sendtoaddress", json!([to, 5.0]))
+        .unwrap();
     mine(&r);
     let keys = setup_insecure_single_party([0x2b; 32]);
     let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
     let m = Manifest {
-        activation_height: tip0 + 1, anchor_window: 2016,
-        asset: AssetInfo { decimals: 0, issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()), name: "PBIT-TEST".into(), supply_cap: 21_000_000 },
-        min_carrier_feerate: 1, network: "regtest".into(), poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()), protocol: "PBIT".into(),
-        spec_sha256: "00".repeat(32), version: 0,
-        vks: vec![VkEntry { index: 0, system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(), vk_sha256: hex::encode(vk_id(&keys.vk)), vk_inscription: "none".into(), pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)) }],
+        activation_height: tip0 + 1,
+        anchor_window: 2016,
+        asset: AssetInfo {
+            decimals: 0,
+            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
+            name: "PBIT-TEST".into(),
+            supply_cap: 21_000_000,
+        },
+        min_carrier_feerate: 1,
+        network: "regtest".into(),
+        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
+        protocol: "PBIT".into(),
+        spec_sha256: "00".repeat(32),
+        version: 0,
+        vks: vec![VkEntry {
+            index: 0,
+            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+            vk_sha256: hex::encode(vk_id(&keys.vk)),
+            vk_inscription: "none".into(),
+            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
+        }],
     };
     let mut l = Ledger::try_new(m.clone(), [8u8; 36], vec![keys.vk.clone()]).unwrap();
     l.sync(&r).unwrap();
-    let dir = PathBuf::from(format!("<scratchpad>/A-core-relayer-e2e2-{}", std::process::id()));
+    let dir = PathBuf::from(format!(
+        "<scratchpad>/A-core-relayer-e2e2-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
     std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
-    let cookie = std::env::var("PBIT_COOKIE").unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
+    let cookie = std::env::var("PBIT_COOKIE")
+        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
     let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
-    let msha = { use bitcoin::hashes::{sha256, Hash as _}; sha256::Hash::hash(m.canonical_json().as_bytes()).to_string() };
-    cli(&state, &["init", "--rpc-url", &url, "--cookie", &cookie, "--wallet", &tw, "--manifest", dir.join("manifest.json").to_str().unwrap(),
-        "--manifest-id", &"08".repeat(36), "--manifest-sha256", &msha, "--vk", dir.join("vk0.bin").to_str().unwrap(), "--min-fee", "1"], false);
+    let msha = {
+        use bitcoin::hashes::{sha256, Hash as _};
+        sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()
+    };
+    cli(
+        &state,
+        &[
+            "init",
+            "--rpc-url",
+            &url,
+            "--cookie",
+            &cookie,
+            "--wallet",
+            &tw,
+            "--manifest",
+            dir.join("manifest.json").to_str().unwrap(),
+            "--manifest-id",
+            &"08".repeat(36),
+            "--manifest-sha256",
+            &msha,
+            "--vk",
+            dir.join("vk0.bin").to_str().unwrap(),
+            "--min-fee",
+            "1",
+        ],
+        false,
+    );
     let fee_to = decode_address(cli(&state, &["address"], false).trim()).unwrap();
     let alice = SpendingKey::from_seed64(&[4; 64]);
     let bob = SpendingKey::from_seed64(&[5; 64]);
     let asset = l.asset();
-    let dummy = |owner: &SpendingKey, k: u64| Note { owner: owner.fvk().a_pk(), v: 0, asset, rho: fr_from_u64(7000 + k), rcm: fr_from_u64(7100 + k) };
+    let dummy = |owner: &SpendingKey, k: u64| Note {
+        owner: owner.fvk().a_pk(),
+        v: 0,
+        asset,
+        rho: fr_from_u64(7000 + k),
+        rcm: fr_from_u64(7100 + k),
+    };
     let self_publish = |r: &Rpc, rec: &Record| {
         let payload = encode_payload(&[rec.encode()]);
-        publish_with(r, &tw, &pbit_core::note::commit_key_for_payload(&[4; 64], &payload), &payload, 2.0, 1.0, SubmitMode::PackageThenSequential).unwrap();
+        publish_with(
+            r,
+            &tw,
+            &pbit_core::note::commit_key_for_payload(&[4; 64], &payload),
+            &payload,
+            2.0,
+            1.0,
+            SubmitMode::PackageThenSequential,
+        )
+        .unwrap();
     };
-    let write = |name: &str, rec: &Record| { let p = dir.join(name); std::fs::write(&p, hex::encode(rec.encode())).unwrap(); p };
+    let write = |name: &str, rec: &Record| {
+        let p = dir.join(name);
+        std::fs::write(&p, hex::encode(rec.encode())).unwrap();
+        p
+    };
 
     // MINT A (Alice) and 6 more blocks: deep anchor hA
-    let (mint_a, notes_a) = make(&l, &keys, &alice, Kind::Mint, 100, tip0, [(dummy(&alice, 0), None), (dummy(&alice, 1), None)],
-        [Out { to: alice.address(), v: 100, rseed: [40; 32] }, Out { to: alice.address(), v: 0, rseed: [41; 32] }, Out { to: alice.address(), v: 0, rseed: [42; 32] }]);
+    let (mint_a, notes_a) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Mint,
+        100,
+        tip0,
+        [(dummy(&alice, 0), None), (dummy(&alice, 1), None)],
+        [
+            Out {
+                to: alice.address(),
+                v: 100,
+                rseed: [40; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 0,
+                rseed: [41; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 0,
+                rseed: [42; 32],
+            },
+        ],
+    );
     self_publish(&r, &mint_a);
     mine(&r);
     l.sync(&r).unwrap();
     let h_a = l.tip().unwrap().0;
     let pos_a = l.records_since(h_a).next().unwrap().cm_positions[0];
-    for _ in 0..6 { mine(&r); }
+    for _ in 0..6 {
+        mine(&r);
+    }
     // MINT B (Bob) mined at block x; then one more block hB = x + 1, which will be M's (shallow) anchor
     l.sync(&r).unwrap();
-    let (mint_b, notes_b) = make(&l, &keys, &alice, Kind::Mint, 100, l.tip().unwrap().0, [(dummy(&alice, 2), None), (dummy(&alice, 3), None)],
-        [Out { to: bob.address(), v: 100, rseed: [43; 32] }, Out { to: bob.address(), v: 0, rseed: [44; 32] }, Out { to: bob.address(), v: 0, rseed: [45; 32] }]);
+    let (mint_b, notes_b) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Mint,
+        100,
+        l.tip().unwrap().0,
+        [(dummy(&alice, 2), None), (dummy(&alice, 3), None)],
+        [
+            Out {
+                to: bob.address(),
+                v: 100,
+                rseed: [43; 32],
+            },
+            Out {
+                to: bob.address(),
+                v: 0,
+                rseed: [44; 32],
+            },
+            Out {
+                to: bob.address(),
+                v: 0,
+                rseed: [45; 32],
+            },
+        ],
+    );
     self_publish(&r, &mint_b);
     mine(&r);
     l.sync(&r).unwrap();
@@ -364,77 +852,254 @@ fn shallow_anchor_reorg_pending_and_recover() {
     let h_b = l.tip().unwrap().0;
 
     // H: Alice → Bob, anchored at hA (deep); M: Bob → Alice, anchored at hB (1 confirmation)
-    let (h_rec, _) = make(&l, &keys, &alice, Kind::Transfer, 0, h_a, [(notes_a[0].clone(), Some(path_at(&l, pos_a, h_a))), (dummy(&alice, 4), None)],
-        [Out { to: bob.address(), v: 37, rseed: [50; 32] }, Out { to: alice.address(), v: 62, rseed: [51; 32] }, Out { to: fee_to.clone(), v: 1, rseed: [52; 32] }]);
-    let (m_rec, _) = make(&l, &keys, &bob, Kind::Transfer, 0, h_b, [(notes_b[0].clone(), Some(path_at(&l, pos_b, h_b))), (dummy(&bob, 5), None)],
-        [Out { to: alice.address(), v: 10, rseed: [53; 32] }, Out { to: bob.address(), v: 89, rseed: [54; 32] }, Out { to: fee_to.clone(), v: 1, rseed: [55; 32] }]);
+    let (h_rec, _) = make(
+        &l,
+        &keys,
+        &alice,
+        Kind::Transfer,
+        0,
+        h_a,
+        [
+            (notes_a[0].clone(), Some(path_at(&l, pos_a, h_a))),
+            (dummy(&alice, 4), None),
+        ],
+        [
+            Out {
+                to: bob.address(),
+                v: 37,
+                rseed: [50; 32],
+            },
+            Out {
+                to: alice.address(),
+                v: 62,
+                rseed: [51; 32],
+            },
+            Out {
+                to: fee_to.clone(),
+                v: 1,
+                rseed: [52; 32],
+            },
+        ],
+    );
+    let (m_rec, _) = make(
+        &l,
+        &keys,
+        &bob,
+        Kind::Transfer,
+        0,
+        h_b,
+        [
+            (notes_b[0].clone(), Some(path_at(&l, pos_b, h_b))),
+            (dummy(&bob, 5), None),
+        ],
+        [
+            Out {
+                to: alice.address(),
+                v: 10,
+                rseed: [53; 32],
+            },
+            Out {
+                to: bob.address(),
+                v: 89,
+                rseed: [54; 32],
+            },
+            Out {
+                to: fee_to.clone(),
+                v: 1,
+                rseed: [55; 32],
+            },
+        ],
+    );
     let (h_file, m_file) = (write("h.hex", &h_rec), write("m.hex", &m_rec));
     assert!(cli(&state, &["submit", h_file.to_str().unwrap()], false).contains("shared envelope"));
     assert!(cli(&state, &["submit", m_file.to_str().unwrap()], false).contains("waits"));
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "8"], false).trim()).unwrap();
-    assert_eq!((out["published"].as_u64(), out["left_in_queue"].as_u64()), (Some(1), Some(1)), "{out}");
+    let out: serde_json::Value =
+        serde_json::from_str(cli(&state, &["publish", "--max-batch", "8"], false).trim()).unwrap();
+    assert_eq!(
+        (out["published"].as_u64(), out["left_in_queue"].as_u64()),
+        (Some(1), Some(1)),
+        "{out}"
+    );
     let h_reveal = out["envelopes"][0]["reveal"].as_str().unwrap().to_string();
     // R-2
     assert!(cli(&state, &["submit", h_file.to_str().unwrap()], true).contains("AlreadyPublished"));
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "8", "--shallow-alone"], false).trim()).unwrap();
-    assert_eq!(out["envelopes"].as_array().unwrap().len(), 1, "only M, alone: {out}");
+    let out: serde_json::Value = serde_json::from_str(
+        cli(
+            &state,
+            &["publish", "--max-batch", "8", "--shallow-alone"],
+            false,
+        )
+        .trim(),
+    )
+    .unwrap();
+    assert_eq!(
+        out["envelopes"].as_array().unwrap().len(),
+        1,
+        "only M, alone: {out}"
+    );
     let m_reveal = out["envelopes"][0]["reveal"].as_str().unwrap().to_string();
     assert_ne!(h_reveal, m_reveal);
 
     // reorg of hB (M's anchor) before H and M are mined: replace hB by an empty block
     let hb_hash = r.block_hash(h_b).unwrap();
-    r.call("invalidateblock", json!([hb_hash.to_string()])).unwrap();
-    let addr = r.wallet(&wallet()).call("getnewaddress", json!([])).unwrap();
+    r.call("invalidateblock", json!([hb_hash.to_string()]))
+        .unwrap();
+    let addr = r
+        .wallet(&wallet())
+        .call("getnewaddress", json!([]))
+        .unwrap();
     r.call("generateblock", json!([addr, []])).unwrap();
     // the reorg made the anti-fee-sniping nLockTime of the pending txs non-final, so Core evicted
     // them; `publish` re-sends the pending batches
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "8"], false).trim()).unwrap();
-    println!("after the reorg the relayer re-sent: {}", out["rebroadcast"]);
+    let out: serde_json::Value =
+        serde_json::from_str(cli(&state, &["publish", "--max-batch", "8"], false).trim()).unwrap();
+    println!(
+        "after the reorg the relayer re-sent: {}",
+        out["rebroadcast"]
+    );
     for t in [&h_reveal, &m_reveal] {
-        assert!(r.call("getmempoolentry", json!([t])).is_ok(), "reveal {t} in the mempool again");
+        assert!(
+            r.call("getmempoolentry", json!([t])).is_ok(),
+            "reveal {t} in the mempool again"
+        );
     }
     mine(&r);
     let rep = l.sync(&r).unwrap();
     assert!(rep.rolled_back >= 1, "{rep:?}");
-    let all: Vec<_> = rep.blocks.iter().flat_map(|b| b.accepted.iter().map(|id| id.txid.to_string())).collect();
-    let rej: Vec<_> = rep.blocks.iter().flat_map(|b| b.rejected.iter().map(|(id, why)| (id.txid.to_string(), why.clone()))).collect();
-    assert!(all.contains(&h_reveal), "H survives the reorg of M's anchor: {rep:?}");
-    assert!(rej.contains(&(m_reveal.clone(), Reject::BatchProof)), "M alone is void: {rej:?}");
+    let all: Vec<_> = rep
+        .blocks
+        .iter()
+        .flat_map(|b| b.accepted.iter().map(|id| id.txid.to_string()))
+        .collect();
+    let rej: Vec<_> = rep
+        .blocks
+        .iter()
+        .flat_map(|b| {
+            b.rejected
+                .iter()
+                .map(|(id, why)| (id.txid.to_string(), why.clone()))
+        })
+        .collect();
+    assert!(
+        all.contains(&h_reveal),
+        "H survives the reorg of M's anchor: {rep:?}"
+    );
+    assert!(
+        rej.contains(&(m_reveal.clone(), Reject::BatchProof)),
+        "M alone is void: {rej:?}"
+    );
     assert!(l.is_spent(&h_rec.nf[0]) && !l.is_spent(&m_rec.nf[0]));
     println!("reorg of block {h_b}: H ({h_reveal}) applied, M ({m_reveal}) void alone");
 
     // R-5: new record M2 (Bob, anchored at x); its commit confirms, its reveal is lost
-    let (m2, _) = make(&l, &keys, &bob, Kind::Transfer, 0, x, [(notes_b[0].clone(), Some(path_at(&l, pos_b, x))), (dummy(&bob, 6), None)],
-        [Out { to: alice.address(), v: 10, rseed: [56; 32] }, Out { to: bob.address(), v: 89, rseed: [57; 32] }, Out { to: fee_to.clone(), v: 1, rseed: [58; 32] }]);
+    let (m2, _) = make(
+        &l,
+        &keys,
+        &bob,
+        Kind::Transfer,
+        0,
+        x,
+        [
+            (notes_b[0].clone(), Some(path_at(&l, pos_b, x))),
+            (dummy(&bob, 6), None),
+        ],
+        [
+            Out {
+                to: alice.address(),
+                v: 10,
+                rseed: [56; 32],
+            },
+            Out {
+                to: bob.address(),
+                v: 89,
+                rseed: [57; 32],
+            },
+            Out {
+                to: fee_to.clone(),
+                v: 1,
+                rseed: [58; 32],
+            },
+        ],
+    );
     let m2_file = write("m2.hex", &m2);
     cli(&state, &["submit", m2_file.to_str().unwrap()], false);
-    let out: serde_json::Value = serde_json::from_str(cli(&state, &["publish", "--max-batch", "8", "--shallow-alone"], false).trim()).unwrap();
+    let out: serde_json::Value = serde_json::from_str(
+        cli(
+            &state,
+            &["publish", "--max-batch", "8", "--shallow-alone"],
+            false,
+        )
+        .trim(),
+    )
+    .unwrap();
     let commit_txid = out["envelopes"][0]["commit"].as_str().unwrap().to_string();
-    let pending: serde_json::Value = serde_json::from_slice(&std::fs::read(state.join(format!("pending/{commit_txid}.json"))).unwrap()).unwrap();
+    let pending: serde_json::Value = serde_json::from_slice(
+        &std::fs::read(state.join(format!("pending/{commit_txid}.json"))).unwrap(),
+    )
+    .unwrap();
     let vout = pending["commit_vout"].as_u64().unwrap();
-    let e = cli(&state, &["recover", "--commit", &format!("{commit_txid}:{vout}")], true);
+    let e = cli(
+        &state,
+        &["recover", "--commit", &format!("{commit_txid}:{vout}")],
+        true,
+    );
     assert!(e.contains("in the mempool"), "{e}");
-    r.call("generateblock", json!([addr, [commit_txid.clone()]])).unwrap(); // commit only
+    r.call("generateblock", json!([addr, [commit_txid.clone()]]))
+        .unwrap(); // commit only
     r = restart_node_without_mempool(); // the reveal is gone
     let _ = r.call("loadwallet", json!([tw]));
-    let st: serde_json::Value = serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
+    let st: serde_json::Value =
+        serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
     assert_eq!(st["pending_batches"], 1);
-    let rec: serde_json::Value = serde_json::from_str(cli(&state, &["recover", "--commit", &format!("{commit_txid}:{vout}")], false).trim()).unwrap();
+    let rec: serde_json::Value = serde_json::from_str(
+        cli(
+            &state,
+            &["recover", "--commit", &format!("{commit_txid}:{vout}")],
+            false,
+        )
+        .trim(),
+    )
+    .unwrap();
     let cancel = rec["txid"].as_str().unwrap().to_string();
     mine(&r);
     let rep = l.sync(&r).unwrap();
-    assert!(rep.blocks.iter().all(|b| b.accepted.is_empty() && b.rejected.is_empty()), "no envelope published: {rep:?}");
+    assert!(
+        rep.blocks
+            .iter()
+            .all(|b| b.accepted.is_empty() && b.rejected.is_empty()),
+        "no envelope published: {rep:?}"
+    );
     assert!(!l.is_spent(&m2.nf[0]));
-    assert!(r.call("gettxout", json!([commit_txid, vout, true])).unwrap().is_null());
+    assert!(r
+        .call("gettxout", json!([commit_txid, vout, true]))
+        .unwrap()
+        .is_null());
     let ct = r.call("getrawtransaction", json!([cancel, true])).unwrap();
-    assert_eq!(ct["vin"][0]["txinwitness"].as_array().unwrap().len(), 1, "key-path cancellation");
-    let st: serde_json::Value = serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
+    assert_eq!(
+        ct["vin"][0]["txinwitness"].as_array().unwrap().len(),
+        1,
+        "key-path cancellation"
+    );
+    let st: serde_json::Value =
+        serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
     assert_eq!(st["pending_batches"], 0);
-    assert_eq!(st["digest"].as_str().unwrap(), hex::encode(l.state_digest()));
+    assert_eq!(
+        st["digest"].as_str().unwrap(),
+        hex::encode(l.state_digest())
+    );
     println!("commit {commit_txid}:{vout} cancelled by {cancel} without publishing M2");
     // R-4: an unreadable ledger state (e.g. an older format) is rebuilt from the chain
-    std::fs::write(state.join("ledger.json"), r#"{"format":"pbit-ledger-state-old"}"#).unwrap();
-    let st: serde_json::Value = serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
-    assert_eq!(st["digest"].as_str().unwrap(), hex::encode(l.state_digest()), "rebuilt state agrees");
+    std::fs::write(
+        state.join("ledger.json"),
+        r#"{"format":"pbit-ledger-state-old"}"#,
+    )
+    .unwrap();
+    let st: serde_json::Value =
+        serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
+    assert_eq!(
+        st["digest"].as_str().unwrap(),
+        hex::encode(l.state_digest()),
+        "rebuilt state agrees"
+    );
     std::fs::remove_dir_all(&dir).ok();
 }

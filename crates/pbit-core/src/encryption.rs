@@ -27,10 +27,18 @@ pub const NOTE_PT_VERSION: u8 = 0x00;
 const TAG_LEN: usize = 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NotePlaintext { pub v: u64, pub rseed: [u8; 32], pub asset: Fr }
+pub struct NotePlaintext {
+    pub v: u64,
+    pub rseed: [u8; 32],
+    pub asset: Fr,
+}
 
 /// Returns (epk, [ct_0, ct_1, ct_2]).
-pub fn encrypt_outputs(esk: &SecretKey, recipients: &[PublicKey; 3], pts: &[NotePlaintext; 3]) -> ([u8; 33], [[u8; CT_LEN]; 3]) {
+pub fn encrypt_outputs(
+    esk: &SecretKey,
+    recipients: &[PublicKey; 3],
+    pts: &[NotePlaintext; 3],
+) -> ([u8; 33], [[u8; CT_LEN]; 3]) {
     let secp = Secp256k1::signing_only();
     let epk = PublicKey::from_secret_key(&secp, esk).serialize();
     let mut cts = [[0u8; CT_LEN]; 3];
@@ -51,7 +59,12 @@ pub fn shared_secret(ivk_enc: &SecretKey, epk: &[u8; 33]) -> Option<[u8; 32]> {
 
 /// Try to open ct_j with a precomputed shared secret. None on AEAD failure.
 /// Also None if the plaintext version is unknown or `asset` is not a canonical field element.
-pub fn try_decrypt(shared: &[u8; 32], epk: &[u8; 33], ct: &[u8; CT_LEN], j: u8) -> Option<NotePlaintext> {
+pub fn try_decrypt(
+    shared: &[u8; 32],
+    epk: &[u8; 33],
+    ct: &[u8; CT_LEN],
+    j: u8,
+) -> Option<NotePlaintext> {
     let key = note_key(shared, epk, j);
     let pt = open(&key, ct)?;
     decode_plaintext(&pt)
@@ -64,7 +77,8 @@ fn x_coordinate(point_xy: &[u8; 64]) -> [u8; 32] {
 }
 
 fn note_key(shared: &[u8; 32], epk: &[u8; 33], j: u8) -> [u8; 32] {
-    let mut mac = <Hmac<Sha512> as Mac>::new_from_slice(DOMAIN_NOTE_KDF).expect("HMAC accepts any key length");
+    let mut mac = <Hmac<Sha512> as Mac>::new_from_slice(DOMAIN_NOTE_KDF)
+        .expect("HMAC accepts any key length");
     mac.update(shared);
     mac.update(epk);
     mac.update(&[j]);
@@ -111,7 +125,9 @@ fn open(key: &[u8; 32], ct: &[u8; CT_LEN]) -> Option<[u8; PT_LEN]> {
     let mut buf = [0u8; PT_LEN];
     buf.copy_from_slice(&ct[..PT_LEN]);
     let tag = chacha20poly1305::Tag::from_slice(&ct[PT_LEN..]);
-    cipher.decrypt_in_place_detached(Nonce::from_slice(&[0u8; 12]), AAD, &mut buf, tag).ok()?;
+    cipher
+        .decrypt_in_place_detached(Nonce::from_slice(&[0u8; 12]), AAD, &mut buf, tag)
+        .ok()?;
     Some(buf)
 }
 
@@ -127,13 +143,26 @@ mod tests {
     fn sk(label: &str) -> SecretKey {
         SecretKey::from_slice(&Sha256::digest(label.as_bytes())).expect("valid scalar")
     }
-    fn pk(s: &SecretKey) -> PublicKey { PublicKey::from_secret_key(&Secp256k1::signing_only(), s) }
+    fn pk(s: &SecretKey) -> PublicKey {
+        PublicKey::from_secret_key(&Secp256k1::signing_only(), s)
+    }
     fn pt(v: u64, label: &str) -> NotePlaintext {
-        NotePlaintext { v, rseed: Sha256::digest(label.as_bytes()).into(), asset: fr_from_le_bytes_mod_order(b"asset") }
+        NotePlaintext {
+            v,
+            rseed: Sha256::digest(label.as_bytes()).into(),
+            asset: fr_from_le_bytes_mod_order(b"asset"),
+        }
     }
 
     /// Bob receives output 0, Alice gets change (1) and a zero-value self note (2): spec §5 layout.
-    fn sample() -> (SecretKey, SecretKey, SecretKey, [u8; 33], [[u8; CT_LEN]; 3], [NotePlaintext; 3]) {
+    fn sample() -> (
+        SecretKey,
+        SecretKey,
+        SecretKey,
+        [u8; 33],
+        [[u8; CT_LEN]; 3],
+        [NotePlaintext; 3],
+    ) {
         let (esk, alice, bob) = (sk("esk"), sk("alice-ivk"), sk("bob-ivk"));
         let pts = [pt(37, "r0"), pt(63, "r1"), pt(0, "r2")];
         let (epk, cts) = encrypt_outputs(&esk, &[pk(&bob), pk(&alice), pk(&alice)], &pts);
@@ -206,7 +235,11 @@ mod tests {
 
     #[test]
     fn layout_matches_spec() {
-        let raw = encode_plaintext(&NotePlaintext { v: 0x0102030405060708, rseed: [0xab; 32], asset: Fr::from(9u64) });
+        let raw = encode_plaintext(&NotePlaintext {
+            v: 0x0102030405060708,
+            rseed: [0xab; 32],
+            asset: Fr::from(9u64),
+        });
         assert_eq!(raw[0], 0x00);
         assert_eq!(raw[1..9], [8, 7, 6, 5, 4, 3, 2, 1]);
         assert_eq!(raw[9..41], [0xab; 32]);
@@ -217,30 +250,45 @@ mod tests {
     /// Canonical vectors in vectors/wallet/encryption.json. Regenerate with PBIT_WRITE_VECTORS=1.
     #[test]
     fn canonical_vectors() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vectors/wallet/encryption.json");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../vectors/wallet/encryption.json");
         let mut cases = Vec::new();
-        for (n, values) in [(0usize, [37u64, 63, 0]), (1, [12, 25, 0]), (2, [u64::MAX, 1, 0])] {
+        for (n, values) in [
+            (0usize, [37u64, 63, 0]),
+            (1, [12, 25, 0]),
+            (2, [u64::MAX, 1, 0]),
+        ] {
             let esk = sk(&format!("vector/{n}/esk"));
-            let ivks = [sk(&format!("vector/{n}/ivk0")), sk(&format!("vector/{n}/ivk1")), sk(&format!("vector/{n}/ivk1"))];
-            let pts: [NotePlaintext; 3] = std::array::from_fn(|j| pt(values[j], &format!("vector/{n}/rseed{j}")));
+            let ivks = [
+                sk(&format!("vector/{n}/ivk0")),
+                sk(&format!("vector/{n}/ivk1")),
+                sk(&format!("vector/{n}/ivk1")),
+            ];
+            let pts: [NotePlaintext; 3] =
+                std::array::from_fn(|j| pt(values[j], &format!("vector/{n}/rseed{j}")));
             let pks = [pk(&ivks[0]), pk(&ivks[1]), pk(&ivks[2])];
             let (epk, cts) = encrypt_outputs(&esk, &pks, &pts);
-            let outputs: Vec<serde_json::Value> = (0..3).map(|j| {
-                let shared = shared_secret(&ivks[j], &epk).unwrap();
-                assert_eq!(try_decrypt(&shared, &epk, &cts[j], j as u8), Some(pts[j].clone()));
-                serde_json::json!({
-                    "j": j,
-                    "ivk_enc": hex::encode(ivks[j].secret_bytes()),
-                    "pk_enc": hex::encode(pks[j].serialize()),
-                    "v": pts[j].v.to_string(),
-                    "rseed": hex::encode(pts[j].rseed),
-                    "asset_le": hex::encode(fr_to_le(&pts[j].asset)),
-                    "shared_x": hex::encode(shared),
-                    "key": hex::encode(note_key(&shared, &epk, j as u8)),
-                    "plaintext": hex::encode(encode_plaintext(&pts[j])),
-                    "ciphertext": hex::encode(cts[j]),
+            let outputs: Vec<serde_json::Value> = (0..3)
+                .map(|j| {
+                    let shared = shared_secret(&ivks[j], &epk).unwrap();
+                    assert_eq!(
+                        try_decrypt(&shared, &epk, &cts[j], j as u8),
+                        Some(pts[j].clone())
+                    );
+                    serde_json::json!({
+                        "j": j,
+                        "ivk_enc": hex::encode(ivks[j].secret_bytes()),
+                        "pk_enc": hex::encode(pks[j].serialize()),
+                        "v": pts[j].v.to_string(),
+                        "rseed": hex::encode(pts[j].rseed),
+                        "asset_le": hex::encode(fr_to_le(&pts[j].asset)),
+                        "shared_x": hex::encode(shared),
+                        "key": hex::encode(note_key(&shared, &epk, j as u8)),
+                        "plaintext": hex::encode(encode_plaintext(&pts[j])),
+                        "ciphertext": hex::encode(cts[j]),
+                    })
                 })
-            }).collect();
+                .collect();
             cases.push(serde_json::json!({
                 "esk": hex::encode(esk.secret_bytes()), "epk": hex::encode(epk), "outputs": outputs,
             }));
@@ -258,7 +306,11 @@ mod tests {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, &text).unwrap();
         }
-        let on_disk = std::fs::read_to_string(&path).expect("vectors/wallet/encryption.json (run with PBIT_WRITE_VECTORS=1)");
-        assert_eq!(on_disk, text, "encryption vectors differ from the implementation");
+        let on_disk = std::fs::read_to_string(&path)
+            .expect("vectors/wallet/encryption.json (run with PBIT_WRITE_VECTORS=1)");
+        assert_eq!(
+            on_disk, text,
+            "encryption vectors differ from the implementation"
+        );
     }
 }

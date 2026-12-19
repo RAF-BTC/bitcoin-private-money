@@ -17,10 +17,14 @@ pub trait ProofVerifier {
 
 /// The production verifier: `pbit_circuit::batch_verify` (all or nothing, subgroup checks included,
 /// deterministic weights derived from vk_id, txid and the items).
-pub struct Groth16Verifier { vks: Vec<VerifyingKey<Bls12_381>> }
+pub struct Groth16Verifier {
+    vks: Vec<VerifyingKey<Bls12_381>>,
+}
 
 impl Groth16Verifier {
-    pub fn new(vks: Vec<VerifyingKey<Bls12_381>>) -> Self { Groth16Verifier { vks } }
+    pub fn new(vks: Vec<VerifyingKey<Bls12_381>>) -> Self {
+        Groth16Verifier { vks }
+    }
 }
 
 impl ProofVerifier for Groth16Verifier {
@@ -30,8 +34,13 @@ impl ProofVerifier for Groth16Verifier {
             None => false,
         }
     }
-    fn num_vks(&self) -> usize { self.vks.len() }
+    fn num_vks(&self) -> usize {
+        self.vks.len()
+    }
     fn vk_bytes(&self, vk_index: u8) -> Vec<u8> {
-        self.vks.get(vk_index as usize).map(pbit_circuit::vk_to_bytes).unwrap_or_default()
+        self.vks
+            .get(vk_index as usize)
+            .map(pbit_circuit::vk_to_bytes)
+            .unwrap_or_default()
     }
 }
