@@ -1,6 +1,6 @@
 # PrivateBIT v0 — Protocol specification (DRAFT, not frozen)
 
-Status: **DRAFT 0.9** (R_transfer v0.1), 2026-12-19. Δ9: commit key derived from the payload, retention until the commit is spent, rebroadcast, manifest pin enforced (A review of C, C2/C3/C1). Δ8: anchor depth for batching (C review of A, R-1); exact proof length is already enforced by V1. Δ7: E REVIEW-of-spec (input filter, batch unit = envelope, overflow, halting, Poseidon round order, pk pin). Δ6: ambiguities found by the independent reader (F URGENT 9–14). Δ5: incremental nullifier accumulator in the state digest; manifest pins checked at start-up. Δ4: infinity point, digest byte order, commit-key fallback, carrier fee floor note (D, B). Δ3: envelope reading rule, canonical pushes, commit internal key (A W2–W4). Changes from DRAFT 0.1 follow F `REVIEW-of-D.md`, D `REVIEW-of-F.md`, C and E reviews of `decision.md`; marked **Δ2**. Author: coordinator. Working name "PrivateBIT" (PBIT).
+Status: **DRAFT 0.10** (R_transfer v0.1), 2026-12-19. Δ10: at least one chunk per envelope, proving-key pin over the distributed file, manifest points to the parameter and spec inscriptions, unpaid relayer fallback (F URGENT 15–21). Δ9: commit key derived from the payload, retention until the commit is spent, rebroadcast, manifest pin enforced (A review of C, C2/C3/C1). Δ8: anchor depth for batching (C review of A, R-1); exact proof length is already enforced by V1. Δ7: E REVIEW-of-spec (input filter, batch unit = envelope, overflow, halting, Poseidon round order, pk pin). Δ6: ambiguities found by the independent reader (F URGENT 9–14). Δ5: incremental nullifier accumulator in the state digest; manifest pins checked at start-up. Δ4: infinity point, digest byte order, commit-key fallback, carrier fee floor note (D, B). Δ3: envelope reading rule, canonical pushes, commit internal key (A W2–W4). Changes from DRAFT 0.1 follow F `REVIEW-of-D.md`, D `REVIEW-of-F.md`, C and E reviews of `decision.md`; marked **Δ2**. Author: coordinator. Working name "PrivateBIT" (PBIT).
 Normative language: MUST, MUST NOT, SHOULD, MAY.
 Scope: regtest prototype only. This version uses a **single-party Groth16 setup and is insecure by construction**. It MUST NOT be used with real value.
 
@@ -257,6 +257,7 @@ OP_ENDIF
 
 - **Pushes (Δ3, A W3).** Every data push MUST use the *canonical push for its length*, which is **not** BIP62 minimal push: `OP_PUSHBYTES_n` for 1–75 bytes (single bytes too: the envelope version is `OP_PUSHBYTES_1 0x00`, never `OP_0`, and `OP_1`…`OP_16`/`OP_1NEGATE` are never used for data), `OP_PUSHDATA1` for 76–255, `OP_PUSHDATA2` for 256–520. Zero-length pushes are not allowed.
 - **Chunk size.** Each chunk MUST be ≤ 520 bytes (consensus).
+- **At least one chunk (Δ10, F URGENT 15).** An envelope MUST carry at least one chunk after the version push. A leaf with zero chunks is not a PBIT envelope and is ignored.
 - **Encoders** MUST emit only pushes between `OP_IF` and `OP_ENDIF`. A data byte outside a push can be an OP_SUCCESS and make the commit spendable by anyone (A U7, B REVIEW-of-E (a)).
 - **Decoders** MUST ignore any envelope that contains a non-push opcode between `OP_IF` and `OP_ENDIF`.
 - **Payload.** `payload = chunk_1 ‖ … ‖ chunk_k = varint(n_records) ‖ for each record: varbytes(record)`.
@@ -362,7 +363,7 @@ Both readers print it at every block.
 7. **Missing data halts (Δ7, E).** A reader that cannot obtain a block, or the prevouts of any of its transactions, MUST stop at the previous height and report it. It MUST NOT skip the block or treat records as invalid. Skipping would silently fork its state.
 8. **Poseidon round order (Δ7, E).** For each of the `R_F/2 + R_P + R_F/2` rounds, in order: (i) add the round constants `ark[round]` to every state element; (ii) apply `x^5` to every element in full rounds, or to `state[0]` only in partial rounds; (iii) multiply by the MDS matrix, `new[i] = Σ_j mds[i][j]·state[j]`. The output is `state[1]`. This matches `params/poseidon-bls12-381-v0.json` and its independent regeneration by F.
 9. **Ephemeral keys (Δ7, E).** Senders MUST NOT reuse `esk` across records. Wallets derive it from fresh randomness for every record.
-10. **Proving key pin (Δ7, E).** Each `vks` entry of the manifest also carries `pk_sha256`, the SHA256 of the canonical compressed proving key, so a wallet can check the ~6.3 MB artifact it downloads.
+10. **Proving key pin (Δ7, E; Δ10, F URGENT 16).** Each `vks` entry of the manifest also carries `pk_sha256`. The proving key is distributed as its canonical **compressed** arkworks serialization, and `pk_sha256` is the SHA256 of **exactly the bytes of that file**. A wallet MUST check the hash of the downloaded bytes before deserializing them.
 ## 9. Manifest (genesis)
 
 A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS subset), inscribed as an ord inscription:
@@ -371,11 +372,12 @@ A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS sub
 {"activation_height":H,"anchor_window":2016,"min_carrier_feerate":1,
  "asset":{"decimals":0,"issuer_xonly":"<hex32>","name":"PBIT-TEST","supply_cap":21000000},
  "network":"regtest","poseidon_params_sha256":"<hex>","protocol":"PBIT",
- "spec_sha256":"<hex>","version":0,
- "vks":[{"index":0,"system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_sha256":"<hex>","vk_inscription":"<id>"}]}
+ "poseidon_params_inscription":"<id>","spec_inscription":"<id>","spec_sha256":"<hex>","version":0,
+ "vks":[{"index":0,"pk_sha256":"<hex>","system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_inscription":"<id>","vk_sha256":"<hex>"}]}
 ```
 
 - `manifest_id_bytes` = the 36-byte ord inscription id (`txid` internal order ‖ u32 index). It defines `asset_id`.
+- **Everything reachable from the manifest (Δ10, F URGENT 17).** `poseidon_params_inscription`, `spec_inscription` and each `vk_inscription` are ord inscription ids (`<txid>i<index>`). Starting from the manifest id alone, a client finds on Bitcoin the VK, the Poseidon parameters and this specification, and checks each one against its `*_sha256` pin. The proving key (about 6 MB) does not fit in one inscription and stays an off-chain artifact pinned by `pk_sha256`.
 - Clients are configured with `manifest_inscription_id` and its SHA256. Δ5 (D B3): at start-up a client MUST check that the SHA256 of its own Poseidon parameter export and of each VK equal `poseidon_params_sha256` and `vk_sha256`, and refuse to run otherwise. That pin is the **only** trust root outside the chain, and it is a public value.
 
 **Δ2 — no automatic adoption.** A client MUST NOT switch to a new manifest, VK or rule set unless its user explicitly chooses to (E review of decision.md, point 14). Otherwise whoever publishes manifests could admit a minting verifier. Manifest fields added: `min_carrier_feerate` (sat/vB, v0: 1); `anchor_window` = 2016.
@@ -389,16 +391,17 @@ A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS sub
   - a warning when a BURN amount equals a MINT or receipt amount;
   - a warning that self-publish exposes the payer;
   - an estimate of the current anonymity set: the number of distinct records in the last N blocks.
+- **Relayer fallback (Δ10, F URGENT 19).** A relayer MAY accept a record whose fee note it cannot decrypt, as unpaid work (an operator policy, off by default). When the chosen relayer is silent, this is the only fallback that does not expose the payer; the other one is self-publish (§7.2), which does.
 - **Restore.** Mnemonic plus birth height recover:
   - all incoming notes from honest senders;
   - change notes;
   - spent status, through the nullifiers computed with `nk`.
 
-  Spending also needs the Groth16 proving key: about 6.1 MB, published as an artifact with its SHA256 in the manifest. This is a declared G2/G5 dependency.
+  Spending also needs the Groth16 proving key: about 6 MB compressed, published as an artifact pinned by `pk_sha256` in the manifest (§8.5.10). This is a declared G2/G5 dependency.
 
 ## 11. Open items before freeze
 
 1. ~~Independent review of R_transfer~~: done (F REVIEW-of-D); C13, C14 and the binding rule added. Independent review of this spec: to be assigned.
 2. Regeneration and MDS testing of the Poseidon constants (F).
-3. Groth16 verification-time margin against spam (F FC-DOS-1): 1.39 ms measured. Measure batch verification (D).
+3. Groth16 verification-time margin against spam (F FC-DOS-1): 1.39 ms measured by D, 5.5 ms by F on a loaded machine. Cache the prepared VK (D) and repeat T19 on an idle machine (F).
 4. Decision on E2 (verified encryption) for v0.2.
