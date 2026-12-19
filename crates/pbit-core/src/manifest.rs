@@ -1,4 +1,6 @@
 //! Genesis manifest (spec §9). Owner: B.
+//!
+//! Struct fields are declared in canonical key order; `canonical_json` sorts keys explicitly anyway.
 use crate::CoreError;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,15 +12,18 @@ pub struct AssetInfo {
     pub name: String,
     pub supply_cap: u64,
 }
+
+/// One verifying key of the deployment. `pk_sha256` pins the distributed proving-key file
+/// (spec §8.5.10); `vk_inscription` is the ord id of the VK inscription (spec §9).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
-/// `pk_sha256` (spec 0.7 §8.5.10): SHA256 of the canonical compressed proving key, for wallets.
 pub struct VkEntry {
     pub index: u8,
-    pub system: String,
-    pub vk_sha256: String,
-    pub vk_inscription: String,
     pub pk_sha256: String,
+    pub system: String,
+    pub vk_inscription: String,
+    pub vk_sha256: String,
 }
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Manifest {
     pub activation_height: u32,
@@ -26,16 +31,17 @@ pub struct Manifest {
     pub asset: AssetInfo,
     pub min_carrier_feerate: u64,
     pub network: String,
+    pub poseidon_params_inscription: String,
     pub poseidon_params_sha256: String,
     pub protocol: String,
+    pub spec_inscription: String,
     pub spec_sha256: String,
     pub version: u32,
     pub vks: Vec<VkEntry>,
 }
 
-/// Serialise a JSON value with object keys sorted by their UTF-8 bytes and no insignificant whitespace.
-/// For the ASCII keys of the manifest this equals the RFC 8785 (JCS) key order. Sorting is done here
-/// explicitly so the result does not depend on serde_json's map implementation.
+/// Serialise a JSON value with object keys sorted by their bytes and no insignificant whitespace.
+/// `validate` restricts the manifest to ASCII, where byte order equals the RFC 8785 (JCS) key order.
 fn write_canonical(v: &Value, out: &mut String) {
     match v {
         Value::Object(m) => {
@@ -67,9 +73,34 @@ fn write_canonical(v: &Value, out: &mut String) {
 }
 
 fn hex32(s: &str) -> Result<[u8; 32], CoreError> {
+    if s.len() != 64 || s.bytes().any(|c| !matches!(c, b'0'..=b'9' | b'a'..=b'f')) {
+        return Err(CoreError::Malformed("expected 64 lowercase hex digits"));
+    }
     let v = hex::decode(s).map_err(|_| CoreError::Malformed("hex"))?;
     v.try_into()
         .map_err(|_| CoreError::Malformed("expected 32 bytes"))
+}
+
+/// ord inscription id `<txid>i<index>`: 64 lowercase hex digits, `i`, a decimal u32 without leading
+/// zeros. Returns the 36-byte form `txid (internal order) || u32 LE index` (spec §9).
+pub fn parse_inscription_id(s: &str) -> Result<[u8; 36], CoreError> {
+    let bad = || CoreError::Malformed("inscription id");
+    let (txid, index) = s.split_once('i').ok_or_else(bad)?;
+    let txid = hex32(txid).map_err(|_| bad())?;
+    let canonical_index = !index.is_empty()
+        && index.bytes().all(|c| c.is_ascii_digit())
+        && (index == "0" || !index.starts_with('0'));
+    if !canonical_index {
+        return Err(bad());
+    }
+    let index: u32 = index.parse().map_err(|_| bad())?;
+    let mut out = [0u8; 36];
+    out[..32]
+        .iter_mut()
+        .zip(txid.iter().rev())
+        .for_each(|(o, t)| *o = *t);
+    out[32..].copy_from_slice(&index.to_le_bytes());
+    Ok(out)
 }
 
 impl Manifest {
@@ -81,15 +112,35 @@ impl Manifest {
         out
     }
 
-    /// Parse a manifest and require that the input is already in canonical form (so that the pinned
-    /// SHA256 of the inscription content and the parsed object describe the same bytes).
+    /// Parse a manifest, require that the input is already in canonical form (so that the pinned
+    /// SHA256 of the inscription content and the parsed object describe the same bytes) and validate it.
     pub fn from_canonical_json(s: &str) -> Result<Self, CoreError> {
         let m: Manifest =
             serde_json::from_str(s).map_err(|_| CoreError::Malformed("manifest json"))?;
         if m.canonical_json() != s {
             return Err(CoreError::Malformed("manifest not canonical"));
         }
+        m.validate()?;
         Ok(m)
+    }
+
+    /// Field formats of spec §9: ASCII text, 32-byte pins as lowercase hex, ord inscription ids for the
+    /// Poseidon parameters, the spec and every VK.
+    pub fn validate(&self) -> Result<(), CoreError> {
+        if !self.canonical_json().is_ascii() {
+            return Err(CoreError::Malformed("manifest must be ASCII"));
+        }
+        hex32(&self.asset.issuer_xonly)?;
+        hex32(&self.poseidon_params_sha256)?;
+        hex32(&self.spec_sha256)?;
+        parse_inscription_id(&self.poseidon_params_inscription)?;
+        parse_inscription_id(&self.spec_inscription)?;
+        for e in &self.vks {
+            hex32(&e.vk_sha256)?;
+            hex32(&e.pk_sha256)?;
+            parse_inscription_id(&e.vk_inscription)?;
+        }
+        Ok(())
     }
 
     /// Issuer x-only key used to verify MINT signatures (spec §6.5).
@@ -97,30 +148,31 @@ impl Manifest {
         hex32(&self.asset.issuer_xonly)
     }
 
-    /// Pinned SHA256 of the proving key with this index (spec 0.7 §8.5.10).
-    pub fn pk_sha256(&self, index: u8) -> Result<[u8; 32], CoreError> {
-        let e = self
-            .vks
+    fn vk_entry(&self, index: u8) -> Result<&VkEntry, CoreError> {
+        self.vks
             .iter()
             .find(|e| e.index == index)
-            .ok_or(CoreError::Unsupported)?;
-        hex32(&e.pk_sha256)
+            .ok_or(CoreError::Unsupported)
+    }
+
+    /// Pinned SHA256 of the distributed proving-key file with this index (spec §8.5.10).
+    pub fn pk_sha256(&self, index: u8) -> Result<[u8; 32], CoreError> {
+        hex32(&self.vk_entry(index)?.pk_sha256)
     }
 
     /// Pinned SHA256 of the verifying key with this index (spec §6.3 `vk_id`).
     pub fn vk_sha256(&self, index: u8) -> Result<[u8; 32], CoreError> {
-        let e = self
-            .vks
-            .iter()
-            .find(|e| e.index == index)
-            .ok_or(CoreError::Unsupported)?;
-        hex32(&e.vk_sha256)
+        hex32(&self.vk_entry(index)?.vk_sha256)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn id(b: &str, i: u32) -> String {
+        format!("{}i{i}", b.repeat(32))
+    }
 
     pub fn sample() -> Manifest {
         Manifest {
@@ -134,16 +186,18 @@ mod tests {
             },
             min_carrier_feerate: 1,
             network: "regtest".into(),
+            poseidon_params_inscription: id("66", 0),
             poseidon_params_sha256: "22".repeat(32),
             protocol: "PBIT".into(),
+            spec_inscription: id("77", 1),
             spec_sha256: "33".repeat(32),
             version: 0,
             vks: vec![VkEntry {
                 index: 0,
-                system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
-                vk_sha256: "44".repeat(32),
-                vk_inscription: "ab".repeat(32) + "i0",
                 pk_sha256: "55".repeat(32),
+                system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+                vk_inscription: id("ab", 0),
+                vk_sha256: "44".repeat(32),
             }],
         }
     }
@@ -151,11 +205,21 @@ mod tests {
     #[test]
     fn canonical_matches_spec_shape() {
         let j = sample().canonical_json();
-        assert!(j.starts_with(r#"{"activation_height":200,"anchor_window":2016,"asset":{"decimals":0,"issuer_xonly":""#));
-        // vk_inscription sorts before vk_sha256 even though the struct declares them the other way round
-        assert!(j.contains(&format!(r#""index":0,"pk_sha256":"{}","system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_inscription":"#, "55".repeat(32))));
-        assert!(!j.contains(' ')); // no insignificant whitespace (no value contains a space)
-        assert!(!j.contains('\n'));
+        assert!(j.starts_with(
+            r#"{"activation_height":200,"anchor_window":2016,"asset":{"decimals":0,"issuer_xonly":""#
+        ));
+        let expected_tail = format!(
+            r#""network":"regtest","poseidon_params_inscription":"{}","poseidon_params_sha256":"{}","protocol":"PBIT","spec_inscription":"{}","spec_sha256":"{}","version":0,"vks":[{{"index":0,"pk_sha256":"{}","system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_inscription":"{}","vk_sha256":"{}"}}]}}"#,
+            id("66", 0),
+            "22".repeat(32),
+            id("77", 1),
+            "33".repeat(32),
+            "55".repeat(32),
+            id("ab", 0),
+            "44".repeat(32)
+        );
+        assert!(j.ends_with(&expected_tail), "{j}");
+        assert!(!j.contains(' ') && !j.contains('\n'));
         assert_eq!(Manifest::from_canonical_json(&j).unwrap(), sample());
         let pretty = serde_json::to_string_pretty(&sample()).unwrap();
         assert_eq!(
@@ -164,6 +228,55 @@ mod tests {
         );
         assert_eq!(sample().issuer_xonly().unwrap(), [0x11; 32]);
         assert_eq!(sample().vk_sha256(0).unwrap(), [0x44; 32]);
+        assert_eq!(sample().pk_sha256(0).unwrap(), [0x55; 32]);
         assert_eq!(sample().vk_sha256(1), Err(CoreError::Unsupported));
+    }
+
+    #[test]
+    fn required_fields_and_formats() {
+        // a manifest without the Δ10 fields does not parse
+        let mut v: Value = serde_json::from_str(&sample().canonical_json()).unwrap();
+        v.as_object_mut().unwrap().remove("spec_inscription");
+        let mut s = String::new();
+        write_canonical(&v, &mut s);
+        assert_eq!(
+            Manifest::from_canonical_json(&s),
+            Err(CoreError::Malformed("manifest json"))
+        );
+        // malformed inscription ids and pins are rejected
+        for bad in [
+            "none".to_string(),
+            "ab".repeat(32),
+            format!("{}i", "ab".repeat(32)),
+            format!("{}i01", "ab".repeat(32)),
+            format!("{}i4294967296", "ab".repeat(32)),
+            format!("{}i0", "AB".repeat(32)),
+        ] {
+            let mut m = sample();
+            m.spec_inscription = bad.clone();
+            assert!(
+                Manifest::from_canonical_json(&m.canonical_json()).is_err(),
+                "{bad}"
+            );
+        }
+        let mut m = sample();
+        m.vks[0].pk_sha256 = "55".repeat(31);
+        assert!(m.validate().is_err());
+        let mut m = sample();
+        m.asset.name = "PBIT-TÉST".into();
+        assert_eq!(
+            m.validate(),
+            Err(CoreError::Malformed("manifest must be ASCII"))
+        );
+    }
+
+    #[test]
+    fn inscription_id_bytes() {
+        let txid = format!("{}{}", "00".repeat(31), "01");
+        let b = parse_inscription_id(&format!("{txid}i7")).unwrap();
+        assert_eq!(b[0], 0x01, "txid in internal byte order");
+        assert_eq!(&b[1..32], &[0u8; 31]);
+        assert_eq!(&b[32..], &7u32.to_le_bytes());
+        assert!(parse_inscription_id(&format!("{txid}i4294967295")).is_ok());
     }
 }
