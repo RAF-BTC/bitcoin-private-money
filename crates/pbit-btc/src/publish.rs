@@ -91,6 +91,9 @@ impl CommitInfo {
         xonly: &XOnlyPublicKey,
         payload: &[u8],
     ) -> Result<Self> {
+        if payload.is_empty() {
+            bail!("empty payload: a leaf with zero chunks is not a PBIT envelope (spec §7.1)");
+        }
         Self::for_leaf(secp, *xonly, envelope_leaf(xonly, payload))
     }
 
@@ -572,6 +575,10 @@ mod tests {
             e.contains("below the carrier floor"),
             "a manifest floor above 1 sat/vB is enforced: {e}"
         );
+        let e = publish(&rpc, "w", &sk, b"", 2.0, V0_MIN_CARRIER_FEERATE)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("zero chunks"), "{e}");
         // at the floor the check passes and the (unreachable) node is contacted
         let e = publish(&rpc, "w", &sk, b"x", 1.0, V0_MIN_CARRIER_FEERATE)
             .unwrap_err()

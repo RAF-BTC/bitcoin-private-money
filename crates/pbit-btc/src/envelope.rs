@@ -10,14 +10,14 @@
 //! Decoder rule (normative clarification of §7.1, aligned with the ledger's provisional reader
 //! `pbit-ledger/src/chain.rs` and recorded in `transport/README.md`): **exact leaf match**.
 //! - per input (DRAFT 0.7 §7.1): the prevout is witness v1 with a 32-byte program; the witness has
-//!   >= 2 elements, no annex, and its last element is a control block (33 + 32k bytes, k <= 128,
-//!   first byte & 0xfe == 0xc0); the tapscript is the second-to-last element. Other inputs (P2WSH,
-//!   P2WPKH, key path) are never read;
+//!   at least 2 elements, no annex, and its last element is a control block (33 + 32k bytes,
+//!   k <= 128, first byte & 0xfe == 0xc0); the tapscript is the second-to-last element. Other inputs
+//!   (P2WSH, P2WPKH, key path) are never read;
 //! - the tapscript must be, token by token and with nothing after it,
 //!   `OP_PUSHBYTES_32 <key> OP_CHECKSIG OP_0 OP_IF OP_PUSHBYTES_4 "PBIT" OP_PUSHBYTES_1 0x00
 //!    <canonical push>* OP_ENDIF`;
 //! - anything else (other opcode, non-canonical push, truncated push, trailing bytes, a second
-//!   envelope) => the input carries no envelope. Hence at most one envelope per input; a
+//!   envelope, zero chunks: DRAFT 0.10 §7.1) => the input carries no envelope. Hence at most one envelope per input; a
 //!   transaction carries several envelopes only through several inputs (input order).
 
 use bitcoin::secp256k1::XOnlyPublicKey;
@@ -101,7 +101,8 @@ fn canonical_chunk<'a>(t: &Tok<'a>) -> Option<&'a [u8]> {
     }
 }
 
-/// Payload of a tapscript that is exactly a canonical PBIT envelope leaf; `None` otherwise.
+/// Payload of a tapscript that is exactly a canonical PBIT envelope leaf with at least one chunk
+/// (spec DRAFT 0.10 §7.1); `None` otherwise.
 pub fn parse_envelope_leaf(script: &[u8]) -> Option<Vec<u8>> {
     let toks = tokenize(script)?;
     let head_ok = matches!(
@@ -119,7 +120,7 @@ pub fn parse_envelope_leaf(script: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let (last, chunks) = toks[6..].split_last()?;
-    if *last != Tok::Op(OP_ENDIF) {
+    if *last != Tok::Op(OP_ENDIF) || chunks.is_empty() {
         return None;
     }
     let mut payload = Vec::new();
@@ -137,7 +138,7 @@ fn is_p2tr(spk: &[u8]) -> bool {
 /// True for a BIP341 control block: 33 + 32k bytes, k <= 128, leaf version 0xc0 (tapscript).
 fn is_tapscript_control_block(cb: &[u8]) -> bool {
     cb.len() >= 33
-        && (cb.len() - 33) % 32 == 0
+        && (cb.len() - 33).is_multiple_of(32)
         && (cb.len() - 33) / 32 <= 128
         && cb[0] & 0xfe == 0xc0
 }
@@ -287,7 +288,12 @@ mod tests {
             let p: Vec<u8> = (0..n).map(|i| (i * 13 + 5) as u8).collect();
             let l = leaf_bytes(&p);
             assert!(leaf_is_safe(&l));
-            assert_eq!(parse_envelope_leaf(&l), Some(p), "n={n}");
+            let expect = if n == 0 { None } else { Some(p) };
+            assert_eq!(
+                parse_envelope_leaf(&l),
+                expect,
+                "n={n} (zero chunks: no envelope)"
+            );
         }
     }
 

@@ -77,7 +77,7 @@ def case(name, script, expect):
 
 case("valid leaf, 30 B", leaf(X, P), P)
 case("valid leaf, 600 B (two chunks)", leaf(X, P2), P2)
-case("valid leaf, zero chunks -> empty payload", HEAD + bytes([0x68]), b"")
+case("valid header, zero chunks -> none (spec DRAFT 0.10 §7.1: at least one chunk)", HEAD + bytes([0x68]), None)
 case("envelope without the <key> OP_CHECKSIG prefix -> none", envelope(P), None)
 case("two envelopes in one leaf -> none (one envelope per input)", leaf(X, P) + envelope(P2), None)
 case("trailing opcode after OP_ENDIF -> none", leaf(X, P) + bytes([0x51]), None)
@@ -120,7 +120,7 @@ icase("P2WSH input whose second-to-last element is the template", P2WSH, [SIG, L
 icase("P2WSH input whose witnessScript is the template", P2WSH, [SIG, L], None)
 icase("P2WPKH input imitating a script path", P2WPKH, [SIG, L, CB], None)
 
-out = {"spec": "PBIT-v0 DRAFT 0.7 §7.1: taproot script-path inputs only, exact leaf match (transport/README.md)", "generator": "transport/gen_vectors.py (research/A-core/scripts/btclib.py)",
+out = {"spec": "PBIT-v0 DRAFT 0.10 §7.1: taproot script-path inputs only, exact leaf match, at least one chunk (transport/README.md)", "generator": "transport/gen_vectors.py (research/A-core/scripts/btclib.py)",
        "internal_key_rule": "internal key = signing x-only key (spec DRAFT 0.3 §7.2)", "signing_secret_key": sk.hex(), "signing_xonly": xonly.hex(),
        "leaf_vectors": pos, "decoder_vectors": neg, "input_vectors": iv}
 json.dump(out, open(os.path.join(HERE, "vectors", "envelope_v0.json"), "w"), indent=1)
