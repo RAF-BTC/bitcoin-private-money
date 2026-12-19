@@ -6,9 +6,6 @@
 use super::*;
 use pbit_core::field::{fr_from_le_bytes_mod_order, fr_from_sha256_be_253, fr_from_u64, fr_to_le};
 use pbit_core::merkle::Tree;
-#[allow(deprecated)]
-// commit_key_i kept in keys.json until A and C migrate (spec DRAFT 0.9 §3.2)
-use pbit_core::note::commit_key;
 use pbit_core::note::{
     asset_from_manifest_id, commit_key_for_payload, rcm_from_rseed, SpendingKey,
 };
@@ -114,7 +111,6 @@ fn poseidon_vectors() -> Value {
     })
 }
 
-#[allow(deprecated)] // commit_key_i (spec <= 0.8) stays in the vectors until A and C migrate
 fn keys_vectors() -> Value {
     let one = |name: &str, seed: [u8; 64]| {
         let sk = SpendingKey::from_seed64(&seed);
@@ -124,8 +120,6 @@ fn keys_vectors() -> Value {
             "name": name, "seed64": hex::encode(seed),
             "ask": f(&sk.ask), "nsk": f(&sk.nsk), "ak": f(&fvk.ak), "nk": f(&fvk.nk), "a_pk": f(&addr.a_pk),
             "ivk_enc_be": hex::encode(sk.ivk_enc.secret_bytes()), "pk_enc": hex::encode(addr.pk_enc.serialize()),
-            "commit_key_0_be": hex::encode(commit_key(&seed, 0).secret_bytes()),
-            "commit_key_1_be": hex::encode(commit_key(&seed, 1).secret_bytes()),
             "commit_key_for_payload": {
                 "payload_hex": hex::encode(b"PBIT test payload"),
                 "payload_sha256": hex::encode(Sha256::digest(b"PBIT test payload")),
@@ -134,7 +128,7 @@ fn keys_vectors() -> Value {
         })
     };
     json!({
-        "_format": "spec §3.2: KDF(label) = HMAC-SHA512(key = 'PBIT/v0/' || label, msg = seed64); ask/nsk = int_LE(KDF) mod r; ivk_enc = int_BE(KDF('enc')[0..32]) mod n; commit_key_i label = 'commit/' || u32_le(i) (DEPRECATED, spec <= 0.8); commit_key_for_payload label = 'commit/' || SHA256(P), fallback 'commit1/' || SHA256(P) (spec 0.9 §3.2). PUBLIC TEST SEEDS",
+        "_format": "spec §3.2: KDF(label) = HMAC-SHA512(key = 'PBIT/v0/' || label, msg = seed64); ask/nsk = int_LE(KDF) mod r; ivk_enc = int_BE(KDF('enc')[0..32]) mod n; commit_key_for_payload label = 'commit/' || SHA256(P), fallback 'commit1/' || SHA256(P) (spec 0.9 §3.2). PUBLIC TEST SEEDS",
         "keys": [one("seed_a = 00..3f", seed_a()), one("seed_b = SHA512('PBIT/v0/vector/seed-b')", seed_b())],
     })
 }

@@ -1,5 +1,5 @@
 {
-  "_format": "spec §3.2: KDF(label) = HMAC-SHA512(key = 'PBIT/v0/' || label, msg = seed64); ask/nsk = int_LE(KDF) mod r; ivk_enc = int_BE(KDF('enc')[0..32]) mod n; commit_key_i label = 'commit/' || u32_le(i) (DEPRECATED, spec <= 0.8); commit_key_for_payload label = 'commit/' || SHA256(P), fallback 'commit1/' || SHA256(P) (spec 0.9 §3.2). PUBLIC TEST SEEDS",
+  "_format": "spec §3.2: KDF(label) = HMAC-SHA512(key = 'PBIT/v0/' || label, msg = seed64); ask/nsk = int_LE(KDF) mod r; ivk_enc = int_BE(KDF('enc')[0..32]) mod n; commit_key_for_payload label = 'commit/' || SHA256(P), fallback 'commit1/' || SHA256(P) (spec 0.9 §3.2). PUBLIC TEST SEEDS",
   "keys": [
     {
       "a_pk": {
@@ -14,8 +14,6 @@
         "dec": "14772112566663837358390626277411757497985970259233544092623505838620617583908",
         "le": "24ad7105340b43d43502bd92cc465f694c9307245f3f0bc94d02bfe82bb8a820"
       },
-      "commit_key_0_be": "f814d3c64d0791ac53be370124062a2f03dc4e0ec6ca65f56102c4ac6605dade",
-      "commit_key_1_be": "11fd7fffd90bc4891d9a6f5330505ee8ba2af8336c31d83872b53fa4096afb24",
       "commit_key_for_payload": {
         "key_be": "a4f68a57fc450244d98828ca3b4f6d0fe444c53250b02edd3057be927430fe0c",
         "payload_hex": "504249542074657374207061796c6f6164",
@@ -47,8 +45,6 @@
         "dec": "39171221866075406398156605632267636126531427940420165187019765119180690544794",
         "le": "9ad831c0cc7ac15b678b8fa11f57d3e784c6b1ca4cad1de97daf81c13a209a56"
       },
-      "commit_key_0_be": "eaa14b3272666f1e25e048ecb1c9173e61b868d145fc0cfee4e8fa1d118e3962",
-      "commit_key_1_be": "1af9b194281e96f1f873c4d8d0489520e00036d692b27134ccc718d5417862de",
       "commit_key_for_payload": {
         "key_be": "4852b09b416a94b2038474426778f4982c1f0b033607d1c2ef18f2d428e40692",
         "payload_hex": "504249542074657374207061796c6f6164",

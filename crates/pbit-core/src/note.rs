@@ -112,22 +112,6 @@ pub fn commit_key_for_payload(seed64: &[u8; 64], payload: &[u8]) -> SecretKey {
     })
 }
 
-/// Self-publish commit key i (spec §3.2 up to DRAFT 0.8, Δ4): int_BE(KDF("commit/" || u32_le(i))[0..32]) mod n_secp;
-/// if that is 0, label "commit1/" || u32_le(i).
-#[deprecated(
-    note = "spec DRAFT 0.9 §3.2: use commit_key_for_payload (a counter reuses key 0 after a restore and links reveals)"
-)]
-pub fn commit_key(seed64: &[u8; 64], i: u32) -> SecretKey {
-    let label = |prefix: &[u8]| {
-        let mut l = prefix.to_vec();
-        l.extend_from_slice(&i.to_le_bytes());
-        l
-    };
-    secp_key_with_fallback(&kdf(seed64, &label(b"commit/")), || {
-        kdf(seed64, &label(b"commit1/"))
-    })
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Note {
     pub owner: Fr,
@@ -173,7 +157,6 @@ pub fn asset_from_manifest_id(manifest_id: &[u8; 36]) -> Fr {
 }
 
 #[cfg(test)]
-#[allow(deprecated)] // commit_key is tested until A and C migrate
 mod tests {
     use super::*;
 
@@ -190,7 +173,6 @@ mod tests {
         assert_ne!(a.address(), b.address());
         assert_ne!(a.ask, a.nsk);
         assert_eq!(a.fvk().a_pk(), a.address().a_pk);
-        assert_ne!(commit_key(&seed(1), 0), commit_key(&seed(1), 1));
     }
 
     #[test]
@@ -215,7 +197,7 @@ mod tests {
         // must be used. Real HMAC outputs cannot be forced to this value, so the shared reduction is tested.
         let mut zero = [0u8; 64];
         zero[..32].copy_from_slice(&CURVE_ORDER);
-        let fb = kdf(&seed(4), b"commit1/\x00\x00\x00\x00");
+        let fb = kdf(&seed(4), b"commit1/fallback");
         assert_eq!(
             secp_key_with_fallback(&zero, || fb),
             secp_scalar_mod_n(fb[..32].try_into().unwrap()).unwrap()
@@ -226,12 +208,10 @@ mod tests {
             secp_key_with_fallback(&ok, || panic!("fallback must not be called")),
             secp_scalar_mod_n(ok[..32].try_into().unwrap()).unwrap()
         );
-        // commit_key uses exactly the labels "commit/" || u32_le(i) and "commit1/" || u32_le(i)
-        let mut l = b"commit/".to_vec();
-        l.extend_from_slice(&7u32.to_le_bytes());
+        // ivk_enc uses exactly the label "enc"
         assert_eq!(
-            commit_key(&seed(4), 7),
-            secp_scalar_mod_n(kdf(&seed(4), &l)[..32].try_into().unwrap()).unwrap()
+            SpendingKey::from_seed64(&seed(4)).ivk_enc,
+            secp_scalar_mod_n(kdf(&seed(4), b"enc")[..32].try_into().unwrap()).unwrap()
         );
     }
 

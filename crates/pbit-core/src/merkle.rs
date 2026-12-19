@@ -98,9 +98,8 @@ impl Tree {
             return;
         }
         let n = n as usize;
-        for k in 0..=DEPTH {
-            let keep = (n + (1 << k) - 1) >> k; // ceil(n / 2^k)
-            self.levels[k].truncate(keep);
+        for (k, level) in self.levels.iter_mut().enumerate() {
+            level.truncate((n + (1 << k) - 1) >> k); // ceil(n / 2^k)
         }
         // the last node of every level may have lost its right child: recompute along the last leaf's path
         self.update_from(n - 1);
