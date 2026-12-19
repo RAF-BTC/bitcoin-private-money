@@ -114,3 +114,14 @@ C2 e C3 richiedono anche una decisione sulla spec (§3.2).
   - `recover` ricava la chiave da `pending/<txid>.payload`, dopo aver verificato `payload_sha256`. `pending/` resta e serve ancora alla ritrasmissione.
   - I test e2e usano `commit_key_for_payload`. Il test unitario confronta la chiave con `vectors/crypto/keys.json` seed_a.
 - **[INF]:** con la chiave per payload, lo stesso payload pubblicato due volte finisce sullo stesso indirizzo di commit, e le due pubblicazioni diventano collegabili. Il relayer lo evita con R-2 e `pending/`. Il wallet di C dovrebbe evitarlo allo stesso modo: dopo un `recover`, non ripubblicare lo stesso payload identico.
+
+## 2026-12-19 — terza ondata (spec DRAFT 0.10)
+
+- **F URGENT 15 [CODE]:** `parse_envelope_leaf` rifiuta una foglia con zero chunk. Il vettore del decoder è stato rinominato in "valid header, zero chunks -> none" e ora si aspetta `null`, come F. `CommitInfo::for_payload` rifiuta un payload vuoto, quindi `publish` e `recover_commit` non possono più produrre quella foglia.
+- **F URGENT 19 [CODE]:** `FeePolicy { min_fee, accept_unpaid }`, disattivata per default. Si attiva con `init --accept-unpaid` e resta salvata in `config.json`.
+  - Una nota di fee che non si decifra viene accettata come lavoro non pagato (`unpaid: true`).
+  - Una nota che si decifra ma è errata, o sotto `min_fee`, è ancora rifiutata. Precheck e prova non cambiano.
+  - `plan_envelopes` mette i record pagati prima di quelli non pagati.
+- **[INF] per C e F:** nel ripiego la nota di fee resta intestata al primo relayer. Lo paga comunque, quando il secondo relayer pubblica il record.
+- **Percorsi dei test [CODE]:** i default di cookie e datadir derivano da `CARGO_MANIFEST_DIR`. Le directory temporanee dell'e2e usano `CARGO_TARGET_TMPDIR`: la versione sanificata usava la stringa letterale `<scratchpad>/…`, che creava una cartella con quel nome nella directory corrente. Il riavvio del nodo nell'e2e ora usa `-daemonwait` con nuovi tentativi, al posto di `pgrep` sul datadir.
+- **Coordinatore, `.gitignore` [CODE]:** in fondo al file c'è un elenco che coincide con `ls research/A-core`: REPORT.md, URGENT.md, logs, scripts, sources.md, regtest… I pattern non sono ancorati, quindi escludono anche `URGENT.md`, `logs` e `scripts` in qualsiasi cartella del repository. Tra i file esclusi c'è `research/A-core/scripts/btclib.py`, che serve a `transport/gen_vectors.py`. Se non è voluto, va corretto: il file è tuo e non l'ho toccato.

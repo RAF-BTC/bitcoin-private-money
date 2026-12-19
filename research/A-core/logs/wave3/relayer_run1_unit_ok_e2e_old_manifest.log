@@ -1,0 +1,51 @@
+   Compiling pbit-relayer v0.0.1 (crates/pbit-relayer)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.40s
+     Running unittests src/lib.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/8f78469b18936ecc/out/pbit_relayer-8f78469b18936ecc)
+
+running 10 tests
+test tests::envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth ... ok
+test tests::fee_note_checks ... ok
+test tests::fee_note_is_checked_before_ledger_and_proof ... ok
+test tests::feerate_floor_and_record_file_formats ... ok
+test tests::ledger_rejection_and_unknown_vk ... ok
+test tests::mnemonic_derivation_matches_spec_and_wallet ... ok
+test tests::pending_nullifiers_block_republication ... ok
+test tests::tampered_proof_is_rejected_individually ... ok
+test tests::unpaid_policy_off_and_on ... ok
+test tests::valid_record_with_fee_to_relayer_is_accepted ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 216.34s
+
+     Running unittests src/main.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/1994dc47f40946c7/out/pbit_relayer-1994dc47f40946c7)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/regtest_e2e.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/bbdc520630806a91/out/regtest_e2e-bbdc520630806a91)
+
+running 2 tests
+test mint_then_relayed_transfer_with_fee_floor ... FAILED
+test shallow_anchor_reorg_pending_and_recover ... FAILED
+
+failures:
+
+---- mint_then_relayed_transfer_with_fee_floor stdout ----
+
+thread 'mint_then_relayed_transfer_with_fee_floor' (31520081) panicked at crates/pbit-relayer/tests/regtest_e2e.rs:236:78:
+called `Result::unwrap()` on an `Err` value: Manifest("malformed encoding: inscription id")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- shallow_anchor_reorg_pending_and_recover stdout ----
+
+thread 'shallow_anchor_reorg_pending_and_recover' (31520940) panicked at crates/pbit-relayer/tests/regtest_e2e.rs:741:78:
+called `Result::unwrap()` on an `Err` value: Manifest("malformed encoding: inscription id")
+
+
+failures:
+    mint_then_relayed_transfer_with_fee_floor
+    shallow_anchor_reorg_pending_and_recover
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.10s
+
+error: test failed, to rerun pass `-p pbit-relayer --test regtest_e2e`

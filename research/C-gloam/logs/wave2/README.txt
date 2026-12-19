@@ -32,3 +32,12 @@ Later additions (2026-12-17/19):
                                   and no longer parses; deploy/manifest-0.9.json = same fields + pk_sha256 of pk.bin, NOT
                                   re-inscribed (manifest_id unchanged); deploy/*.json pin its SHA256 (cd3a1230…).
   36_tests_c123.log               cargo test --locked -p pbit-wallet in the shared workspace after C1/C2/C3
+  37_tests_wave3_part1.log        cargo test --locked -p pbit-wallet after wave 3 part 1 (F URGENT 19/20 wallet side,
+                                  fmt + clippy); paths shown relative to the repo, target dir as <scratchpad>
+  38_manifest010_regtest.{sh,log} DRAFT 0.10 deployment from scratch on node w2 (rpc 18503, -txindex for ord;
+                                  ord server on 127.0.0.1:18523): new insecure keys (random seed, not printed),
+                                  pk.bin compressed with SHA256(file) = pk_sha256; VK, Poseidon parameters, spec and
+                                  manifest inscribed, each ord content matches its pin; mint 50 to Alice, Alice pays
+                                  Bob 20 (30/20); a pk.bin with one changed byte is refused before deserializing.
+                                  The older deploy/ (manifest 0.9, uncompressed pk) no longer loads and is superseded.
+  39_tests_wave3_part2.log        cargo test --locked -p pbit-wallet after part 2

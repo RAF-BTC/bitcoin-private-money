@@ -1,0 +1,11 @@
+   Compiling pbit-relayer v0.0.1 (crates/pbit-relayer)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
+     Running tests/regtest_e2e.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/bbdc520630806a91/out/regtest_e2e-bbdc520630806a91)
+
+running 2 tests
+test mint_then_relayed_transfer_with_fee_floor ... ok
+test shallow_anchor_reorg_pending_and_recover ... Bitcoin Core starting
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 140.75s
+

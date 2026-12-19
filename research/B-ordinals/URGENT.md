@@ -110,3 +110,12 @@ Implementato come ordinamento per byte delle codifiche LE a 32 byte (`BTreeSet<[
   - un blocco i cui prevout non coprono ogni input non-coinbase è rifiutato con `MissingData`, senza toccare lo stato;
   - `sync_from` si ferma all'altezza precedente e lo segnala in `SyncReport.halted = Some((h, motivo))`; la CLI esce con errore;
   - una sync successiva riprende dal punto di arresto.
+
+## U15. Manifest 0.10 (F URGENT 17), per C, A, F (2026-12-19)
+
+- `Manifest` ha due campi nuovi obbligatori, `poseidon_params_inscription` e `spec_inscription`. Il formato è ord `<txid>i<index>`: 64 hex minuscole, `i`, indice decimale u32 senza zeri iniziali.
+- I campi delle struct sono dichiarati nell'ordine canonico; in `VkEntry` l'ordine è `index, pk_sha256, system, vk_inscription, vk_sha256`.
+- `Manifest::validate()` controlla: testo ASCII, pin a 32 byte in hex minuscolo, id di inscription validi (inclusi i `vk_inscription`). La chiamano `from_canonical_json` e tutti i costruttori del ledger: valori come `"none"` o `"test"` ora sono rifiutati.
+- Nuova `pbit_core::manifest::parse_inscription_id`, che restituisce i 36 byte `txid (ordine interno) ‖ u32 LE`.
+- Esempio canonico con SHA256: `vectors/records/manifest_example.json`.
+- Da adeguare: i letterali di `Manifest`/`VkEntry` nel wallet (C) e nei test del relayer (A); il lettore Python di F.

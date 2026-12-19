@@ -1,0 +1,41 @@
+   Compiling pbit-btc v0.0.1 (crates/pbit-btc)
+   Compiling pbit-ledger v0.0.1 (crates/pbit-ledger)
+   Compiling pbit-wallet v0.0.1 (crates/pbit-wallet)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.54s
+     Running unittests src/main.rs (<scratchpad>/target-c/debug/build/pbit-wallet/af004c887df012f6/out/pbit-af004c887df012f6)
+
+running 28 tests
+test backend::tests::halted_sync_shows_the_node_error ... ok
+test outbox::tests::silent_relayer_gets_both_options ... ok
+test outbox::tests::reorg_drops_the_pair_and_sync_sends_it_again ... ok
+test outbox::tests::raw_transactions_are_saved_before_broadcast ... ok
+test plan::tests::anchor_floor_is_activation_minus_one ... ok
+test plan::tests::anchor_has_six_confirmations ... ok
+test plan::tests::errors_are_distinguished ... ok
+test plan::tests::feerate_floor ... ok
+test plan::tests::pair_when_no_single_note_covers ... ok
+test plan::tests::single_note_preferred_smallest_that_covers ... ok
+test outbox::tests::cancel_cases ... ok
+test plan::tests::wait_until_spendable ... ok
+test outbox::tests::unrevealed_commit_is_kept_after_expiry_until_cancelled ... ok
+test privacy::tests::matching_amounts_and_hints ... ok
+test keys::tests::bad_words_are_rejected ... ok
+test outbox::tests::commit_key_comes_from_the_payload_and_a_restore_reuses_none ... ok
+test config::tests::manifest_must_match_the_sha256_pin_and_be_canonical ... ok
+test config::tests::load_resolves_relative_paths_and_checks_network ... ok
+test keys::tests::generate_and_parse ... ok
+test privacy::tests::delay_range_and_variance ... ok
+test store::tests::create_load_and_refuse_overwrite ... ok
+test store::tests::deleting_the_cache_keeps_the_wallet_and_outbox ... ok
+test scenario_tests::zero_public_amounts_are_refused_before_proving ... ok
+test scenario_tests::first_mint_anchors_on_the_block_before_activation ... ok
+test scenario_tests::every_record_gets_a_fresh_ephemeral_key ... ok
+test backend::tests::proving_key_pin_is_checked_before_proving has been running for over 60 seconds
+test scenario_tests::alice_bob_carla_63_25_12_and_restore has been running for over 60 seconds
+test scenario_tests::relayer_fee_two_inputs_and_rejections has been running for over 60 seconds
+test scenario_tests::alice_bob_carla_63_25_12_and_restore ... ok
+test scenario_tests::relayer_fee_two_inputs_and_rejections ... ok
+test backend::tests::proving_key_pin_is_checked_before_proving ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 208.13s
+

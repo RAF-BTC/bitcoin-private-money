@@ -1,0 +1,2 @@
+{"applied":0,"digest":null,"halted":null,"hash":null,"rolled_back":0,"tip":null}
+Error: the node's chain ends below the start height 999999
