@@ -7,7 +7,9 @@
 //! 3. `pbit_circuit::verify` of this record's proof alone (§8.2: the ledger verifies a carrier's
 //!    records as one all-or-nothing batch, so one bad proof would void the whole batch);
 //! 4. the fee note: output 2 must decrypt with the relayer's `ivk_enc` and open `cm_2` to the
-//!    relayer's own address for at least the advertised fee, in the deployment asset.
+//!    relayer's own address for at least the advertised fee, in the deployment asset. With the
+//!    operator policy `accept_unpaid` (off by default, spec DRAFT 0.10 §10) a record whose fee note
+//!    does not decrypt is accepted as unpaid work, and is published after the paid ones.
 //!
 //! The relayer then publishes up to N records in ONE envelope (`varint(n) ‖ varbytes(record)*`),
 //! with nullifiers disjoint inside the batch, under the 400,000 WU standard limit and at a feerate
@@ -155,7 +157,19 @@ pub struct Checked {
     pub record: Record,
     pub public: [Fr; 10],
     pub fee: u64,
+    /// accepted under `FeePolicy::accept_unpaid`: the fee note is not addressed to this relayer
+    pub unpaid: bool,
     pub height: u32,
+}
+
+/// Operator fee policy.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FeePolicy {
+    /// minimum value of a fee note addressed to this relayer
+    pub min_fee: u64,
+    /// accept a record whose fee note does not decrypt with this relayer's key, as unpaid work
+    /// (spec DRAFT 0.10 §10, F URGENT 19). A fee note that decrypts but is wrong is still refused.
+    pub accept_unpaid: bool,
 }
 
 /// Fee note check (spec §6.4 recipient check, applied by the relayer to output 2). Returns its value.
@@ -186,17 +200,21 @@ pub fn check_record<L: LedgerView>(
     ledger: &L,
     verifiers: &[ProofCheck],
     keys: &RelayerKeys,
-    min_fee: u64,
+    policy: FeePolicy,
     bytes: &[u8],
 ) -> Result<Checked, RelayError> {
     let record = Record::decode(bytes).map_err(|e| RelayError::Decode(e.to_string()))?;
-    let fee = check_fee_note(keys, &record, ledger.asset())?;
-    if fee < min_fee {
-        return Err(RelayError::FeeTooLow {
-            got: fee,
-            min: min_fee,
-        });
-    }
+    let (fee, unpaid) = match check_fee_note(keys, &record, ledger.asset()) {
+        Ok(fee) if fee < policy.min_fee => {
+            return Err(RelayError::FeeTooLow {
+                got: fee,
+                min: policy.min_fee,
+            })
+        }
+        Ok(fee) => (fee, false),
+        Err(RelayError::FeeNoteUnreadable) if policy.accept_unpaid => (0, true),
+        Err(e) => return Err(e),
+    };
     let height = ledger.tip_height().ok_or(RelayError::NoTip)? + 1;
     let public = ledger
         .precheck(&record, height)
@@ -212,6 +230,7 @@ pub fn check_record<L: LedgerView>(
         record,
         public,
         fee,
+        unpaid,
         height,
     })
 }
@@ -226,7 +245,8 @@ pub fn anchor_depth(c: &Checked, tip: u32) -> u32 {
     (tip + 1).saturating_sub(c.record.anchor_height)
 }
 
-/// Envelopes to publish, in queue order, as lists of queue indices:
+/// Envelopes to publish, paid records first and then unpaid ones, each in queue order, as lists of
+/// queue indices:
 /// - first, one shared envelope with up to `max_batch` records whose anchor is at least
 ///   `MIN_SHARED_ANCHOR_DEPTH` deep, nullifiers disjoint, reveal within `MAX_STANDARD_TX_WEIGHT`;
 /// - then, only if `shallow_alone`, each shallower record in an envelope of its own. Otherwise
@@ -240,7 +260,10 @@ pub fn plan_envelopes(
     let mut seen: HashSet<[u8; 32]> = HashSet::new();
     let mut shared: Vec<usize> = Vec::new();
     let mut alone: Vec<Vec<usize>> = Vec::new();
-    for (i, c) in queue.iter().enumerate() {
+    let mut order: Vec<usize> = (0..queue.len()).collect();
+    order.sort_by_key(|&i| queue[i].unpaid);
+    for i in order {
+        let c = &queue[i];
         let nfs = [fr_to_le(&c.record.nf[0]), fr_to_le(&c.record.nf[1])];
         if nfs.iter().any(|n| seen.contains(n)) {
             continue;
@@ -276,7 +299,7 @@ pub fn is_pending(record: &Record, pending: &HashSet<[u8; 32]>) -> bool {
     record.nf.iter().any(|n| pending.contains(&fr_to_le(n)))
 }
 
-/// Exact reveal weight (1 commit input, 1 P2TR output) for a batch payload; key-independent.
+/// Exact reveal weight (1 commit input, 1 OP_RETURN output) for a batch payload; key-independent.
 pub fn reveal_weight_for(records: &[&[u8]]) -> u64 {
     let payload = encode_payload(&records.iter().map(|r| r.to_vec()).collect::<Vec<_>>());
     let secp = Secp256k1::new();
@@ -301,7 +324,10 @@ pub fn read_record_file(content: &[u8]) -> Result<Vec<u8>> {
         .copied()
         .filter(|b| !b.is_ascii_whitespace())
         .collect();
-    if !text.is_empty() && text.len() % 2 == 0 && text.iter().all(|b| b.is_ascii_hexdigit()) {
+    if !text.is_empty()
+        && text.len().is_multiple_of(2)
+        && text.iter().all(|b| b.is_ascii_hexdigit())
+    {
         return hex::decode(&text).map_err(|e| anyhow!("hex: {e}"));
     }
     Ok(content.to_vec())

@@ -3,6 +3,8 @@
 //! the relayer; the same record first carried at 0.5 sat/vB (mined, ignored by V-1); then published
 //! by the relayer at 2 sat/vB (applied). Ignored by default:
 //! `PBIT_RPC_URL=… PBIT_COOKIE=… PBIT_WALLET=funder cargo test -p pbit-relayer --test regtest_e2e -- --ignored`
+//! (defaults: port 18501, node datadir `research/A-core/regtest`, wallet `funder`; `PBIT_DATADIR`
+//! overrides the datadir used to restart the node).
 use bitcoin::hashes::Hash;
 use bitcoin::key::Keypair;
 use bitcoin::secp256k1::{Message, Secp256k1, SecretKey};
@@ -25,16 +27,36 @@ use pbit_core::note::{rcm_from_rseed, rho_out, Address, Note, SpendingKey};
 use pbit_core::record::{encode_payload, Kind, Record, EXPIRY_NONE};
 use pbit_core::MAGIC_REGTEST;
 use pbit_ledger::{Ledger, Reject};
-use pbit_relayer::{check_feerate, check_record, verifiers_from_vk_bytes, RelayError, RelayerKeys};
+use pbit_relayer::{
+    check_feerate, check_record, verifiers_from_vk_bytes, FeePolicy, RelayError, RelayerKeys,
+};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// `rel` under the repository root, independent of the working directory.
+fn repo_path(rel: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(rel)
+}
+fn rpc_url() -> String {
+    std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into())
+}
+fn cookie() -> String {
+    std::env::var("PBIT_COOKIE").unwrap_or_else(|_| {
+        repo_path("research/A-core/regtest/regtest/.cookie")
+            .to_string_lossy()
+            .into_owned()
+    })
+}
+/// Per-run scratch directory under cargo's integration-test tmpdir (inside the target directory).
+fn scratch_dir(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()))
+}
+
 fn rpc() -> Rpc {
-    let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
-    let cookie = std::env::var("PBIT_COOKIE")
-        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
-    let r = Rpc::new(&url, &PathBuf::from(cookie)).unwrap();
+    let r = Rpc::new(&rpc_url(), &PathBuf::from(cookie())).unwrap();
     r.assert_regtest().unwrap();
     r
 }
@@ -197,15 +219,17 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         },
         min_carrier_feerate: 1,
         network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "02".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
             system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
             vk_sha256: hex::encode(vk_id(&keys.vk)),
-            vk_inscription: "none".into(),
+            vk_inscription: format!("{}i0", "03".repeat(32)),
             pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
         }],
     };
@@ -279,17 +303,13 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let pos = l.records_since(h1).next().unwrap().cm_positions[0];
 
     // CLI relayer: init from the manifest (its ledger syncs from activation and sees the MINT)
-    let dir = PathBuf::from(format!(
-        "<scratchpad>/A-core-relayer-e2e-{}",
-        std::process::id()
-    ));
+    let dir = scratch_dir("A-core-relayer-e2e");
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
     std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
-    let cookie = std::env::var("PBIT_COOKIE")
-        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
-    let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
+    let cookie = cookie();
+    let url = rpc_url();
     let msha = {
         use bitcoin::hashes::{sha256, Hash as _};
         sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()
@@ -387,12 +407,24 @@ fn mint_then_relayed_transfer_with_fee_floor() {
             },
         ],
     );
-    let verifiers = verifiers_from_vk_bytes(&[vk_bytes.clone()]).unwrap();
+    let verifiers = verifiers_from_vk_bytes(std::slice::from_ref(&vk_bytes)).unwrap();
     // a relayer with another key cannot read the fee note of this record
+    let policy = FeePolicy {
+        min_fee: 1,
+        accept_unpaid: false,
+    };
     assert_eq!(
-        check_record(&l, &verifiers, &relayer, 1, &t.encode()).unwrap_err(),
+        check_record(&l, &verifiers, &relayer, policy, &t.encode()).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
+    // with the unpaid fallback on (spec §10) it accepts the record as unpaid work, after the real
+    // precheck and proof check
+    let fallback = FeePolicy {
+        min_fee: 1,
+        accept_unpaid: true,
+    };
+    let c = check_record(&l, &verifiers, &relayer, fallback, &t.encode()).unwrap();
+    assert!(c.unpaid && c.fee == 0);
     // the same payment with the fee paid to Carol is refused too (real ledger path)
     let spend2 = [
         (mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())),
@@ -425,7 +457,7 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         ],
     );
     assert_eq!(
-        check_record(&l, &verifiers, &relayer, 1, &t2.encode()).unwrap_err(),
+        check_record(&l, &verifiers, &relayer, policy, &t2.encode()).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
 
@@ -561,17 +593,15 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         reveal.compute_txid(), p["reveal"], p["reveal_vsize"], p["fee_sat"], hex::encode(l.state_digest()));
 
     // 5. the relayer's collected fee is spendable by C's wallet restored from the relayer's words
-    let pbit = PathBuf::from(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../target/debug/pbit"
-    ));
+    // C's wallet binary from the same target directory and profile as the relayer binary
+    let pbit = Path::new(env!("CARGO_BIN_EXE_pbit-relayer")).with_file_name("pbit");
     assert!(
         pbit.exists(),
-        "build the wallet first: cargo build -p pbit-wallet"
+        "build the wallet first, with the same target directory: cargo build -p pbit-wallet"
     );
     pbit_circuit::pk_save(&keys.pk, &dir.join("pk.bin")).unwrap();
     std::fs::write(dir.join("deployment.json"), json!({"network": "regtest", "manifest_path": "manifest.json", "manifest_id": "07".repeat(36),
-        "vk_path": "vk0.bin", "pk_path": "pk.bin", "rpc_url": url, "cookie_file": cookie, "core_wallet": wallet(), "feerate_sat_vb": 2.0}).to_string()).unwrap();
+        "manifest_sha256": msha, "vk_path": "vk0.bin", "pk_path": "pk.bin", "rpc_url": url, "cookie_file": cookie, "core_wallet": wallet(), "feerate_sat_vb": 2.0}).to_string()).unwrap();
     for _ in 0..6 {
         mine(&r); // spendable needs the anchor depth of spec §10 (6 confirmations in DRAFT 0.8)
     }
@@ -633,27 +663,28 @@ fn path_at(l: &Ledger, pos: u64, h: u32) -> MerklePath {
 
 /// Restart our regtest node without its saved mempool (simulates a reveal lost after the commit).
 fn restart_node_without_mempool() -> Rpc {
-    let datadir =
-        std::env::var("PBIT_DATADIR").unwrap_or_else(|_| "research/A-core/regtest".into());
+    let datadir = std::env::var("PBIT_DATADIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| repo_path("research/A-core/regtest"));
     rpc().call("stop", json!([])).unwrap();
-    for _ in 0..60 {
+    // `-daemonwait` exits with an error while the stopping node still holds the datadir lock
+    let started = (0..60).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(500));
-        if !Command::new("pgrep")
-            .args(["-f", &format!("bitcoind -datadir={datadir}")])
-            .output()
+        Command::new("bitcoind")
+            .arg(format!("-datadir={}", datadir.display()))
+            .args([
+                "-listen=0",
+                "-connect=0",
+                "-dnsseed=0",
+                "-persistmempool=0",
+                "-daemonwait",
+            ])
+            .stderr(std::process::Stdio::null())
+            .status()
             .unwrap()
-            .status
             .success()
-        {
-            break;
-        }
-    }
-    assert!(Command::new("bitcoind")
-        .arg(format!("-datadir={datadir}"))
-        .args(["-persistmempool=0", "-daemon"])
-        .status()
-        .unwrap()
-        .success());
+    });
+    assert!(started, "node did not start again");
     for _ in 0..60 {
         std::thread::sleep(std::time::Duration::from_millis(500));
         if let Ok(r) = std::panic::catch_unwind(rpc) {
@@ -697,31 +728,29 @@ fn shallow_anchor_reorg_pending_and_recover() {
         },
         min_carrier_feerate: 1,
         network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "02".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
             system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
             vk_sha256: hex::encode(vk_id(&keys.vk)),
-            vk_inscription: "none".into(),
+            vk_inscription: format!("{}i0", "03".repeat(32)),
             pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
         }],
     };
     let mut l = Ledger::try_new(m.clone(), [8u8; 36], vec![keys.vk.clone()]).unwrap();
     l.sync(&r).unwrap();
-    let dir = PathBuf::from(format!(
-        "<scratchpad>/A-core-relayer-e2e2-{}",
-        std::process::id()
-    ));
+    let dir = scratch_dir("A-core-relayer-e2e2");
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
     std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
-    let cookie = std::env::var("PBIT_COOKIE")
-        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
-    let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
+    let cookie = cookie();
+    let url = rpc_url();
     let msha = {
         use bitcoin::hashes::{sha256, Hash as _};
         sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()

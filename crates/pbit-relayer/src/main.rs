@@ -19,8 +19,8 @@ use pbit_core::record::{encode_payload, Record};
 use pbit_ledger::Ledger;
 use pbit_relayer::{
     anchor_depth, check_feerate, check_record, is_pending, new_mnemonic, parse_mnemonic,
-    plan_envelopes, read_record_file, verifiers_from_vk_bytes, Checked, RelayError, RelayerKeys,
-    MIN_SHARED_ANCHOR_DEPTH,
+    plan_envelopes, read_record_file, verifiers_from_vk_bytes, Checked, FeePolicy, RelayError,
+    RelayerKeys, MIN_SHARED_ANCHOR_DEPTH,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -65,6 +65,10 @@ enum Cmd {
         /// Minimum internal fee (asset units) that output 2 must pay to the relayer.
         #[arg(long)]
         min_fee: u64,
+        /// Operator policy: also accept records whose fee note is not addressed to this relayer, as
+        /// unpaid work (spec §10 relayer fallback). Off by default; stored in config.json.
+        #[arg(long)]
+        accept_unpaid: bool,
     },
     /// Print the relayer's PBIT address (where fee notes must be paid).
     Address,
@@ -103,6 +107,17 @@ struct Config {
     min_fee: u64,
     vk_count: usize,
     manifest_id: String,
+    #[serde(default)]
+    accept_unpaid: bool,
+}
+
+impl Config {
+    fn policy(&self) -> FeePolicy {
+        FeePolicy {
+            min_fee: self.min_fee,
+            accept_unpaid: self.accept_unpaid,
+        }
+    }
 }
 
 /// A batch whose commit exists (or may exist) on the network.
@@ -369,6 +384,7 @@ fn main() -> Result<()> {
             manifest_sha256,
             vks,
             min_fee,
+            accept_unpaid,
         } => {
             if dir.exists() {
                 bail!("{} already exists", dir.display());
@@ -421,6 +437,7 @@ fn main() -> Result<()> {
                 min_fee,
                 vk_count: vk_bytes.len(),
                 manifest_id: hex::encode(mid),
+                accept_unpaid,
             };
             std::fs::write(dir.join("config.json"), serde_json::to_vec_pretty(&cfg)?)?;
             ledger.save(&dir.join("ledger.json"))?;
@@ -429,7 +446,7 @@ fn main() -> Result<()> {
             println!(
                 "{}",
                 json!({"address": encode_address(&keys.address(), HRP_REGTEST), "min_fee": min_fee,
-                "tip": ledger.tip().map(|t| t.0), "backup_words": mnemonic.to_string(), "birth_height": birth,
+                "accept_unpaid": accept_unpaid, "tip": ledger.tip().map(|t| t.0), "backup_words": mnemonic.to_string(), "birth_height": birth,
                 "note": "write the words and the birth height down; `pbit restore --words … --birth …` spends the collected fees"})
             );
         }
@@ -443,8 +460,9 @@ fn main() -> Result<()> {
             let ctx = Ctx::open(&dir)?;
             let bytes = read_record_file(&std::fs::read(&file)?)?;
             let verifiers = verifiers_from_vk_bytes(&ctx.vks)?;
-            let checked = check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.min_fee, &bytes)
-                .map_err(|e| anyhow!("record refused: {e}"))?;
+            let checked =
+                check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.policy(), &bytes)
+                    .map_err(|e| anyhow!("record refused: {e}"))?;
             if is_pending(&checked.record, &ctx.pending_nullifiers()?) {
                 bail!("record refused: {}", RelayError::AlreadyPublished);
             }
@@ -461,7 +479,7 @@ fn main() -> Result<()> {
             let depth = anchor_depth(&checked, tip);
             println!(
                 "{}",
-                json!({"queued": seq, "fee": checked.fee, "checked_at_height": checked.height,
+                json!({"queued": seq, "fee": checked.fee, "unpaid": checked.unpaid, "checked_at_height": checked.height,
                 "nf0": hex::encode(fr_to_le(&checked.record.nf[0])), "anchor_depth": depth,
                 "batching": if depth >= MIN_SHARED_ANCHOR_DEPTH { "shared envelope" }
                             else { "anchor shallower than 6 blocks: waits, or travels alone (--shallow-alone)" }})
@@ -482,7 +500,7 @@ fn main() -> Result<()> {
             let mut ok: Vec<(PathBuf, Checked)> = Vec::new();
             for (path, bytes) in ctx.queue()? {
                 let verdict =
-                    check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.min_fee, &bytes)
+                    check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.policy(), &bytes)
                         .and_then(|c| {
                             if is_pending(&c.record, &pending) {
                                 Err(RelayError::AlreadyPublished)
@@ -546,7 +564,7 @@ fn main() -> Result<()> {
                 append_line(
                     &ctx.dir.join("published.jsonl"),
                     &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
-                    "commit_vout": p.commit_vout, "records": env.len(), "nullifiers": entry.nullifiers,
+                    "commit_vout": p.commit_vout, "records": env.len(), "unpaid": env.iter().filter(|&&i| queue[i].unpaid).count(), "nullifiers": entry.nullifiers,
                     "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}),
                 )?;
                 for &i in env {
@@ -617,7 +635,7 @@ fn main() -> Result<()> {
                 "{}",
                 json!({"tip": ctx.ledger.tip().map(|t| t.0), "digest": hex::encode(ctx.ledger.state_digest()),
                 "queue": ctx.queue()?.len(), "pending_batches": ctx.pending()?.len(), "published_batches": published,
-                "address": encode_address(&ctx.keys.address(), HRP_REGTEST)})
+                "min_fee": ctx.cfg.min_fee, "accept_unpaid": ctx.cfg.accept_unpaid, "address": encode_address(&ctx.keys.address(), HRP_REGTEST)})
             );
         }
     }

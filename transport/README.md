@@ -18,6 +18,8 @@ OP_0 OP_IF OP_PUSHBYTES_4 "PBIT" OP_PUSHBYTES_1 0x00 <chunk_1> … <chunk_k> OP_
   - `OP_PUSHBYTES_n` for 1–75 B;
   - `OP_PUSHDATA1` for 76–255 B;
   - `OP_PUSHDATA2` for 256–520 B.
+- There is at least one chunk (spec DRAFT 0.10 §7.1). `CommitInfo::for_payload` refuses an empty
+  payload.
 - A 1-byte value is always `OP_PUSHBYTES_1 <b>`, never `OP_0`/`OP_n`. This differs from the
   BIP62/MINIMALDATA rule. MINIMALDATA does not apply here: the branch is never executed.
 - The encoder rejects (panics on) any leaf that contains, outside a push, an opcode other than
@@ -38,7 +40,7 @@ OP_0 OP_IF OP_PUSHBYTES_4 "PBIT" OP_PUSHBYTES_1 0x00 <chunk_1> … <chunk_k> OP_
 
 ## 2. Reader rule (normative clarification; agreed with the ledger's provisional reader)
 
-For every input of every transaction (spec DRAFT 0.7 §7.1;
+For every input of every transaction (spec DRAFT 0.10 §7.1;
 `extract_envelopes(tx, prevouts)`):
 
 1. the input's prevout must be witness v1 with a 32-byte program (P2TR). P2WSH, P2WPKH and inputs
@@ -51,7 +53,8 @@ For every input of every transaction (spec DRAFT 0.7 §7.1;
 5. the tapscript must be **exactly** the leaf of §1: same tokens, canonical pushes, nothing after
    `OP_ENDIF`;
 6. anything else means the input carries **no envelope**: a non-push opcode, a non-canonical
-   push, a truncated push, a version ≠ 0x00, a missing key prefix, or a second envelope.
+   push, a truncated push, a version ≠ 0x00, a missing key prefix, a second envelope, or zero
+   chunks after the version push (spec DRAFT 0.10 §7.1, F URGENT 15).
 
 Consequences:
 - An input carries at most one envelope, so a transaction carries several envelopes only through
@@ -65,7 +68,7 @@ Consequences:
 The input vectors pair a prevout scriptPubKey with a witness. They include a P2WSH input with the
 template in the second-to-last element, which must be ignored. The vector set contains:
 - leaf vectors (payloads of 1, 75, 76, 255, 256, 520, 521, 1040, 1041 and 50,000 B) give the
-  leaf's SHA256, tapleaf hash, NUMS output key, control block and regtest address;
+  leaf's SHA256, tapleaf hash, output key (internal key = signing key), control block and regtest address;
 - decoder vectors: tapscript → expected payload, or `null`.
 
 The provisional reader in `crates/pbit-ledger/src/chain.rs` (B) agrees with all 29 vectors:
@@ -165,8 +168,17 @@ Model for a batch of K TRANSFER records of 664 B, one envelope with the payload
 4. the fee note: `ct_2` must decrypt with the relayer's `ivk_enc`, its plaintext must open `cm_2` to
    the relayer's `a_pk` in the deployment asset, and its value must be at least `min_fee`.
 
+**Unpaid fallback (spec DRAFT 0.10 §10, F URGENT 19).** `FeePolicy { min_fee, accept_unpaid }`.
+With `accept_unpaid` (off by default; `init --accept-unpaid`, stored in `config.json`), a record
+whose `ct_2` does not decrypt with the relayer's key is accepted as unpaid work (`unpaid: true`,
+fee 0). This covers a user whose chosen relayer is silent. The record is unchanged, so its fee note still
+pays the relayer it is addressed to, once any relayer publishes it. Everything else still applies: a fee note
+that does decrypt must open `cm_2` and reach `min_fee`, and precheck and proof are unchanged.
+`plan_envelopes` puts paid records before unpaid ones, so unpaid work never pushes paid records out
+of an envelope.
+
 `check_record` runs the cheapest check first (fee note, then precheck, then proof; C review R-3).
-`plan_envelopes` keeps queue order, disjoint nullifiers and a reveal of at most 400,000 WU (595
+`plan_envelopes` keeps queue order (paid records first), disjoint nullifiers and a reveal of at most 400,000 WU (595
 TRANSFER records). Records with an anchor at least 6 blocks deep share one envelope (at most N).
 Shallower records wait, or with `--shallow-alone` each travels in an envelope of its own (spec 0.8
 §10, R-1). `check_feerate` refuses feerates under the manifest floor.
@@ -182,8 +194,8 @@ rejected logs. Commands:
     anti-fee-sniping nLockTime is non-final at the old tip's height, so Core drops them;
   - re-checks the whole queue at the new tip;
   - refuses records whose nullifiers are in a reveal of its own still in the mempool (R-2);
-  - for each planned envelope, writes `pending/<commit>.json` and `.payload` (commit outpoint, key
-    index, nullifiers, raw commit and reveal) **before** broadcasting (R-5);
+  - for each planned envelope, writes `pending/<commit>.json` and `.payload` (commit outpoint,
+    payload SHA-256, nullifiers, raw commit and reveal) **before** broadcasting (R-5);
 - `recover --commit txid:vout` cancels a pending commit whose reveal is lost. It spends the commit
   through the key path; when the remainder would be dust, the cancellation has a single
   OP_RETURN output and the whole commit value goes to fees. The envelope is never published;
@@ -192,7 +204,7 @@ rejected logs. Commands:
   manifest and the saved VKs by syncing from the activation height (R-4).
 
 **Tests.**
-- 6 unit tests with a real Groth16 proof. The `FakeLedger` used for them lives only in
+- 10 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`. The `FakeLedger` used for them lives only in
   `src/tests.rs` and stands in for `precheck` there.
 - 1 end-to-end test, `shallow_anchor_reorg_pending_and_recover`, passed 3 runs out of 3:
   - a deep record H and a shallow record M are published in separate envelopes;
@@ -204,13 +216,16 @@ rejected logs. Commands:
   - the ledger state is rebuilt.
 - 1 further end-to-end test on regtest with the real `Ledger` and the CLI binary:
   - MINT 100 self-published;
-  - TRANSFER 37/62/1 with the fee note to the CLI relayer;
+  - TRANSFER 37/62/1 with the fee note to the CLI relayer; a second relayer refuses it, and
+    accepts it as unpaid work with `accept_unpaid` (real precheck and proof);
   - `publish --feerate 0.5` refused;
   - duplicate submission and malformed record refused;
   - a carrier under the floor mined and ignored;
   - the relayed batch applied;
   - relayer digest equal to the test ledger's digest.
-- Logs in `research/A-core/logs/wave2/relayer_*.log`.
+- Logs in `research/A-core/logs/wave2/relayer_*.log` and `research/A-core/logs/wave3/`.
+- Default node paths derive from `CARGO_MANIFEST_DIR`, so the regtest tests run from any working
+  directory. The wallet binary `pbit` must be built in the same target directory.
 
 **Backup.** The relayer seed is a 12-word BIP-39 mnemonic (spec §3.1). It is shown once by
 `init`, together with the birth height, and kept in `mnemonic.txt` (mode 0600, directory 0700).

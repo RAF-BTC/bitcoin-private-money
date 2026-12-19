@@ -1,6 +1,7 @@
 //! Integration tests against an isolated regtest node. Ignored by default; run with
 //! `PBIT_RPC_URL=http://127.0.0.1:18501 PBIT_COOKIE=<datadir>/regtest/.cookie PBIT_WALLET=funder \
 //!  cargo test -p pbit-btc --test regtest -- --ignored --test-threads=1`
+//! (defaults: port 18501, cookie of `research/A-core/regtest`, wallet `funder`).
 //! The wallet must hold mature coins. Every test checks `chain == regtest` first.
 
 use bitcoin::key::Keypair;
@@ -13,13 +14,17 @@ use pbit_btc::publish::{
 };
 use pbit_btc::{fetch_block, publish, publish_with, recover_commit, CommitInfo, Rpc};
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn rpc() -> Rpc {
     let url = std::env::var("PBIT_RPC_URL").unwrap_or_else(|_| "http://127.0.0.1:18501".into());
-    let cookie = std::env::var("PBIT_COOKIE")
-        .unwrap_or_else(|_| "research/A-core/regtest/regtest/.cookie".into());
-    let r = Rpc::new(&url, &PathBuf::from(cookie)).expect("rpc");
+    let cookie = std::env::var_os("PBIT_COOKIE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../research/A-core/regtest/regtest/.cookie")
+        });
+    let r = Rpc::new(&url, &cookie).expect("rpc");
     r.assert_regtest().expect("must be regtest");
     r
 }

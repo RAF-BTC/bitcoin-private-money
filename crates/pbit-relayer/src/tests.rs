@@ -167,6 +167,13 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
     (ledger, rec.encode())
 }
 
+fn paid(min_fee: u64) -> FeePolicy {
+    FeePolicy {
+        min_fee,
+        accept_unpaid: false,
+    }
+}
+
 fn verifiers() -> Vec<ProofCheck> {
     verifiers_from_vk_bytes(&[pbit_circuit::vk_to_bytes(&keys().vk)]).unwrap()
 }
@@ -175,7 +182,7 @@ fn verifiers() -> Vec<ProofCheck> {
 fn valid_record_with_fee_to_relayer_is_accepted() {
     let r = relayer();
     let (l, bytes) = transfer(1, &r.address());
-    let c = check_record(&l, &verifiers(), &r, 1, &bytes).expect("accepted");
+    let c = check_record(&l, &verifiers(), &r, paid(1), &bytes).expect("accepted");
     assert_eq!(c.fee, 1);
     assert_eq!(c.height, 121);
 }
@@ -186,7 +193,7 @@ fn tampered_proof_is_rejected_individually() {
     let (l, mut bytes) = transfer(1, &r.address());
     // flip one bit of the C point (last proof byte at offset 471 + 191): either undecodable or invalid
     bytes[471 + 191] ^= 1;
-    let e = check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err();
+    let e = check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err();
     assert!(
         matches!(e, RelayError::BadProof | RelayError::Decode(_)),
         "{e:?}"
@@ -195,7 +202,7 @@ fn tampered_proof_is_rejected_individually() {
     let (l2, b2) = transfer(1, &r.address());
     let mut rec = Record::decode(&b2).unwrap();
     rec.memo = b"changed".to_vec();
-    let e = check_record(&l2, &verifiers(), &r, 1, &rec.encode()).unwrap_err();
+    let e = check_record(&l2, &verifiers(), &r, paid(1), &rec.encode()).unwrap_err();
     assert_eq!(e, RelayError::BadProof);
 }
 
@@ -206,16 +213,16 @@ fn ledger_rejection_and_unknown_vk() {
     let rec = Record::decode(&bytes).unwrap();
     l.spent.push(rec.nf[0]);
     assert_eq!(
-        check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(),
+        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
         RelayError::Ledger(Reject::NullifierSpent)
     );
     l.spent.clear();
     assert_eq!(
-        check_record(&l, &[], &r, 1, &bytes).unwrap_err(),
+        check_record(&l, &[], &r, paid(1), &bytes).unwrap_err(),
         RelayError::UnknownVk(0)
     );
     assert!(matches!(
-        check_record(&l, &verifiers(), &r, 1, &bytes[..600]).unwrap_err(),
+        check_record(&l, &verifiers(), &r, paid(1), &bytes[..600]).unwrap_err(),
         RelayError::Decode(_)
     ));
 }
@@ -226,13 +233,13 @@ fn fee_note_checks() {
     // fee to someone else: output 2 does not decrypt with the relayer key
     let (l, bytes) = transfer(1, &sk(3).address());
     assert_eq!(
-        check_record(&l, &verifiers(), &r, 1, &bytes).unwrap_err(),
+        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
     // fee below the relayer's minimum
     let (l, bytes) = transfer(1, &r.address());
     assert_eq!(
-        check_record(&l, &verifiers(), &r, 2, &bytes).unwrap_err(),
+        check_record(&l, &verifiers(), &r, paid(2), &bytes).unwrap_err(),
         RelayError::FeeTooLow { got: 1, min: 2 }
     );
     // cm_2 not opening to the plaintext (direct check, proof not involved)
@@ -254,7 +261,7 @@ fn fee_note_checks() {
 fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     let r = relayer();
     let (l, b1) = transfer(1, &r.address());
-    let c1 = check_record(&l, &verifiers(), &r, 1, &b1).unwrap();
+    let c1 = check_record(&l, &verifiers(), &r, paid(1), &b1).unwrap();
     let tip = l.tip;
     assert_eq!(anchor_depth(&c1, tip), 21);
     let mut queue = vec![c1.clone(), c1.clone()]; // same nullifiers twice
@@ -309,9 +316,66 @@ fn fee_note_is_checked_before_ledger_and_proof() {
     let (mut l, bytes) = transfer(1, &sk(3).address());
     l.spent.push(Record::decode(&bytes).unwrap().nf[0]);
     assert_eq!(
-        check_record(&l, &[], &r, 1, &bytes).unwrap_err(),
+        check_record(&l, &[], &r, paid(1), &bytes).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
+}
+
+#[test]
+fn unpaid_policy_off_and_on() {
+    let r = relayer();
+    let unpaid = FeePolicy {
+        min_fee: 1,
+        accept_unpaid: true,
+    };
+    // fee note addressed to another relayer (the fallback case of spec §10)
+    let (mut l, bytes) = transfer(1, &sk(3).address());
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
+        RelayError::FeeNoteUnreadable,
+        "policy off (default)"
+    );
+    assert!(!FeePolicy::default().accept_unpaid);
+    let c = check_record(&l, &verifiers(), &r, unpaid, &bytes).expect("policy on");
+    assert!(c.unpaid);
+    assert_eq!(c.fee, 0);
+    // the policy waives only the fee: ledger and proof checks still apply
+    l.spent.push(c.record.nf[0]);
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, unpaid, &bytes).unwrap_err(),
+        RelayError::Ledger(Reject::NullifierSpent)
+    );
+    l.spent.clear();
+    let mut tampered = c.record.clone();
+    tampered.memo = b"changed".to_vec();
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, unpaid, &tampered.encode()).unwrap_err(),
+        RelayError::BadProof
+    );
+    // a fee note that does decrypt keeps the paid rules: below the minimum, or not opening cm_2
+    let (l, own) = transfer(1, &r.address());
+    let policy = FeePolicy {
+        min_fee: 2,
+        accept_unpaid: true,
+    };
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, policy, &own).unwrap_err(),
+        RelayError::FeeTooLow { got: 1, min: 2 }
+    );
+    let mut wrong = Record::decode(&own).unwrap();
+    wrong.cm[2] = wrong.cm[1];
+    assert_eq!(
+        check_record(&l, &verifiers(), &r, unpaid, &wrong.encode()).unwrap_err(),
+        RelayError::FeeNoteMismatch
+    );
+    // paid records are published before unpaid ones
+    let paid_rec = check_record(&l, &verifiers(), &r, unpaid, &own).unwrap();
+    assert!(!paid_rec.unpaid);
+    let mut c = c;
+    c.record.nf = [fr_from_u64(4001), fr_from_u64(4002)];
+    let queue = vec![c, paid_rec];
+    assert_eq!(plan_envelopes(&queue, 10, l.tip, false), vec![vec![1, 0]]);
+    assert_eq!(plan_envelopes(&queue, 1, l.tip, false), vec![vec![1]]);
 }
 
 #[test]
