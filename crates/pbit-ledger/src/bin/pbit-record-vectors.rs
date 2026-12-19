@@ -228,21 +228,23 @@ fn main() -> anyhow::Result<()> {
         },
         min_carrier_feerate: 1,
         network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "c1".repeat(32)),
         poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "c2".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![pbit_core::manifest::VkEntry {
             index: 0,
-            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
-            vk_sha256: hex::encode(VK_ID),
-            vk_inscription: format!("{}i0", "ef".repeat(32)),
             pk_sha256: "12".repeat(32),
+            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+            vk_inscription: format!("{}i0", "ef".repeat(32)),
+            vk_sha256: hex::encode(VK_ID),
         }],
     };
     let mj = m.canonical_json();
     files.push(("manifest_example.json".into(), json!({
-        "description": "canonical manifest JSON (spec 0.7 §9, vks entries carry pk_sha256); sha256 is over the UTF-8 bytes of manifest_canonical",
+        "description": "canonical manifest JSON (spec 0.10 §9: Poseidon, spec and VK inscription ids; vks entries carry pk_sha256); sha256 is over the UTF-8 bytes of manifest_canonical; the hex pins and ids other than poseidon_params_sha256 are placeholders",
         "manifest_canonical": mj, "sha256": hex::encode(sha2::Sha256::digest(mj.as_bytes())),
     })));
     let p = encode_payload(&[base(Kind::Transfer).encode(), base(Kind::Mint).encode()]);

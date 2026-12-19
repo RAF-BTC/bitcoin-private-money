@@ -66,16 +66,18 @@ fn manifest() -> Manifest {
         },
         min_carrier_feerate: 1,
         network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "02".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
-            system: "test".into(),
-            vk_sha256: "ab".repeat(32),
-            vk_inscription: "test".into(),
             pk_sha256: "cd".repeat(32),
+            system: "test".into(),
+            vk_inscription: format!("{}i0", "03".repeat(32)),
+            vk_sha256: "ab".repeat(32),
         }],
     }
 }
@@ -995,4 +997,16 @@ fn manifest_pin_refuses_another_issuer() {
     // load_pinned itself is exercised in tests/real_groth16.rs with real verifying keys)
     let e = Env::new();
     assert_eq!(e.l.manifest_sha256(), pin);
+}
+
+/// F URGENT 11, spec §8.5.3: a BURN with `v_pub_out = 0` is rejected in V5 even with a valid proof.
+#[test]
+fn burn_with_zero_public_value_is_rejected() {
+    let mut e = funded();
+    let a = e.prev();
+    let zero = e.record(Kind::Burn, [10, 11], 0, a, true);
+    let rep = e.mine(vec![tx(1, &[&zero])]);
+    assert_eq!(rejected(&rep), vec![Reject::ZeroPublicValue]);
+    assert_eq!(e.l.burned(), 0);
+    assert!(!e.l.is_spent(&fr_from_u64(10)));
 }

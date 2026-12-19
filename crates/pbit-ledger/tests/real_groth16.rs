@@ -69,6 +69,9 @@ fn carrier(index: u32, recs: &[Vec<u8>]) -> CarrierTx {
 }
 
 struct Spend {
+    kind: Kind,
+    v_pub_in: u64,
+    anchor: u32,
     inputs: [(Note, Option<MerklePath>); 2],
     outs: [(Fr, u64, [u8; 32]); 3],
 }
@@ -79,11 +82,9 @@ fn make(
     pk: &pbit_circuit::ProvingKey<ark_bls12_381::Bls12_381>,
     vk_id: &[u8; 32],
     sk: &SpendingKey,
-    kind: Kind,
-    v_pub_in: u64,
-    anchor: u32,
     s: &Spend,
 ) -> (Record, [Note; 3]) {
+    let (kind, v_pub_in, anchor) = (s.kind, s.v_pub_in, s.anchor);
     let fvk = sk.fvk();
     let nf = [
         s.inputs[0].0.nullifier(&fvk.nk),
@@ -163,16 +164,18 @@ fn mint_transfer_with_real_proofs() {
         },
         min_carrier_feerate: 1,
         network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "02".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
+            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
             system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+            vk_inscription: format!("{}i0", "03".repeat(32)),
             vk_sha256: hex::encode(vk_id),
-            vk_inscription: "none".into(),
-            pk_sha256: "00".repeat(32),
         }],
     };
     let mut l = Ledger::new(m, [7u8; 36], vec![keys.vk.clone()]);
@@ -201,10 +204,10 @@ fn mint_transfer_with_real_proofs() {
         &keys.pk,
         &vk_id,
         &alice,
-        Kind::Mint,
-        100,
-        0,
         &Spend {
+            kind: Kind::Mint,
+            v_pub_in: 100,
+            anchor: 0,
             inputs: [(dummy(0), None), (dummy(1), None)],
             outs: [
                 (a_pk, 100, [10; 32]),
@@ -226,6 +229,9 @@ fn mint_transfer_with_real_proofs() {
     // block 2: TRANSFER 37 to Bob, 63 to Alice, anchored on block 1
     let path = l.tree().path(pos).unwrap();
     let spend = Spend {
+        kind: Kind::Transfer,
+        v_pub_in: 0,
+        anchor: 1,
         inputs: [(mint_outs[0].clone(), Some(path)), (dummy(2), None)],
         outs: [
             (b_pk, 37, [20; 32]),
@@ -233,7 +239,7 @@ fn mint_transfer_with_real_proofs() {
             (a_pk, 0, [22; 32]),
         ],
     };
-    let (t, t_outs) = make(&l, &keys.pk, &vk_id, &alice, Kind::Transfer, 0, 1, &spend);
+    let (t, t_outs) = make(&l, &keys.pk, &vk_id, &alice, &spend);
     let mut altered = t.clone();
     altered.ct[1][0] ^= 1; // inside M: ext_hash changes, the proof no longer matches
     let rep = l.apply_block(&BlockData {
@@ -261,10 +267,10 @@ fn mint_transfer_with_real_proofs() {
         &keys.pk,
         &vk_id,
         &bob,
-        Kind::Transfer,
-        0,
-        2,
         &Spend {
+            kind: Kind::Transfer,
+            v_pub_in: 0,
+            anchor: 2,
             inputs: [
                 (bob_note, Some(l.tree().path(pos_b).unwrap())),
                 (

@@ -260,6 +260,9 @@ impl Ledger {
         if manifest.protocol != "PBIT" || manifest.version != 0 {
             return Err(m("protocol PBIT version 0 expected"));
         }
+        manifest
+            .validate()
+            .map_err(|e| LedgerError::Manifest(e.to_string()))?;
         if manifest.asset.supply_cap > 1u64 << 63 {
             return Err(m("supply_cap must be <= 2^63 (spec 0.7 §8.5.6)"));
         }

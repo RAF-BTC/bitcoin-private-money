@@ -108,24 +108,29 @@ fn main() -> Result<()> {
                     }
                 }
             }
-            let (h, hash) = l
-                .tip()
-                .ok_or_else(|| anyhow!("chain below the start height"))?;
+            let tip = l.tip();
             println!(
                 "{}",
-                json!({"tip": h, "hash": hash.to_string(), "digest": hex::encode(l.state_digest()),
+                json!({"tip": tip.map(|t| t.0), "hash": tip.map(|t| t.1.to_string()),
+                "digest": tip.map(|_| hex::encode(l.state_digest())),
                 "rolled_back": rep.rolled_back, "applied": rep.blocks.len(),
                 "halted": rep.halted.as_ref().map(|(hh, why)| json!({"height": hh, "reason": why}))})
             );
             if let Some((hh, why)) = rep.halted {
-                anyhow::bail!("halted before block {hh} (spec 0.7 §8.5.7): {why}");
+                anyhow::bail!("halted before block {hh} (spec §8.5.7): {why}");
+            }
+            if tip.is_none() {
+                anyhow::bail!(
+                    "the node's chain ends below the start height {}",
+                    l.start_height()
+                );
             }
         }
         Cmd::Digest { state, all } => {
             let l = Ledger::load(&state)?;
             if all {
-                for (h, hash, d) in l.digests() {
-                    println!("{h} {hash} {}", hex::encode(d));
+                for (h, _, d) in l.digests() {
+                    println!("{h} {}", hex::encode(d));
                 }
             } else {
                 println!("{}", hex::encode(l.state_digest()));
