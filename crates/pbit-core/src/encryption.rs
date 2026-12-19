@@ -154,24 +154,40 @@ mod tests {
         }
     }
 
+    struct Sample {
+        esk: SecretKey,
+        alice: SecretKey,
+        bob: SecretKey,
+        epk: [u8; 33],
+        cts: [[u8; CT_LEN]; 3],
+        pts: [NotePlaintext; 3],
+    }
+
     /// Bob receives output 0, Alice gets change (1) and a zero-value self note (2): spec §5 layout.
-    fn sample() -> (
-        SecretKey,
-        SecretKey,
-        SecretKey,
-        [u8; 33],
-        [[u8; CT_LEN]; 3],
-        [NotePlaintext; 3],
-    ) {
+    fn sample() -> Sample {
         let (esk, alice, bob) = (sk("esk"), sk("alice-ivk"), sk("bob-ivk"));
         let pts = [pt(37, "r0"), pt(63, "r1"), pt(0, "r2")];
         let (epk, cts) = encrypt_outputs(&esk, &[pk(&bob), pk(&alice), pk(&alice)], &pts);
-        (esk, alice, bob, epk, cts, pts)
+        Sample {
+            esk,
+            alice,
+            bob,
+            epk,
+            cts,
+            pts,
+        }
     }
 
     #[test]
     fn roundtrip_each_recipient_opens_only_its_outputs() {
-        let (_, alice, bob, epk, cts, pts) = sample();
+        let Sample {
+            alice,
+            bob,
+            epk,
+            cts,
+            pts,
+            ..
+        } = sample();
         let sb = shared_secret(&bob, &epk).unwrap();
         let sa = shared_secret(&alice, &epk).unwrap();
         assert_eq!(try_decrypt(&sb, &epk, &cts[0], 0), Some(pts[0].clone()));
@@ -188,14 +204,14 @@ mod tests {
 
     #[test]
     fn sender_shared_secret_equals_recipient_shared_secret() {
-        let (esk, _, bob, epk, _, _) = sample();
+        let Sample { esk, bob, epk, .. } = sample();
         let from_sender = x_coordinate(&ecdh::shared_secret_point(&pk(&bob), &esk));
         assert_eq!(shared_secret(&bob, &epk).unwrap(), from_sender);
     }
 
     #[test]
     fn any_altered_byte_is_rejected() {
-        let (_, _, bob, epk, cts, _) = sample();
+        let Sample { bob, epk, cts, .. } = sample();
         let s = shared_secret(&bob, &epk).unwrap();
         for i in 0..CT_LEN {
             let mut bad = cts[0];

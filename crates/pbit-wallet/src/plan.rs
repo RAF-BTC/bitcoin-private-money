@@ -100,7 +100,7 @@ pub fn select_inputs(
     for (i, a) in cands.iter().enumerate() {
         for b in &cands[i + 1..] {
             let sum = a.v as u128 + b.v as u128;
-            if sum >= needed as u128 && best.map_or(true, |(s, _, _)| sum < s) {
+            if sum >= needed as u128 && best.is_none_or(|(s, _, _)| sum < s) {
                 let (big, small) = if a.v >= b.v { (*a, *b) } else { (*b, *a) };
                 best = Some((sum, big, small));
             }

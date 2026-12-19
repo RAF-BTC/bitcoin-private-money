@@ -155,15 +155,17 @@ mod tests {
                 },
                 min_carrier_feerate: 1,
                 network: "regtest".into(),
+                poseidon_params_inscription: format!("{}i0", "66".repeat(32)),
                 poseidon_params_sha256: "22".repeat(32),
                 protocol: "PBIT".into(),
+                spec_inscription: format!("{}i0", "77".repeat(32)),
                 spec_sha256: "33".repeat(32),
                 version: 0,
                 vks: vec![VkEntry {
                     index: 0,
                     system: "groth16".into(),
                     vk_sha256: "44".repeat(32),
-                    vk_inscription: "i0".into(),
+                    vk_inscription: format!("{}i0", "88".repeat(32)),
                     pk_sha256: "55".repeat(32),
                 }],
             }

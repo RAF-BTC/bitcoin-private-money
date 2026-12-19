@@ -134,7 +134,7 @@ pub struct Backends {
 
 use bitcoin::hashes::Hash;
 use pbit_ledger::chain::{BlockData, CarrierTx, ChainSource};
-use pbit_ledger::Ledger;
+use pbit_ledger::{Ledger, SyncReport};
 use std::path::PathBuf;
 use std::str::FromStr;
 
@@ -189,6 +189,20 @@ impl LedgerChain {
     }
 }
 
+/// The tip after a ledger sync, or why the wallet cannot follow the chain. A block the node cannot
+/// serve (pruned data, missing undo data) is reported with the node's own error (F URGENT 20).
+fn sync_outcome(report: &SyncReport, tip: Option<u32>, start: u32) -> Result<u32> {
+    if let Some((h, reason)) = &report.halted {
+        bail!(
+            "The node could not give block {h}: {reason}. The wallet needs every block from height \
+             {start} on: use a node that keeps them (not pruned below that height), then run `pbit sync` again."
+        );
+    }
+    tip.with_context(|| {
+        format!("The node's chain is below height {start}, where this deployment starts: there is nothing to read yet.")
+    })
+}
+
 impl Chain for LedgerChain {
     fn sync(&mut self) -> Result<u32> {
         let report = self.ledger.sync_from(&self.src)?;
@@ -198,9 +212,11 @@ impl Chain for LedgerChain {
                 report.rolled_back
             );
         }
-        self.tip()
-            .map(|t| t.0)
-            .context("the ledger has no blocks yet (chain below the activation height?)")
+        if report.halted.is_some() {
+            // keep the blocks read so far: the next sync resumes after them
+            self.save()?;
+        }
+        sync_outcome(&report, self.tip().map(|t| t.0), self.ledger.start_height())
     }
     fn tip(&self) -> Option<(u32, [u8; 32])> {
         self.ledger.tip().map(|(h, b)| (h, b.to_byte_array()))
@@ -240,7 +256,7 @@ impl Chain for LedgerChain {
 struct Groth16Prover {
     pk_path: PathBuf,
     vk_id: [u8; 32],
-    /// Manifest pin of the proving key (spec 0.7 §8.5.10).
+    /// Manifest pin of the proving-key file bytes (spec §8.5.10, Δ10).
     pk_sha256: [u8; 32],
 }
 
@@ -249,11 +265,13 @@ impl Prover for Groth16Prover {
         self.vk_id
     }
     fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]> {
-        let pk = pbit_circuit::pk_load(&self.pk_path)
-            .with_context(|| format!("cannot load the proving key {}", self.pk_path.display()))?;
-        if pbit_circuit::pk_sha256(&pk) != self.pk_sha256 {
-            bail!("The proving key file does not match the manifest (pk_sha256). Download it again; nothing was built.");
-        }
+        println!("Loading the proving key (a few seconds)...");
+        let pk = pbit_circuit::pk_load_checked(&self.pk_path, &self.pk_sha256).with_context(|| {
+            format!(
+                "The proving key {} was refused (manifest pin pk_sha256). Download it again; nothing was built",
+                self.pk_path.display()
+            )
+        })?;
         if pbit_circuit::vk_id(&pk.vk) != self.vk_id {
             bail!("The proving key does not match the deployment's verifying key.");
         }
@@ -518,7 +536,37 @@ pub fn connect(deployment: &Deployment, home: &Home) -> Result<Backends> {
 mod tests {
     use super::*;
 
-    /// Spec 0.7 §8.5.10: a proving key whose SHA256 differs from the manifest pin is refused before proving.
+    /// F URGENT 20: a block the node cannot serve is reported with the node's error, not as an empty chain.
+    #[test]
+    fn halted_sync_shows_the_node_error() {
+        let pruned =
+            r#"rpc getblock error: {"code":-1,"message":"Block not available (pruned data)"}"#;
+        let halted = SyncReport {
+            rolled_back: 0,
+            blocks: vec![],
+            halted: Some((115, pruned.to_string())),
+        };
+        for tip in [None, Some(130)] {
+            let e = sync_outcome(&halted, tip, 114).unwrap_err().to_string();
+            assert!(
+                e.contains("could not give block 115")
+                    && e.contains("Block not available (pruned data)"),
+                "{e}"
+            );
+            assert!(!e.contains("no blocks yet"), "{e}");
+        }
+        let fine = SyncReport {
+            rolled_back: 0,
+            blocks: vec![],
+            halted: None,
+        };
+        assert_eq!(sync_outcome(&fine, Some(130), 114).unwrap(), 130);
+        let e = sync_outcome(&fine, None, 114).unwrap_err().to_string();
+        assert!(e.contains("below height 114"), "{e}");
+    }
+
+    /// Spec §8.5.10 (Δ10): the pin covers the file bytes. A wrong pin, or one changed byte in the
+    /// file, is refused before the key is deserialized.
     #[test]
     fn proving_key_pin_is_checked_before_proving() {
         let keys = crate::scenario_tests::circuit_keys();
@@ -551,13 +599,36 @@ mod tests {
             vk_id,
             pk_sha256: [0xab; 32],
         };
-        let e = wrong.prove(&public, &w).unwrap_err().to_string();
-        assert!(e.contains("does not match the manifest (pk_sha256)"), "{e}");
+        let e = format!("{:#}", wrong.prove(&public, &w).unwrap_err());
+        assert!(
+            e.contains("refused (manifest pin pk_sha256)") && e.contains("does not match the pin"),
+            "{e}"
+        );
+        let pin = pbit_circuit::pk_sha256(&keys.pk);
+        let file_hash = bitcoin::hashes::sha256::Hash::hash(&std::fs::read(&path).unwrap());
+        assert_eq!(
+            file_hash.to_byte_array(),
+            pin,
+            "pk_save writes the pinned bytes"
+        );
+        let mut bytes = std::fs::read(&path).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 1;
+        let tampered = path.with_extension("tampered");
+        std::fs::write(&tampered, &bytes).unwrap();
+        let altered = Groth16Prover {
+            pk_path: tampered.clone(),
+            vk_id,
+            pk_sha256: pin,
+        };
+        let e = format!("{:#}", altered.prove(&public, &w).unwrap_err());
+        assert!(e.contains("does not match the pin"), "{e}");
+        std::fs::remove_file(&tampered).ok();
         // with the right pin the check passes; the (meaningless) witness then fails inside the prover, not at the pin
         let right = Groth16Prover {
             pk_path: path.clone(),
             vk_id,
-            pk_sha256: pbit_circuit::pk_sha256(&keys.pk),
+            pk_sha256: pin,
         };
         if let Err(e) = right.prove(&public, &w) {
             assert!(!e.to_string().contains("pk_sha256"), "{e}");

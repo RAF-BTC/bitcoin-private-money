@@ -99,7 +99,7 @@ mod tests {
         let bad: String = chars.into_iter().collect();
         assert!(matches!(decode_address(&bad), Err(CoreError::Malformed(_))));
         // mixed case
-        let mixed = format!("{}{}", &s[..10].to_uppercase(), &s[10..]);
+        let mixed = format!("{}{}", s[..10].to_uppercase(), &s[10..]);
         assert!(matches!(
             decode_address(&mixed),
             Err(CoreError::Malformed(_))

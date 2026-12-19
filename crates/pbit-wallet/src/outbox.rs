@@ -10,6 +10,7 @@
 //!   transactions whose anti-fee-sniping nLockTime is no longer final.
 //! - `pbit cancel` sweeps an unrevealed commit through the key path, without publishing the envelope.
 use crate::backend::{CommitStatus, Publisher};
+use crate::privacy;
 use crate::store::{Outgoing, Publication, SignedTx, WalletFile};
 use anyhow::{bail, Context, Result};
 use pbit_core::note::commit_key_for_payload;
@@ -17,6 +18,10 @@ use pbit_core::record::encode_payload;
 
 /// Confirmations after which a record of ours, or the spend of our commit, is final.
 pub const FINAL_CONFIRMATIONS: u32 = 6;
+
+/// Blocks (about an hour) after the export after which a relayer that has not published the record
+/// counts as silent. The anchor is already 6 deep, so a relayer can publish at once (spec §10 Δ8).
+pub const RELAYER_PATIENCE: u32 = 6;
 
 /// The envelope payload of a self-published record: one record per envelope.
 fn payload_of(o: &Outgoing) -> Result<Vec<u8>> {
@@ -174,6 +179,14 @@ pub fn reconcile(
             if expired {
                 msgs.push(format!("Payment #{id} expired without being published; its funds are free again."));
                 return false;
+            }
+            if let Some(e) = o.exported_at_height.filter(|e| mined_at.is_none() && still_valid(o, tip) && tip >= e + RELAYER_PATIENCE) {
+                o.status = format!("handed to a relayer at block {e}, not published yet");
+                msgs.push(format!(
+                    "Payment #{id}: your relayer has not published it in {} blocks.\n{}",
+                    tip - e,
+                    privacy::silent_relayer_help(id, o.expiry_height)
+                ));
             }
             return true;
         };
@@ -433,6 +446,7 @@ mod tests {
             nullifiers: [hex::encode([tag; 32]), hex::encode([tag ^ 0xff; 32])],
             record_hex: hex::encode(vec![tag; 664]),
             status: "ready".into(),
+            exported_at_height: None,
             publication: None,
         }
     }
@@ -617,6 +631,44 @@ mod tests {
         assert_eq!(
             msgs,
             vec!["Payment #1 was cancelled and has expired; its funds are free again.".to_string()]
+        );
+    }
+
+    /// F URGENT 19 (spec §10 Δ10): a record handed to a relayer and not published after
+    /// `RELAYER_PATIENCE` blocks gets the two options, unpaid relayer or self-publish with its warning;
+    /// not before, not once it is in a block, not after it can no longer be mined.
+    #[test]
+    fn silent_relayer_gets_both_options() {
+        let node = FakeNode::new(200);
+        let mut exported = record(1, 344);
+        exported.exported_at_height = Some(200);
+        let mut w = wallet(vec![exported, record(2, 344)]);
+        assert!(reconcile(&mut w, 205, &never_accepted, &node, Resend::Yes).is_empty());
+        let msgs = reconcile(&mut w, 206, &never_accepted, &node, Resend::Yes);
+        assert_eq!(msgs.len(), 1, "only the exported record: {msgs:?}");
+        let m = &msgs[0];
+        assert!(
+            m.starts_with("Payment #1: your relayer has not published it in 6 blocks."),
+            "{m}"
+        );
+        assert!(
+            m.contains("another relayer that accepts unpaid records"),
+            "{m}"
+        );
+        assert!(
+            m.contains("`pbit publish --id 1`") && m.contains(privacy::SELF_PUBLISH_WARNING),
+            "{m}"
+        );
+        assert!(m.contains("locked until block 344"), "{m}");
+        assert_eq!(
+            w.outbox[0].status,
+            "handed to a relayer at block 200, not published yet"
+        );
+        let in_block = |o: &Outgoing| (o.id == 1).then_some(207);
+        assert!(reconcile(&mut w, 208, &in_block, &node, Resend::Yes).is_empty());
+        assert!(
+            reconcile(&mut w, 344, &never_accepted, &node, Resend::Yes).is_empty(),
+            "no longer minable"
         );
     }
 

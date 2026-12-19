@@ -6,6 +6,20 @@ pub const SELF_PUBLISH_WARNING: &str =
     "Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. \
      Anyone can see that this payment came from that wallet. Use a relayer to avoid this.";
 
+/// What to do when the relayer that received a record stays silent (spec §10 Δ10, F URGENT 19).
+/// The record's notes stay reserved until it expires, so it cannot be rebuilt for another relayer.
+pub fn silent_relayer_help(id: u32, expiry_height: u32) -> String {
+    format!(
+        "You have two options:\n\
+         \x20 (a) Send the same file to another relayer that accepts unpaid records (an option relayers can \
+         turn on). The fee in the record still goes to your first relayer, so the second one works for \
+         free. Your privacy is kept.\n\
+         \x20 (b) Publish it yourself: `pbit publish --id {id}`. {SELF_PUBLISH_WARNING}\n\
+         The funds of this payment stay locked until block {expiry_height}: until then the record can \
+         still be published, so the wallet will not spend them again."
+    )
+}
+
 pub const BURN_WARNING: &str =
     "Privacy: leaving the private pool is public. The amount and the destination will be visible to everyone.";
 

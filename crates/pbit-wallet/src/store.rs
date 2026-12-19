@@ -1,9 +1,9 @@
 //! Local wallet files. One directory per user (`--home`); nothing is shared between wallets.
 //!
 //! - `wallet.json`  persistent: mnemonic, birth height, deployment, record counter, records not yet final
-//!                  and the raw Bitcoin transactions of self-publications whose commit is not yet spent.
+//!   and the raw Bitcoin transactions of self-publications whose commit is not yet spent.
 //! - `cache.json`   disposable: everything learned by scanning. Deleting it and running `pbit sync`
-//!                  rebuilds it from the seed and the blocks (spec §10 "Restore").
+//!   rebuilds it from the seed and the blocks (spec §10 "Restore").
 //! - `ledger.json`  disposable: the in-process ledger state (owned by pbit-ledger's save/load).
 //!
 //! Files are written atomically (temp file + rename) with mode 0600: `wallet.json` holds the seed words
@@ -114,6 +114,9 @@ pub struct Outgoing {
     pub record_hex: String,
     /// Human-readable state, refreshed at every `pbit sync`.
     pub status: String,
+    /// Tip when the record was first exported for a relayer (`pbit export-record`).
+    #[serde(default)]
+    pub exported_at_height: Option<u32>,
     /// Our own self-publication of this record, if any. The commit key is derived from the record
     /// (spec 0.9 §3.2 `commit_key(P)`), so it is not stored.
     #[serde(default)]
@@ -275,6 +278,7 @@ mod tests {
             nullifiers: ["00".into(), "01".into()],
             record_hex: "00".into(),
             status: "ready".into(),
+            exported_at_height: Some(12),
             publication: Some(Publication {
                 commit: SignedTx {
                     txid: "c0".into(),
@@ -289,8 +293,10 @@ mod tests {
             }),
         });
         h.create(&w).unwrap();
-        let mut c = Cache::default();
-        c.synced_height = Some(99);
+        let c = Cache {
+            synced_height: Some(99),
+            ..Cache::default()
+        };
         h.save_cache(&c).unwrap();
         assert_eq!(h.load_cache().unwrap().synced_height, Some(99));
         fs::remove_file(h.cache_path()).unwrap();

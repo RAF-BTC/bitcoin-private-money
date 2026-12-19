@@ -567,7 +567,10 @@ fn cmd_build(ctx: &Ctx, spend: Spend, choice: &PublishChoice) -> Result<()> {
     } else {
         println!("Payment #{id} is ready. Hand it to your relayer:");
         println!("  pbit export-record --id {id} --out payment-{id}.pbit");
-        println!("If the relayer does not publish it before block {}, run `pbit publish --id {id}` or use another relayer.", built.record.expiry_height);
+        println!(
+            "If the relayer has not published it after {} blocks, `pbit sync` tells you what you can do.",
+            outbox::RELAYER_PATIENCE
+        );
         Ok(())
     }
 }
@@ -597,6 +600,7 @@ fn push_outbox(
         ],
         record_hex: hex::encode(r.encode()),
         status: "ready".into(),
+        exported_at_height: None,
         publication: None,
     });
     id
@@ -656,14 +660,14 @@ fn cmd_mint(ctx: &Ctx, amount: u64, to: Option<String>, issuer_key: &str) -> Res
 
 // ---------------------------------------------------------------- publish / export
 
-fn pick<'a>(w: &'a mut WalletFile, id: Option<u32>) -> Result<&'a mut Outgoing> {
+fn pick(w: &mut WalletFile, id: Option<u32>) -> Result<&mut Outgoing> {
     match id {
         Some(i) => w
             .outbox
             .iter_mut()
             .find(|o| o.id == i)
             .with_context(|| format!("No waiting payment #{i}. See `pbit history`.")),
-        None => w.outbox.iter_mut().next().context("No waiting payments."),
+        None => w.outbox.first_mut().context("No waiting payments."),
     }
 }
 
@@ -725,11 +729,15 @@ fn cmd_cancel(ctx: &Ctx, id: u32, feerate: Option<f64>) -> Result<()> {
 
 fn cmd_export(ctx: &Ctx, id: Option<u32>, out: &PathBuf) -> Result<()> {
     let mut w = ctx.home.load_wallet()?;
+    let tip = ctx.home.load_cache()?.synced_height;
     let o = pick(&mut w, id)?;
     let bytes = hex::decode(&o.record_hex)?;
     std::fs::write(out, &bytes).with_context(|| format!("cannot write {}", out.display()))?;
     if o.status == "ready" {
         o.status = "exported".into();
+    }
+    if o.exported_at_height.is_none() {
+        o.exported_at_height = tip;
     }
     let (oid, exp) = (o.id, o.expiry_height);
     ctx.home.save_wallet(&w)?;
