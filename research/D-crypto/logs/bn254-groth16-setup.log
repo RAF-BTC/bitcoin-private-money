@@ -1,4 +1,4 @@
 [32;22m[INFO]  [39;1msnarkJS[0m: Circuit hash: 
        13.41 real        37.48 user         0.46 sys
            550502400  maximum resident set size
--rw-r--r--@ 1 raf  staff  13360012 Dec 16 14:29 t2x2_bn254_0000.zkey
+-rw-r--r--@ 1 <user>  <group>  13360012 Dec 16 14:29 t2x2_bn254_0000.zkey

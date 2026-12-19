@@ -1,0 +1,8 @@
+loadavg { 29.39 18.71 10.24 } threads 1
+{"after_ms":{"median":1.311542,"min":1.18725,"p10":1.215917},"before_ms":{"median":1.568416,"min":1.4164169999999998,"p10":1.45775},"iterations":300,"threads":"1"}
+loadavg { 27.67 18.53 10.23 } threads 1
+{"after_ms":{"median":1.249708,"min":1.1955419999999999,"p10":1.219625},"before_ms":{"median":1.473417,"min":1.4135,"p10":1.437375},"iterations":300,"threads":"1"}
+loadavg { 25.94 18.32 10.20 } threads 10
+{"after_ms":{"median":1.447084,"min":1.309958,"p10":1.397375},"before_ms":{"median":1.684,"min":1.528875,"p10":1.62875},"iterations":300,"threads":"10"}
+loadavg { 25.94 18.32 10.20 } threads 10
+{"after_ms":{"median":1.529292,"min":1.332792,"p10":1.453375},"before_ms":{"median":1.7790830000000002,"min":1.5781669999999999,"p10":1.684291},"iterations":300,"threads":"10"}

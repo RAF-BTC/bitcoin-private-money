@@ -1,0 +1,72 @@
+   Compiling pbit-core v0.0.1 (crates/pbit-core)
+   Compiling pbit-circuit v0.0.1 (crates/pbit-circuit)
+    Finished `release` profile [optimized] target(s) in 14.78s
+     Running unittests src/lib.rs (<scratchpad>/D-target/release/build/pbit-circuit/6d4b9eabb1744f05/out/pbit_circuit-6d4b9eabb1744f05)
+
+running 23 tests
+test tests::input_bits_field_helpers ... ok
+test tests::gadget_matches_native_poseidon ... ok
+test tests::mutation_c4_membership_is_detected ... ok
+test tests::pk_sha256_is_sha256_of_compressed_bytes ... ok
+test tests::mutation_c13_distinct_nullifiers_is_detected ... ok
+test tests::mutation_c14_non_vacuity_is_detected ... ok
+test tests::mutation_c11_asset_reveal_is_detected ... ok
+test tests::mutation_without_output_range_check_is_detected ... ok
+test tests::vk_encoding_and_id ... ok
+test tests::same_note_twice_is_unsatisfiable_c13 ... ok
+test tests::wrap_to_r_minus_100_is_rejected ... ok
+test tests::pk_roundtrip ... ok
+test vectors::groth16_vectors_verify ... ok
+test vectors::primitive_vectors_match_files ... ok
+test tests::batch_weights_are_deterministic_and_nonzero ... ok
+test tests::snarkjs_exports_are_well_formed ... ok
+test tests::malformed_proof_points_are_rejected ... ok
+test tests::wrong_relation_or_key_is_rejected ... ok
+test tests::scenario_proves_and_verifies ... ok
+test tests::batch_verdict_is_reproducible ... ok
+test tests::each_tampered_public_input_is_rejected ... ok
+test tests::prepared_vk_matches_and_is_reused ... ok
+test tests::zero_value_record_is_unsatisfiable_c14 ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.41s
+
+     Running unittests src/lib.rs (<scratchpad>/D-target/release/build/pbit-core/c97ccce3ca16c60c/out/pbit_core-c97ccce3ca16c60c)
+
+running 34 tests
+test encryption::tests::layout_matches_spec ... ok
+test address::tests::roundtrip_and_length ... ok
+test encryption::tests::invalid_epk_is_rejected ... ok
+test address::tests::malformed_addresses_are_rejected ... ok
+test address::tests::non_zero_padding_is_rejected ... ok
+test encryption::tests::unknown_version_and_non_canonical_asset_are_rejected ... ok
+test field::tests::canonical_roundtrip_and_rejection ... ok
+test field::tests::sha256_253_bits ... ok
+test encryption::tests::sender_shared_secret_equals_recipient_shared_secret ... ok
+test manifest::tests::inscription_id_bytes ... ok
+test manifest::tests::canonical_matches_spec_shape ... ok
+test note::tests::commit_key_for_payload_is_per_payload ... ok
+test address::tests::canonical_vectors ... ok
+test encryption::tests::roundtrip_each_recipient_opens_only_its_outputs ... ok
+test note::tests::secp_reduction ... ok
+test note::tests::zero_reduction_uses_the_fallback_label ... ok
+test manifest::tests::required_fields_and_formats ... ok
+test encryption::tests::any_altered_byte_is_rejected ... ok
+test poseidon::tests::wrong_arity_panics - should panic ... ok
+test record::tests::message_m_layout ... ok
+test record::tests::mint_sighash_excludes_signature_and_memo ... ok
+test encryption::tests::canonical_vectors ... ok
+test record::tests::payload_framing ... ok
+test record::tests::rejects ... ok
+test record::tests::sizes_match_spec ... ok
+test record::tests::roundtrip_all_kinds ... ok
+test record::tests::canonical_vectors ... ok
+test poseidon::tests::arity_and_domain_separation ... ok
+test poseidon::tests::manual_permutation_matches_sponge ... ok
+test note::tests::keys_deterministic_and_distinct ... ok
+test poseidon::tests::params_json_modulus ... ok
+test note::tests::note_nullifier_binds_key_and_note ... ok
+test merkle::tests::wrong_path_fails ... ok
+test merkle::tests::append_root_path_truncate ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
