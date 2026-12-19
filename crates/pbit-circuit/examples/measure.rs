@@ -124,6 +124,15 @@ fn main() {
         proof = prove(&keys.pk, &public, &w).unwrap();
         pt.push(t.elapsed().as_secs_f64() * 1e3);
     }
+    let pk_path = std::env::temp_dir().join(format!("pbit-measure-{}.pk", std::process::id()));
+    let t = Instant::now();
+    pk_save(&keys.pk, &pk_path).unwrap();
+    let pk_save_ms = t.elapsed().as_secs_f64() * 1e3;
+    let pk_file_bytes = std::fs::metadata(&pk_path).unwrap().len();
+    let t = Instant::now();
+    let _pk = pk_load_checked(&pk_path, &pk_sha256(&keys.pk)).unwrap();
+    let pk_load_checked_ms = t.elapsed().as_secs_f64() * 1e3;
+    std::fs::remove_file(&pk_path).unwrap();
     let mut vt = vec![];
     for _ in 0..(reps * 10) {
         let t = Instant::now();
@@ -150,7 +159,8 @@ fn main() {
         "vk_bytes": vk_to_bytes(&keys.vk).len(), "vk_id": hex::encode(vk_id(&keys.vk)),
         "proof_bytes": 192,
         "prove_ms_median": median(pt.clone()), "prove_ms_all": pt, "prove_includes": "native check + constraint satisfaction check + Groth16 prove",
-        "verify_ms_median": median(vt), "verify_includes": "strict decoding with subgroup checks + 4-pairing check",
+        "pk_file_bytes": pk_file_bytes, "pk_save_ms": pk_save_ms, "pk_load_checked_ms": pk_load_checked_ms,
+        "verify_ms_median": median(vt), "verify_includes": "strict decoding with subgroup checks + 3 Miller loops (2 with prepared lines) + 1 final exponentiation, prepared VK cached",
         "batch_verify": bt,
     });
     println!("{}", serde_json::to_string_pretty(&out).unwrap());

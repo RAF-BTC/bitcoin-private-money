@@ -139,14 +139,11 @@ fn range64(
 ) -> Result<FpVar<Fr>, SynthesisError> {
     let mut acc = FpVar::Constant(Fr::zero());
     let mut c = Fr::one();
-    for i in 0..N_BITS {
+    for v in b.0.iter() {
         let bit: FpVar<Fr> = if boolean {
-            FpVar::from(Boolean::new_witness(
-                cs.clone(),
-                || Ok(b.0[i] == Fr::one()),
-            )?)
+            FpVar::from(Boolean::new_witness(cs.clone(), || Ok(*v == Fr::one()))?)
         } else {
-            FpVar::new_witness(cs.clone(), || Ok(b.0[i]))? // mutant: no booleanity constraint
+            FpVar::new_witness(cs.clone(), || Ok(*v))? // mutant: no booleanity constraint
         };
         acc += bit * c;
         c.double_in_place();

@@ -9,7 +9,10 @@ mod circuit;
 mod gadget;
 
 use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective, G2Affine};
-use ark_ec::{pairing::Pairing, AffineRepr, CurveGroup, VariableBaseMSM};
+use ark_ec::{
+    pairing::{Pairing, PairingOutput},
+    AffineRepr, CurveGroup, VariableBaseMSM,
+};
 use ark_ff::Zero;
 use ark_groth16::{Groth16, Proof};
 use ark_relations::gr1cs::{ConstraintSynthesizer, ConstraintSystem};
@@ -22,6 +25,7 @@ use pbit_core::poseidon::{hash, Tag};
 use rand::{rngs::StdRng, SeedableRng};
 use sha2::{Digest, Sha256};
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub use ark_groth16::{ProvingKey, VerifyingKey};
 
@@ -135,13 +139,72 @@ fn proof_from_bytes(b: &[u8; 192]) -> Option<Proof<Bls12_381>> {
     Some(p)
 }
 
-/// Random-linear-combination check over n proofs (n = 1 with r = 1 is plain Groth16 verification):
-/// prod_i e(r_i A_i, B_i) * e(-(sum r_i) alpha, beta) * e(-acc, gamma) * e(-sum r_i C_i, delta) == 1,
-/// acc = MSM(IC, (sum r_i, sum_i r_i x_i,1, ..)).
-fn check(vk: &VerifyingKey<Bls12_381>, items: &[(&[Fr; 10], Proof<Bls12_381>)], rs: &[Fr]) -> bool {
-    if vk.gamma_abc_g1.len() != N_PUBLIC + 1 {
-        return false;
+/// Verifying key prepared once: `e(alpha, beta)`, the Miller-loop line coefficients of `beta`, `-gamma`
+/// and `-delta`, and `vk_id`. `verify` and `batch_verify` take a cached instance from `prepared`; callers
+/// that hold a key for a long time can keep a `PreparedVk` and use `verify_prepared` directly.
+pub struct PreparedVk {
+    vk: VerifyingKey<Bls12_381>,
+    id: [u8; 32],
+    alpha_beta: PairingOutput<Bls12_381>,
+    beta: G2Prepared,
+    neg_gamma: G2Prepared,
+    neg_delta: G2Prepared,
+}
+
+type G2Prepared = <Bls12_381 as Pairing>::G2Prepared;
+
+pub fn prepare_vk(vk: &VerifyingKey<Bls12_381>) -> PreparedVk {
+    PreparedVk {
+        vk: vk.clone(),
+        id: vk_id(vk),
+        alpha_beta: Bls12_381::pairing(vk.alpha_g1, vk.beta_g2),
+        beta: vk.beta_g2.into(),
+        neg_gamma: (-vk.gamma_g2).into(),
+        neg_delta: (-vk.delta_g2).into(),
     }
+}
+
+/// Process-wide cache of prepared keys, looked up by `vk_id`.
+fn prepared(vk: &VerifyingKey<Bls12_381>) -> Arc<PreparedVk> {
+    static CACHE: OnceLock<Mutex<Vec<Arc<PreparedVk>>>> = OnceLock::new();
+    let id = vk_id(vk);
+    let mut cache = CACHE
+        .get_or_init(|| Mutex::new(Vec::new()))
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    if let Some(p) = cache.iter().find(|p| p.id == id) {
+        return p.clone();
+    }
+    let p = Arc::new(prepare_vk(vk));
+    cache.push(p.clone());
+    p
+}
+
+/// acc = MSM(IC, (s_0, s_1, .., s_10)).
+fn input_acc(pvk: &PreparedVk, scalars: &[Fr]) -> Option<G1Projective> {
+    (pvk.vk.gamma_abc_g1.len() == N_PUBLIC + 1)
+        .then(|| G1Projective::msm(&pvk.vk.gamma_abc_g1, scalars).expect("lengths match"))
+}
+
+/// Groth16 check e(A, B) * e(acc, -gamma) * e(C, -delta) == e(alpha, beta): three Miller loops, two of
+/// them with precomputed lines, and one final exponentiation.
+fn check_one(pvk: &PreparedVk, x: &[Fr; 10], p: &Proof<Bls12_381>) -> bool {
+    let mut s = vec![Fr::from(1u64)];
+    s.extend_from_slice(x);
+    let Some(acc) = input_acc(pvk, &s) else {
+        return false;
+    };
+    let mlo = Bls12_381::multi_miller_loop(
+        [p.a, acc.into_affine(), p.c],
+        [p.b.into(), pvk.neg_gamma.clone(), pvk.neg_delta.clone()],
+    );
+    Bls12_381::final_exponentiation(mlo) == Some(pvk.alpha_beta)
+}
+
+/// Random-linear-combination check over n proofs:
+/// prod_i e(r_i A_i, B_i) * e(-(sum r_i) alpha, beta) * e(acc, -gamma) * e(sum r_i C_i, -delta) == 1,
+/// acc = MSM(IC, (sum r_i, sum_i r_i x_i,1, ..)).
+fn check_batch(pvk: &PreparedVk, items: &[(&[Fr; 10], Proof<Bls12_381>)], rs: &[Fr]) -> bool {
     let mut agg = vec![Fr::zero(); N_PUBLIC + 1];
     let mut rsum = Fr::zero();
     for ((x, _), r) in items.iter().zip(rs) {
@@ -151,7 +214,9 @@ fn check(vk: &VerifyingKey<Bls12_381>, items: &[(&[Fr; 10], Proof<Bls12_381>)], 
             agg[j + 1] += *r * x[j];
         }
     }
-    let acc = G1Projective::msm(&vk.gamma_abc_g1, &agg).expect("lengths match");
+    let Some(acc) = input_acc(pvk, &agg) else {
+        return false;
+    };
     let cs: Vec<G1Affine> = items.iter().map(|(_, p)| p.c).collect();
     let csum = G1Projective::msm(&cs, rs).expect("lengths match");
     let mut g1: Vec<G1Affine> = items
@@ -159,22 +224,24 @@ fn check(vk: &VerifyingKey<Bls12_381>, items: &[(&[Fr; 10], Proof<Bls12_381>)], 
         .zip(rs)
         .map(|((_, p), r)| (p.a * r).into_affine())
         .collect();
-    let mut g2: Vec<G2Affine> = items.iter().map(|(_, p)| p.b).collect();
-    g1.push((-(vk.alpha_g1 * rsum)).into_affine());
-    g2.push(vk.beta_g2);
-    g1.push((-acc).into_affine());
-    g2.push(vk.gamma_g2);
-    g1.push((-csum).into_affine());
-    g2.push(vk.delta_g2);
-    Bls12_381::multi_pairing(g1, g2).is_zero()
+    let mut g2: Vec<G2Prepared> = items.iter().map(|(_, p)| p.b.into()).collect();
+    g1.push((-(pvk.vk.alpha_g1 * rsum)).into_affine());
+    g2.push(pvk.beta.clone());
+    g1.push(acc.into_affine());
+    g2.push(pvk.neg_gamma.clone());
+    g1.push(csum.into_affine());
+    g2.push(pvk.neg_delta.clone());
+    Bls12_381::final_exponentiation(Bls12_381::multi_miller_loop(g1, g2))
+        .is_some_and(|out| out.is_zero())
 }
 
-/// Verify one proof; subgroup checks included (spec §6.2, V2).
+/// Verify one proof; subgroup checks included (spec §6.2, V2). Uses the cached prepared key.
 pub fn verify(vk: &VerifyingKey<Bls12_381>, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
-    match proof_from_bytes(proof) {
-        Some(p) => check(vk, &[(public, p)], &[Fr::from(1u64)]),
-        None => false,
-    }
+    verify_prepared(&prepared(vk), public, proof)
+}
+
+pub fn verify_prepared(pvk: &PreparedVk, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
+    proof_from_bytes(proof).is_some_and(|p| check_one(pvk, public, &p))
 }
 
 /// Deterministic batch weight (spec 0.5 §8.2 point 3):
@@ -223,6 +290,14 @@ pub fn batch_verify(
     txid: &[u8; 32],
     items: &[([Fr; 10], [u8; 192])],
 ) -> bool {
+    batch_verify_prepared(&prepared(vk), txid, items)
+}
+
+pub fn batch_verify_prepared(
+    pvk: &PreparedVk,
+    txid: &[u8; 32],
+    items: &[([Fr; 10], [u8; 192])],
+) -> bool {
     let mut decoded = Vec::with_capacity(items.len());
     for (x, b) in items {
         match proof_from_bytes(b) {
@@ -233,13 +308,12 @@ pub fn batch_verify(
     if decoded.is_empty() {
         return true;
     }
-    let id = vk_id(vk);
     let rs: Vec<Fr> = items
         .iter()
         .enumerate()
-        .map(|(i, (x, b))| Fr::from(batch_weight(&id, txid, i as u32, x, b)))
+        .map(|(i, (x, b))| Fr::from(batch_weight(&pvk.id, txid, i as u32, x, b)))
         .collect();
-    check(vk, &decoded, &rs)
+    check_batch(pvk, &decoded, &rs)
 }
 
 pub fn vk_to_bytes(vk: &VerifyingKey<Bls12_381>) -> Vec<u8> {
@@ -275,8 +349,8 @@ pub fn vk_id(vk: &VerifyingKey<Bls12_381>) -> [u8; 32] {
     Sha256::digest(vk_to_bytes(vk)).into()
 }
 
-/// SHA256 of the canonical compressed proving-key bytes (spec APPENDIX-A §6; manifest field of spec 0.7
-/// §8.5.10). Streams the serialization into the hash: the 6.3 MB buffer is never materialized.
+/// SHA256 of the canonical compressed proving-key bytes, i.e. of the file written by `pk_save` (spec
+/// APPENDIX-A §6, §8.5.10). Streams the serialization into the hash.
 pub fn pk_sha256(pk: &ProvingKey<Bls12_381>) -> [u8; 32] {
     struct HashWriter(Sha256);
     impl std::io::Write for HashWriter {
@@ -294,20 +368,47 @@ pub fn pk_sha256(pk: &ProvingKey<Bls12_381>) -> [u8; 32] {
     w.0.finalize().into()
 }
 
-/// Saved uncompressed; loaded without point validation (the proving key is prover-side data: a corrupted
-/// key can only produce proofs that fail verification).
+/// Writes the canonical compressed serialization (spec §8.5.10, Δ10): the SHA256 of the file bytes is
+/// `pk_sha256(pk)`. The write goes through a temporary file and a rename.
 pub fn pk_save(pk: &ProvingKey<Bls12_381>, path: &Path) -> anyhow::Result<()> {
-    let mut f = std::io::BufWriter::new(std::fs::File::create(path)?);
-    pk.serialize_uncompressed(&mut f)?;
+    let tmp = path.with_extension("tmp");
+    {
+        let mut f = std::io::BufWriter::new(std::fs::File::create(&tmp)?);
+        pk.serialize_compressed(&mut f)?;
+        std::io::Write::flush(&mut f)?;
+    }
+    std::fs::rename(tmp, path)?;
     Ok(())
 }
+
+/// Reads a compressed proving key without checking a pin. Points are decompressed (on-curve) but not
+/// subgroup-checked: use `pk_load_checked` for a downloaded file.
 pub fn pk_load(path: &Path) -> anyhow::Result<ProvingKey<Bls12_381>> {
-    let f = std::io::BufReader::new(std::fs::File::open(path)?);
-    Ok(ProvingKey::<Bls12_381>::deserialize_with_mode(
-        f,
-        Compress::No,
-        Validate::No,
-    )?)
+    pk_from_bytes(&std::fs::read(path)?)
+}
+
+/// Reads a compressed proving key and refuses it, before any deserialization, unless SHA256 of the file
+/// bytes equals `expected_sha256` (the manifest `pk_sha256`, spec §8.5.10).
+pub fn pk_load_checked(
+    path: &Path,
+    expected_sha256: &[u8; 32],
+) -> anyhow::Result<ProvingKey<Bls12_381>> {
+    let bytes = std::fs::read(path)?;
+    let got: [u8; 32] = Sha256::digest(&bytes).into();
+    anyhow::ensure!(
+        &got == expected_sha256,
+        "proving key SHA256 {} does not match the pin {}",
+        hex::encode(got),
+        hex::encode(expected_sha256)
+    );
+    pk_from_bytes(&bytes)
+}
+
+fn pk_from_bytes(bytes: &[u8]) -> anyhow::Result<ProvingKey<Bls12_381>> {
+    let mut rd = bytes;
+    let pk = ProvingKey::<Bls12_381>::deserialize_with_mode(&mut rd, Compress::Yes, Validate::No)?;
+    anyhow::ensure!(rd.is_empty(), "trailing bytes after the proving key");
+    Ok(pk)
 }
 
 fn g1_json(p: &G1Affine) -> serde_json::Value {

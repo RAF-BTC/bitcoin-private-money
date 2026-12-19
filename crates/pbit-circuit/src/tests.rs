@@ -453,13 +453,55 @@ fn snarkjs_exports_are_well_formed() {
 
 #[test]
 fn pk_roundtrip() {
-    let dir = std::env::temp_dir().join(format!("pbit-pk-{}", std::process::id()));
-    pk_save(&keys().pk, &dir).unwrap();
-    let pk = pk_load(&dir).unwrap();
-    std::fs::remove_file(&dir).unwrap();
+    let path = std::env::temp_dir().join(format!("pbit-pk-{}.pk", std::process::id()));
+    pk_save(&keys().pk, &path).unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    // the file is the canonical compressed form, so the pin is the hash of exactly these bytes
+    assert_eq!(
+        <[u8; 32]>::from(Sha256::digest(&bytes)),
+        pk_sha256(&keys().pk)
+    );
+    assert_eq!(
+        bytes.len(),
+        keys().pk.serialized_size(ark_serialize::Compress::Yes)
+    );
+    let pin = pk_sha256(&keys().pk);
+    let pk = pk_load_checked(&path, &pin).unwrap();
     let t = &scenario().0[1];
     let proof = prove(&pk, &t.public, &t.w).unwrap();
     assert!(verify(&keys().vk, &t.public, &proof));
+    // wrong pin: refused before deserialization
+    let mut bad_pin = pin;
+    bad_pin[0] ^= 1;
+    let err = pk_load_checked(&path, &bad_pin).unwrap_err().to_string();
+    assert!(err.contains("does not match the pin"), "{err}");
+    // a file whose hash matches the pin but is not a proving key fails in deserialization
+    std::fs::write(&path, b"not a proving key").unwrap();
+    let junk_pin: [u8; 32] = Sha256::digest(b"not a proving key").into();
+    assert!(pk_load_checked(&path, &junk_pin).is_err());
+    // one flipped byte in a real key changes the hash: refused by the pin
+    let mut flipped = bytes.clone();
+    flipped[1000] ^= 0x01;
+    std::fs::write(&path, &flipped).unwrap();
+    assert!(pk_load_checked(&path, &pin).is_err());
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn prepared_vk_matches_and_is_reused() {
+    let pvk = prepare_vk(&keys().vk);
+    for (x, p) in proofs() {
+        assert!(verify_prepared(&pvk, x, p));
+        let mut bad = *x;
+        bad[9] += Fr::one();
+        assert!(!verify_prepared(&pvk, &bad, p));
+    }
+    assert!(batch_verify_prepared(&pvk, &[1u8; 32], proofs()));
+    // the cache returns the same prepared key for the same VK
+    assert!(Arc::ptr_eq(&prepared(&keys().vk), &prepared(&keys().vk)));
+    let other = setup_insecure_single_party([44u8; 32]);
+    assert!(!Arc::ptr_eq(&prepared(&keys().vk), &prepared(&other.vk)));
+    assert!(!verify(&other.vk, &proofs()[0].0, &proofs()[0].1));
 }
 
 #[test]

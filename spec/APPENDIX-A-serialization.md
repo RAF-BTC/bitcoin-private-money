@@ -179,4 +179,4 @@ For the circuit R_transfer v0.1 (19,479 constraints) with the insecure setup see
 | total | **6,266,736 bytes** |
 | `pk_sha256` | `cb3b5f03d4add4893e33cc638d7b184ac3511b1675324cd52b82220e02f0be95` |
 
-`pk_save` writes the **uncompressed** form (12,533,424 bytes) for fast loading. That form is a local file format and is **not** what `pk_sha256` hashes.
+`pk_save` writes exactly these compressed bytes (Δ10, F URGENT 16), so `pk_sha256` is the SHA256 of the distributed file. `pk_load_checked(path, pk_sha256)` checks the hash of the file bytes before deserializing them.
