@@ -330,17 +330,7 @@ fn cmd_sync(ctx: &Ctx, resend: Resend) -> Result<backend::Backends> {
     // back in the mempool cannot lead the wallet to spend the same note twice; our self-publications
     // stay until their commit is spent for good, and are sent again if the node lost them (spec 0.9 §3.2).
     let records = b.chain.records_since(w.birth_height);
-    let ledger_height = |o: &Outgoing| {
-        records
-            .iter()
-            .find(|r| {
-                r.record
-                    .nf
-                    .iter()
-                    .any(|nf| hex::encode(fr_to_le(nf)) == o.nullifiers[0])
-            })
-            .map(|r| r.height)
-    };
+    let ledger_height = |o: &Outgoing| outbox::ledger_height(&records, o);
     let done = outbox::reconcile(&mut w, tip, &ledger_height, b.publisher.as_ref(), resend);
     ctx.home.save_wallet(&w)?;
     ctx.home.save_cache(&cache)?;
@@ -693,12 +683,16 @@ fn publish_one(ctx: &Ctx, b: &backend::Backends, id: u32, feerate: f64) -> Resul
     let mut w = ctx.home.load_wallet()?;
     let (_, seed) = spending_key(&w)?;
     let tip = ctx.home.load_cache()?.synced_height.context("not synced")?;
+    let records = b.chain.records_since(w.birth_height);
     let p = outbox::publish(
         &mut w,
         &seed,
         b.publisher.as_ref(),
         id,
-        tip,
+        &outbox::ChainView {
+            tip,
+            ledger_height: &|o: &Outgoing| outbox::ledger_height(&records, o),
+        },
         feerate,
         &mut |w| ctx.home.save_wallet(w),
     )?;
@@ -719,11 +713,16 @@ fn cmd_cancel(ctx: &Ctx, id: u32, feerate: Option<f64>) -> Result<()> {
     let tx = outbox::cancel(&mut w, &seed, b.publisher.as_ref(), id, feerate, &mut |w| {
         ctx.home.save_wallet(w)
     })?;
+    let expiry = w
+        .outbox
+        .iter()
+        .find(|o| o.id == id)
+        .map_or(0, |o| o.expiry_height);
     println!(
-        "Cancellation of payment #{id} sent (transaction {}). Its envelope was not published.",
+        "Cancellation of payment #{id} sent (transaction {}). The cancellation itself publishes nothing.",
         tx.txid
     );
-    println!("The payment's notes stay locked until it expires: anyone who saw its reveal could still publish it.");
+    println!("{}", outbox::cancel_limit(expiry));
     Ok(())
 }
 

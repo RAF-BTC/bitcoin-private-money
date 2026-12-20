@@ -6,7 +6,9 @@
 //! ext_hash recomputed from M, Groth16 verify) and keeps tree, nullifiers and roots per block.
 //! It does NOT test transport, the carrier-transaction rules (V-1, batching) or reorgs: those belong
 //! to pbit-btc / pbit-ledger and to the regtest integration.
-use crate::backend::{to_circuit_witness, Anchor, Chain, ChainRecord, Prover, TransferWitness};
+use crate::backend::{
+    to_circuit_witness, Anchor, Chain, ChainRecord, Groth16Prover, Prover, TransferWitness,
+};
 use crate::{keys, plan, scan, transfer};
 use bitcoin::secp256k1::{schnorr, Message, Secp256k1, SecretKey, XOnlyPublicKey};
 use pbit_core::field::fr_to_le;
@@ -29,6 +31,9 @@ impl Prover for SimProver {
     }
     fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> anyhow::Result<[u8; 192]> {
         pbit_circuit::prove(&circuit_keys().pk, public, &to_circuit_witness(w))
+    }
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
+        pbit_circuit::verify(&circuit_keys().vk, public, proof)
     }
 }
 
@@ -532,6 +537,9 @@ impl Prover for NoProver {
     fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; 192]> {
         panic!("no proof may be built")
     }
+    fn verify(&self, _: &[Fr; 10], _: &[u8; 192]) -> bool {
+        panic!("no proof may be built")
+    }
 }
 
 /// Spec 0.6 §8.5.3: zero public amounts are refused before any note selection or proof.
@@ -576,7 +584,8 @@ fn zero_public_amounts_are_refused_before_proving() {
     }
 }
 
-/// Returns a fixed proof: this test checks only the ephemeral keys, the record is never published.
+/// Returns a fixed proof and accepts it: this test checks only the ephemeral keys, the record is never
+/// published.
 struct FixedProofProver;
 impl Prover for FixedProofProver {
     fn vk_id(&self) -> [u8; 32] {
@@ -584,6 +593,9 @@ impl Prover for FixedProofProver {
     }
     fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; 192]> {
         Ok([0; 192])
+    }
+    fn verify(&self, _: &[Fr; 10], _: &[u8; 192]) -> bool {
+        true
     }
 }
 
@@ -627,4 +639,71 @@ fn every_record_gets_a_fresh_ephemeral_key() {
         .record;
         assert!(epks.insert(r.epk), "esk reused");
     }
+}
+
+/// F URGENT 24 (REVIEW-wave3 §4.1): the honest PK with `delta_g1 = 0` and
+/// `a_query = [-alpha, 0, .., alpha at one wire, ..]`, so the proof element A is that wire times alpha,
+/// with no randomness. Its VK is untouched: the file passes its own pin and the `vk_id` check.
+fn save_subverted_pk(path: &std::path::Path) {
+    let k = circuit_keys();
+    let mut evil = k.pk.clone();
+    evil.delta_g1 = Default::default();
+    for q in evil.a_query.iter_mut() {
+        *q = Default::default();
+    }
+    evil.a_query[0] = -k.vk.alpha_g1;
+    evil.a_query[11] = k.vk.alpha_g1;
+    pbit_circuit::pk_save(&evil, path).unwrap();
+}
+
+/// Spec §10 Δ11: with a subverted proving key pinned by the manifest, the real prover passes the pin
+/// and the VK id, but the wallet verifies the proof against the pinned VK and discards the record. The
+/// same prover over the honest file builds a record the chain accepts.
+#[test]
+fn a_subverted_proving_key_never_yields_a_record() {
+    use bitcoin::hashes::{sha256, Hash};
+    let issuer = SecretKey::from_slice(&[9u8; 32]).unwrap();
+    let mut c = SimChain::new(&issuer, asset());
+    c.mine_empty(3);
+    let alice = wallet(51, 0);
+    let vk_bytes = pbit_circuit::vk_to_bytes(&circuit_keys().vk);
+    let dir = std::env::temp_dir();
+    let (evil, honest) = (
+        dir.join(format!("pbit-pk-evil-{}.bin", std::process::id())),
+        dir.join(format!("pbit-pk-honest-{}.bin", std::process::id())),
+    );
+    save_subverted_pk(&evil);
+    pbit_circuit::pk_save(&circuit_keys().pk, &honest).unwrap();
+    let prover = |p: &std::path::Path| {
+        let pin = sha256::Hash::hash(&std::fs::read(p).unwrap()).to_byte_array();
+        Groth16Prover::new(p.to_path_buf(), &vk_bytes, pin).unwrap()
+    };
+    let mint = || transfer::Request::Mint {
+        to: addr(&alice),
+        amount: 5,
+        issuer_key: &issuer,
+    };
+    let e = transfer::build(
+        &c,
+        &prover(&evil),
+        &alice.spend,
+        &params_for(&c),
+        &[],
+        mint(),
+    )
+    .err()
+    .expect("a record from a subverted key");
+    assert_eq!(e.to_string(), transfer::PK_INCONSISTENT);
+    let ok = transfer::build(
+        &c,
+        &prover(&honest),
+        &alice.spend,
+        &params_for(&c),
+        &[],
+        mint(),
+    )
+    .unwrap();
+    assert_eq!(c.mine(vec![ok.record]), vec![Ok(())]);
+    std::fs::remove_file(&evil).ok();
+    std::fs::remove_file(&honest).ok();
 }

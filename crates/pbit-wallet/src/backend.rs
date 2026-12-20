@@ -67,6 +67,9 @@ pub struct TransferWitness {
 pub trait Prover {
     fn vk_id(&self) -> [u8; 32];
     fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]>;
+    /// Checks `proof` against the VK pinned in the manifest, never against the VK inside the proving
+    /// key (spec §10 Δ11).
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool;
 }
 
 /// A self-publication signed but not yet broadcast.
@@ -122,6 +125,9 @@ pub trait Publisher {
         vout: u32,
         feerate_sat_vb: f64,
     ) -> Result<SignedTx>;
+    /// Txid of a mempool transaction that carries a record spending one of `nullifiers` (LE bytes),
+    /// whoever sent it.
+    fn mempool_carrier(&self, nullifiers: &[[u8; 32]; 2]) -> Result<Option<String>>;
 }
 
 pub struct Backends {
@@ -253,11 +259,26 @@ impl Chain for LedgerChain {
     }
 }
 
-struct Groth16Prover {
+pub(crate) struct Groth16Prover {
     pk_path: PathBuf,
     vk_id: [u8; 32],
     /// Manifest pin of the proving-key file bytes (spec §8.5.10, Δ10).
     pk_sha256: [u8; 32],
+    /// The VK pinned in the manifest, prepared for verification.
+    pvk: pbit_circuit::PreparedVk,
+}
+
+impl Groth16Prover {
+    /// `vk_bytes` must be the VK whose SHA256 is the manifest's `vk_sha256`.
+    pub(crate) fn new(pk_path: PathBuf, vk_bytes: &[u8], pk_sha256: [u8; 32]) -> Result<Self> {
+        let vk = pbit_circuit::vk_from_bytes(vk_bytes)?;
+        Ok(Groth16Prover {
+            pk_path,
+            vk_id: pbit_circuit::vk_id(&vk),
+            pk_sha256,
+            pvk: pbit_circuit::prepare_vk(&vk),
+        })
+    }
 }
 
 impl Prover for Groth16Prover {
@@ -277,6 +298,9 @@ impl Prover for Groth16Prover {
         }
         let cw = to_circuit_witness(w);
         pbit_circuit::prove(&pk, public, &cw)
+    }
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
+        pbit_circuit::verify_prepared(&self.pvk, public, proof)
     }
 }
 
@@ -328,6 +352,47 @@ impl BtcPublisher {
             Err(e) if not_found(&e) => Ok(false),
             Err(e) => Err(e),
         }
+    }
+
+    /// A transaction in the mempool (or, with -txindex, in a block); `None` if the node has none.
+    fn raw_tx(&self, txid: &str) -> Result<Option<bitcoin::Transaction>> {
+        match self
+            .rpc
+            .call("getrawtransaction", serde_json::json!([txid]))
+        {
+            Ok(v) => Ok(Some(bitcoin::consensus::encode::deserialize_hex(
+                v.as_str().context("getrawtransaction: not a string")?,
+            )?)),
+            Err(e) if not_found(&e) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    /// The output spent by a mempool input: from its parent if the parent is in the mempool, else
+    /// from the UTXO set as the chain sees it (the spend is only in the mempool).
+    fn prevout(&self, op: &bitcoin::OutPoint) -> Result<bitcoin::TxOut> {
+        if let Some(parent) = self.raw_tx(&op.txid.to_string())? {
+            return parent
+                .output
+                .get(op.vout as usize)
+                .cloned()
+                .with_context(|| format!("prevout {op}: no such output"));
+        }
+        let u = self.rpc.call(
+            "gettxout",
+            serde_json::json!([op.txid.to_string(), op.vout, false]),
+        )?;
+        let btc = u["value"]
+            .as_f64()
+            .with_context(|| format!("prevout {op}: not found"))?;
+        Ok(bitcoin::TxOut {
+            value: bitcoin::Amount::from_btc(btc).map_err(|e| anyhow!("prevout value: {e}"))?,
+            script_pubkey: bitcoin::ScriptBuf::from_hex(
+                u["scriptPubKey"]["hex"]
+                    .as_str()
+                    .context("prevout: no script")?,
+            )?,
+        })
     }
 }
 
@@ -477,6 +542,40 @@ impl Publisher for BtcPublisher {
                 .to_string(),
         })
     }
+
+    fn mempool_carrier(&self, nullifiers: &[[u8; 32]; 2]) -> Result<Option<String>> {
+        let txids = self.rpc.call("getrawmempool", serde_json::json!([]))?;
+        for txid in txids.as_array().context("getrawmempool: not an array")? {
+            let txid = txid.as_str().context("getrawmempool: txid not a string")?;
+            let Some(tx) = self.raw_tx(txid)? else {
+                continue; // left the mempool meanwhile
+            };
+            if tx.input.iter().all(|i| i.witness.len() < 2) {
+                continue;
+            }
+            // the prevouts tell a taproot script-path spend from the rest (pbit-btc envelope rule)
+            let prevouts = tx
+                .input
+                .iter()
+                .map(|i| self.prevout(&i.previous_output))
+                .collect::<Result<Vec<_>>>()?;
+            for (_, payload) in pbit_btc::extract_envelopes(&tx, &prevouts) {
+                let records = pbit_core::record::decode_payload(&payload).unwrap_or_default();
+                let spends = |r: &Record| {
+                    r.nf.iter()
+                        .any(|nf| nullifiers.contains(&pbit_core::field::fr_to_le(nf)))
+                };
+                if records
+                    .iter()
+                    .filter_map(|b| Record::decode(b).ok())
+                    .any(|r| spends(&r))
+                {
+                    return Ok(Some(txid.to_string()));
+                }
+            }
+        }
+        Ok(None)
+    }
 }
 
 /// Connect to the node of `deployment` (regtest only) and open the wallet's ledger state.
@@ -519,11 +618,11 @@ pub fn connect(deployment: &Deployment, home: &Home) -> Result<Backends> {
             src: BtcSource { rpc: rpc.clone() },
             path,
         }),
-        prover: Box::new(Groth16Prover {
-            pk_path: deployment.pk_path.clone(),
-            vk_id,
+        prover: Box::new(Groth16Prover::new(
+            deployment.pk_path.clone(),
+            &vk_bytes,
             pk_sha256,
-        }),
+        )?),
         publisher: Box::new(BtcPublisher {
             rpc,
             core_wallet: deployment.core_wallet.clone(),
@@ -593,12 +692,11 @@ mod tests {
             }),
         };
         let public = [Fr::from(0u64); 10];
-        let vk_id = pbit_circuit::vk_id(&keys.vk);
-        let wrong = Groth16Prover {
-            pk_path: path.clone(),
-            vk_id,
-            pk_sha256: [0xab; 32],
+        let vk_bytes = pbit_circuit::vk_to_bytes(&keys.vk);
+        let prover = |pk_path: &std::path::Path, pin| {
+            Groth16Prover::new(pk_path.to_path_buf(), &vk_bytes, pin).unwrap()
         };
+        let wrong = prover(&path, [0xab; 32]);
         let e = format!("{:#}", wrong.prove(&public, &w).unwrap_err());
         assert!(
             e.contains("refused (manifest pin pk_sha256)") && e.contains("does not match the pin"),
@@ -616,20 +714,12 @@ mod tests {
         bytes[last] ^= 1;
         let tampered = path.with_extension("tampered");
         std::fs::write(&tampered, &bytes).unwrap();
-        let altered = Groth16Prover {
-            pk_path: tampered.clone(),
-            vk_id,
-            pk_sha256: pin,
-        };
+        let altered = prover(&tampered, pin);
         let e = format!("{:#}", altered.prove(&public, &w).unwrap_err());
         assert!(e.contains("does not match the pin"), "{e}");
         std::fs::remove_file(&tampered).ok();
         // with the right pin the check passes; the (meaningless) witness then fails inside the prover, not at the pin
-        let right = Groth16Prover {
-            pk_path: path.clone(),
-            vk_id,
-            pk_sha256: pin,
-        };
+        let right = prover(&path, pin);
         if let Err(e) = right.prove(&public, &w) {
             assert!(!e.to_string().contains("pk_sha256"), "{e}");
         }

@@ -145,6 +145,10 @@ pub fn check_public_amount(req: &Request) -> Result<()> {
     }
 }
 
+pub const PK_INCONSISTENT: &str = "The proving key is not consistent with the manifest: the proof it made does not \
+     verify against the manifest's verifying key. The payment was discarded; nothing was stored, exported or \
+     published. Get the proving key from another source and check the deployment.";
+
 /// Build and prove one record. `notes` are the spendable notes (see `scan::spendable`).
 pub fn build(
     chain: &dyn Chain,
@@ -317,6 +321,11 @@ pub fn build(
         outputs,
     };
     record.proof = prover.prove(&public, &witness)?;
+    // Spec §10 Δ11 (F URGENT 24): a subverted proving key can make invalid proofs that fingerprint
+    // the wallet; such a record never leaves this function.
+    if !prover.verify(&public, &record.proof) {
+        bail!("{PK_INCONSISTENT}");
+    }
     if let Request::Mint { issuer_key, .. } = req {
         let secp = Secp256k1::new();
         let kp = Keypair::from_secret_key(&secp, issuer_key);

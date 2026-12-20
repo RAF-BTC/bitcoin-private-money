@@ -9,10 +9,11 @@
 //! - Every `sync` sends again what the node no longer has: after a one-block reorg Core drops
 //!   transactions whose anti-fee-sniping nLockTime is no longer final.
 //! - `pbit cancel` sweeps an unrevealed commit through the key path, without publishing the envelope.
-use crate::backend::{CommitStatus, Publisher};
+use crate::backend::{ChainRecord, CommitStatus, Publisher};
 use crate::privacy;
 use crate::store::{Outgoing, Publication, SignedTx, WalletFile};
 use anyhow::{bail, Context, Result};
+use pbit_core::field::fr_to_le;
 use pbit_core::note::commit_key_for_payload;
 use pbit_core::record::encode_payload;
 
@@ -28,6 +29,29 @@ fn payload_of(o: &Outgoing) -> Result<Vec<u8>> {
     Ok(encode_payload(&[
         hex::decode(&o.record_hex).context("damaged record in wallet.json")?
     ]))
+}
+
+fn nullifier_bytes(o: &Outgoing) -> Result<[[u8; 32]; 2]> {
+    let nf = |h: &str| -> Result<[u8; 32]> {
+        hex::decode(h)
+            .ok()
+            .and_then(|b| b.try_into().ok())
+            .context("damaged nullifier in wallet.json")
+    };
+    Ok([nf(&o.nullifiers[0])?, nf(&o.nullifiers[1])?])
+}
+
+/// Block in which the ledger accepted a record spending one of `o`'s nullifiers, whoever published it.
+pub fn ledger_height(records: &[ChainRecord], o: &Outgoing) -> Option<u32> {
+    records
+        .iter()
+        .find(|r| {
+            r.record
+                .nf
+                .iter()
+                .any(|nf| o.nullifiers.contains(&hex::encode(fr_to_le(nf))))
+        })
+        .map(|r| r.height)
 }
 
 fn entry(w: &mut WalletFile, id: u32) -> Result<&mut Outgoing> {
@@ -52,16 +76,24 @@ pub fn reserved_nfs(w: &WalletFile, tip: u32) -> Vec<String> {
         .collect()
 }
 
+/// What the wallet knows of the chain: its synced tip, and the block in which the ledger accepted a
+/// record of ours, if it did.
+pub struct ChainView<'a> {
+    pub tip: u32,
+    pub ledger_height: &'a dyn Fn(&Outgoing) -> Option<u32>,
+}
+
 /// Self-publish record `id`: sign commit + reveal, save them, then broadcast.
 pub fn publish(
     w: &mut WalletFile,
     seed: &[u8; 64],
     publisher: &dyn Publisher,
     id: u32,
-    tip: u32,
+    chain: &ChainView,
     feerate_sat_vb: f64,
     persist: &mut dyn FnMut(&WalletFile) -> Result<()>,
 ) -> Result<Publication> {
+    let tip = chain.tip;
     let o = entry(w, id)?;
     match &o.publication {
         // same record = same payload = same commit key and address: a second publication would be
@@ -76,6 +108,17 @@ pub fn publish(
         bail!(
             "Payment #{id} expired at block {}: it can no longer be published.",
             o.expiry_height
+        );
+    }
+    // F URGENT 23: a relayer (or anyone holding the file) may have published it already; a second
+    // carrier would pay a fee for nothing and show this wallet as the payer
+    if let Some(h) = (chain.ledger_height)(o) {
+        bail!("Payment #{id} is already in block {h}, published by someone else (your relayer?). Nothing was sent.");
+    }
+    if let Some(txid) = publisher.mempool_carrier(&nullifier_bytes(o)?)? {
+        bail!(
+            "Payment #{id} is already waiting for a block in transaction {txid}, published by someone else (your \
+             relayer?). Nothing was sent."
         );
     }
     let payload = payload_of(o)?;
@@ -99,6 +142,16 @@ pub fn publish(
     entry(w, id)?.status = "published, waiting for a block".into();
     persist(w)?;
     Ok(p)
+}
+
+/// What a cancellation cannot do (F URGENT 28): the reveal was broadcast when the payment was
+/// published, and whoever saw it can extract the record and publish it in another transaction.
+pub fn cancel_limit(expiry_height: u32) -> String {
+    format!(
+        "A cancel cannot take back a reveal that someone has already seen: anyone who saw it can extract the \
+         payment and publish it, and then it goes through normally. Either way the payment's notes stay reserved \
+         until block {expiry_height}."
+    )
 }
 
 /// Cancel the self-publication of record `id`: key-path spend of its commit, no envelope published.
@@ -273,6 +326,8 @@ mod tests {
         commits: HashMap<String, (XOnlyPublicKey, Vec<u8>)>,
         /// commit txid -> confirmations of a conflicting transaction
         conflicted: HashMap<String, u32>,
+        /// someone else's carrier in the mempool: txid -> nullifier (hex) of a record it carries
+        foreign: Vec<(String, String)>,
         log: Vec<String>,
     }
 
@@ -398,6 +453,13 @@ mod tests {
                 }
             })
         }
+        fn mempool_carrier(&self, nullifiers: &[[u8; 32]; 2]) -> Result<Option<String>> {
+            let n = self.0.borrow();
+            Ok(n.foreign
+                .iter()
+                .find(|(_, nf)| nullifiers.iter().any(|x| hex::encode(x) == *nf))
+                .map(|(t, _)| t.clone()))
+        }
         fn cancel(
             &self,
             commit_key: &SecretKey,
@@ -464,6 +526,9 @@ mod tests {
     fn no_save() -> impl FnMut(&WalletFile) -> Result<()> {
         |_| Ok(())
     }
+    fn at<'a>(tip: u32, ledger_height: &'a dyn Fn(&Outgoing) -> Option<u32>) -> ChainView<'a> {
+        ChainView { tip, ledger_height }
+    }
     fn never_accepted(_: &Outgoing) -> Option<u32> {
         None
     }
@@ -474,8 +539,26 @@ mod tests {
     fn commit_key_comes_from_the_payload_and_a_restore_reuses_none() {
         let node = FakeNode::new(200);
         let mut w = wallet(vec![record(1, 344), record(2, 344)]);
-        let p1 = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap();
-        let p2 = publish(&mut w, &SEED, &node, 2, 200, 1.0, &mut no_save()).unwrap();
+        let p1 = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
+        let p2 = publish(
+            &mut w,
+            &SEED,
+            &node,
+            2,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         let key_of = |p: &Publication| node.0.borrow().commits[&p.commit.txid].0;
         for (p, o) in [(&p1, record(1, 344)), (&p2, record(2, 344))] {
             assert_eq!(
@@ -485,7 +568,16 @@ mod tests {
         }
         assert_ne!(key_of(&p1), key_of(&p2));
         let mut restored = wallet(vec![record(3, 344)]);
-        let p3 = publish(&mut restored, &SEED, &node, 3, 200, 1.0, &mut no_save()).unwrap();
+        let p3 = publish(
+            &mut restored,
+            &SEED,
+            &node,
+            3,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         assert!(
             ![key_of(&p1), key_of(&p2)].contains(&key_of(&p3)),
             "no internal key is reused after a restore"
@@ -508,7 +600,16 @@ mod tests {
             saved.borrow_mut().push(node.log().len());
             Ok(())
         };
-        publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut persist).unwrap();
+        publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut persist,
+        )
+        .unwrap();
         let log = node.log();
         assert_eq!(log.len(), 3, "{log:?}");
         assert!(
@@ -521,17 +622,31 @@ mod tests {
             1,
             "first save right after signing, before the first broadcast"
         );
-        let e = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save())
-            .unwrap_err()
-            .to_string();
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(e.contains("already self-published"), "{e}");
         let mut late = wallet(vec![record(2, 210)]);
-        assert!(
-            publish(&mut late, &SEED, &node, 2, 210, 1.0, &mut no_save())
-                .unwrap_err()
-                .to_string()
-                .contains("expired")
-        );
+        assert!(publish(
+            &mut late,
+            &SEED,
+            &node,
+            2,
+            &at(210, &never_accepted),
+            1.0,
+            &mut no_save()
+        )
+        .unwrap_err()
+        .to_string()
+        .contains("expired"));
     }
 
     /// C3 (A finding): after a one-block reorg Core drops commit and reveal; the next sync sends them
@@ -540,7 +655,16 @@ mod tests {
     fn reorg_drops_the_pair_and_sync_sends_it_again() {
         let node = FakeNode::new(200);
         let mut w = wallet(vec![record(1, 344)]);
-        let p = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap();
+        let p = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         node.mine(1);
         node.reorg_one_block();
         node.mine(1);
@@ -571,7 +695,16 @@ mod tests {
     fn unrevealed_commit_is_kept_after_expiry_until_cancelled() {
         let node = FakeNode::new(200);
         let mut w = wallet(vec![record(1, 210)]);
-        let p = publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap();
+        let p = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         {
             // the commit is mined, the reveal is lost (e.g. evicted)
             let mut n = node.0.borrow_mut();
@@ -606,9 +739,17 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("already cancelled"));
-        let e = publish(&mut w, &SEED, &node, 1, 100, 1.0, &mut no_save())
-            .unwrap_err()
-            .to_string();
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(100, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(
             e.contains("would reuse its commit address"),
             "an identical payload is never published again: {e}"
@@ -672,6 +813,53 @@ mod tests {
         );
     }
 
+    /// F URGENT 23: a record that a relayer already put in the mempool or in a block is never
+    /// self-published again, whatever `--id` says, and nothing reaches the node.
+    #[test]
+    fn a_record_published_by_someone_else_is_not_published_again() {
+        let node = FakeNode::new(200);
+        let mut w = wallet(vec![record(1, 344)]);
+        node.0
+            .borrow_mut()
+            .foreign
+            .push(("relayer-tx".into(), w.outbox[0].nullifiers[1].clone()));
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            e.contains("already waiting for a block in transaction relayer-tx"),
+            "{e}"
+        );
+        node.0.borrow_mut().foreign.clear();
+        let mined = |_: &Outgoing| Some(201);
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(205, &mined),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("already in block 201"), "{e}");
+        assert!(
+            node.log().is_empty(),
+            "nothing prepared or sent: {:?}",
+            node.log()
+        );
+        assert!(w.outbox[0].publication.is_none());
+    }
+
     /// `pbit cancel` refuses a revealed payment and a record never self-published; a commit that never
     /// reached the node is sent first, then swept.
     #[test]
@@ -682,12 +870,30 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("not self-published"));
-        publish(&mut w, &SEED, &node, 1, 200, 1.0, &mut no_save()).unwrap();
+        publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         assert!(cancel(&mut w, &SEED, &node, 1, 1.0, &mut no_save())
             .unwrap_err()
             .to_string()
             .contains("already revealed"));
-        let p2 = publish(&mut w, &SEED, &node, 2, 200, 1.0, &mut no_save()).unwrap();
+        let p2 = publish(
+            &mut w,
+            &SEED,
+            &node,
+            2,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         node.0.borrow_mut().mempool.clear(); // both dropped
         reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::No);
         assert!(
@@ -700,7 +906,16 @@ mod tests {
             vec![p2.commit.txid.clone(), tx.txid]
         );
         // a commit whose coins went elsewhere can never be mined: released once the conflict is final
-        let p3 = publish(&mut w, &SEED, &node, 3, 200, 1.0, &mut no_save()).unwrap();
+        let p3 = publish(
+            &mut w,
+            &SEED,
+            &node,
+            3,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
         node.0
             .borrow_mut()
             .mempool
