@@ -1346,6 +1346,7 @@ dependencies = [
  "hex",
  "pbit-core",
  "rand",
+ "rayon",
  "serde_json",
  "sha2",
 ]

@@ -722,3 +722,64 @@ fn pk_sha256_is_sha256_of_compressed_bytes() {
         hex::encode(pk_sha256(pk))
     );
 }
+
+#[test]
+fn verification_runs_on_one_thread_from_any_caller() {
+    assert_eq!(on_one_thread(rayon::current_num_threads), 1);
+    let (x, p) = proofs()[0];
+    // from plain threads and from workers of the global rayon pool, concurrently
+    let handles: Vec<_> = (0..4)
+        .map(|_| std::thread::spawn(move || verify(&keys().vk, &x, &p)))
+        .collect();
+    assert!(handles.into_iter().all(|h| h.join().unwrap()));
+    use rayon::prelude::*;
+    assert!((0..16)
+        .into_par_iter()
+        .all(|i| batch_verify(&keys().vk, &[i as u8; 32], proofs())));
+}
+
+fn tampered_pk(f: impl FnOnce(&mut ProvingKey<Bls12_381>)) -> ProvingKey<Bls12_381> {
+    let mut pk = keys().pk.clone();
+    f(&mut pk);
+    pk
+}
+
+#[test]
+fn pk_check_accepts_the_honest_key_and_rejects_subversions() {
+    pk_check(&keys().pk, &keys().vk).expect("honest PK");
+    let g1 = |s: u64| (G1Affine::generator() * Fr::from(s)).into_affine();
+    let cases: Vec<(&str, ProvingKey<Bls12_381>)> = vec![
+        // F URGENT 24: delta_g1 = 0 and a_query rewritten so that A = ask·G
+        (
+            "delta_g1 = 0",
+            tampered_pk(|pk| pk.delta_g1 = G1Affine::zero()),
+        ),
+        (
+            "delta_g1 scaled",
+            tampered_pk(|pk| pk.delta_g1 = (pk.delta_g1 * Fr::from(2u64)).into_affine()),
+        ),
+        (
+            "embedded VK of another setup",
+            tampered_pk(|pk| pk.vk = setup_insecure_single_party([45u8; 32]).vk),
+        ),
+        (
+            "one b_g2_query entry",
+            tampered_pk(|pk| {
+                pk.b_g2_query[100] = (pk.b_g2_query[100] + G2Affine::generator()).into_affine()
+            }),
+        ),
+        (
+            "one a_query entry (witness variable)",
+            tampered_pk(|pk| pk.a_query[20] = g1(7)),
+        ),
+        (
+            "all of a_query",
+            tampered_pk(|pk| pk.a_query.iter_mut().for_each(|a| *a = g1(3))),
+        ),
+    ];
+    for (name, pk) in cases {
+        let r = pk_check(&pk, &keys().vk);
+        assert!(r.is_err(), "{name} must be rejected");
+        println!("pk_check rejects {name}: {}", r.unwrap_err());
+    }
+}

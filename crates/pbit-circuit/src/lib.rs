@@ -8,12 +8,12 @@
 mod circuit;
 mod gadget;
 
-use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective, G2Affine};
+use ark_bls12_381::{Bls12_381, Fr, G1Affine, G1Projective, G2Affine, G2Projective};
 use ark_ec::{
     pairing::{Pairing, PairingOutput},
     AffineRepr, CurveGroup, VariableBaseMSM,
 };
-use ark_ff::Zero;
+use ark_ff::{UniformRand, Zero};
 use ark_groth16::{Groth16, Proof};
 use ark_relations::gr1cs::{ConstraintSynthesizer, ConstraintSystem};
 use ark_serialize::{CanonicalDeserialize, CanonicalSerialize, Compress, Validate};
@@ -240,8 +240,24 @@ pub fn verify(vk: &VerifyingKey<Bls12_381>, public: &[Fr; 10], proof: &[u8; 192]
     verify_prepared(&prepared(vk), public, proof)
 }
 
+/// Runs `f` on one dedicated rayon worker owned by the calling thread (created on first use). The
+/// arkworks MSM and multi-Miller loop are rayon-parallel; inside this one-thread pool they run
+/// sequentially on that worker, so no other worker wakes up and spins (F URGENT 26, spec §8.5.11). The
+/// calling thread blocks while `f` runs. Readers parallelise across envelopes, not inside one.
+fn on_one_thread<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    thread_local! {
+        static POOL: rayon::ThreadPool = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .thread_name(|_| "pbit-verify".into())
+            .build()
+            .expect("one-thread verification pool");
+    }
+    POOL.with(|pool| pool.install(f))
+}
+
+/// Verifies one proof on a single thread (`on_one_thread`).
 pub fn verify_prepared(pvk: &PreparedVk, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
-    proof_from_bytes(proof).is_some_and(|p| check_one(pvk, public, &p))
+    on_one_thread(|| proof_from_bytes(proof).is_some_and(|p| check_one(pvk, public, &p)))
 }
 
 /// Deterministic batch weight (spec 0.5 §8.2 point 3):
@@ -293,11 +309,16 @@ pub fn batch_verify(
     batch_verify_prepared(&prepared(vk), txid, items)
 }
 
+/// Verifies the batch of one envelope on a single thread (`on_one_thread`).
 pub fn batch_verify_prepared(
     pvk: &PreparedVk,
     txid: &[u8; 32],
     items: &[([Fr; 10], [u8; 192])],
 ) -> bool {
+    on_one_thread(|| batch_verify_inner(pvk, txid, items))
+}
+
+fn batch_verify_inner(pvk: &PreparedVk, txid: &[u8; 32], items: &[([Fr; 10], [u8; 192])]) -> bool {
     let mut decoded = Vec::with_capacity(items.len());
     for (x, b) in items {
         match proof_from_bytes(b) {
@@ -305,8 +326,11 @@ pub fn batch_verify_prepared(
             None => return false,
         }
     }
-    if decoded.is_empty() {
-        return true;
+    match decoded.as_slice() {
+        [] => return true,
+        // one proof: (prod of the n = 1 batch equation)^(1/r_1) is the plain equation, r_1 != 0
+        [(x, p)] => return check_one(pvk, x, p),
+        _ => {}
     }
     let rs: Vec<Fr> = items
         .iter()
@@ -402,6 +426,148 @@ pub fn pk_load_checked(
         hex::encode(expected_sha256)
     );
     pk_from_bytes(&bytes)
+}
+
+/// `pk_load_checked` followed by `pk_check` against the VK pinned in the manifest.
+pub fn pk_load_verified(
+    path: &Path,
+    expected_sha256: &[u8; 32],
+    pinned_vk: &VerifyingKey<Bls12_381>,
+) -> anyhow::Result<ProvingKey<Bls12_381>> {
+    let pk = pk_load_checked(path, expected_sha256)?;
+    pk_check(&pk, pinned_vk)?;
+    Ok(pk)
+}
+
+/// Consistency of a proving key with the pinned VK (F URGENT 24). The pin on the file only says which
+/// bytes were published; this checks that those bytes can produce proofs for the pinned VK:
+/// 1. the VK embedded in the PK equals the pinned VK;
+/// 2. `beta_g1` and `delta_g1` are not the identity and e(beta_g1, delta_g2) = e(delta_g1, beta_g2)
+///    (arkworks draws random generators, so only generator-free relations can be checked);
+/// 3. e(sum r_i·b_g1_i, beta_g2) = e(beta_g1, sum r_i·b_g2_i) for random r_i: the G1 and G2 copies of
+///    the B query encode the same polynomials;
+/// 4. a self-test: a proof of a random transfer (two real inputs with random Merkle paths, three random
+///    outputs) made with this PK verifies against the pinned VK.
+///
+/// It does not establish subversion zero knowledge: `a_query`, `h_query` and `l_query` have no G2
+/// counterpart in the PK, so an entry changed only for a witness variable that is 0 in the self-test
+/// passes 1-4. Soundness never depends on the PK, only on the VK and the setup.
+pub fn pk_check(
+    pk: &ProvingKey<Bls12_381>,
+    pinned_vk: &VerifyingKey<Bls12_381>,
+) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        vk_to_bytes(&pk.vk) == vk_to_bytes(pinned_vk),
+        "the PK embeds a different VK"
+    );
+    anyhow::ensure!(
+        !pk.beta_g1.is_zero() && !pk.delta_g1.is_zero(),
+        "beta_g1 or delta_g1 is the identity"
+    );
+    let ok = Bls12_381::multi_pairing(
+        [pk.beta_g1, -pk.delta_g1],
+        [pinned_vk.delta_g2, pinned_vk.beta_g2],
+    )
+    .is_zero();
+    anyhow::ensure!(ok, "beta_g1/delta_g1 inconsistent with the VK");
+    anyhow::ensure!(
+        pk.b_g1_query.len() == pk.b_g2_query.len(),
+        "B query lengths differ"
+    );
+    let mut rng = rand::thread_rng();
+    let rs: Vec<Fr> = (0..pk.b_g1_query.len())
+        .map(|_| Fr::from(u128::rand(&mut rng)))
+        .collect();
+    let b1 = G1Projective::msm(&pk.b_g1_query, &rs).expect("lengths match");
+    let b2 = G2Projective::msm(&pk.b_g2_query, &rs).expect("lengths match");
+    let ok = Bls12_381::multi_pairing(
+        [b1.into_affine(), -pk.beta_g1],
+        [pinned_vk.beta_g2, b2.into_affine()],
+    )
+    .is_zero();
+    anyhow::ensure!(ok, "b_g1_query and b_g2_query are inconsistent");
+    let (public, w) = self_test_witness(&mut rng);
+    let proof = prove(pk, &public, &w)?;
+    anyhow::ensure!(
+        verify_prepared(&prepared(pinned_vk), &public, &proof),
+        "self-test proof made with this PK does not verify against the pinned VK"
+    );
+    Ok(())
+}
+
+/// A random, valid transfer: two real input notes of random value at random positions of a tree with
+/// random leaves, three outputs with random owners. Almost every witness variable is non-zero.
+fn self_test_witness<R: rand::Rng>(rng: &mut R) -> ([Fr; 10], TransferWitness) {
+    let (ask, nsk) = (Fr::rand(rng), Fr::rand(rng));
+    let nk = hash(Tag::Nk, &[nsk]);
+    let a_pk = hash(Tag::Own, &[hash(Tag::Ak, &[ask]), nk]);
+    let asset = Fr::rand(rng);
+    let mut tree = pbit_core::merkle::Tree::new();
+    let mut notes = Vec::new();
+    for _ in 0..2 {
+        for _ in 0..rng.gen_range(1..6) {
+            tree.append(Fr::rand(rng));
+        }
+        let n = Note {
+            owner: a_pk,
+            v: rng.gen_range(1..1u64 << 40),
+            asset,
+            rho: Fr::rand(rng),
+            rcm: Fr::rand(rng),
+        };
+        let pos = tree.append(n.cm());
+        notes.push((n, pos));
+    }
+    let nf = [notes[0].0.nullifier(&nk), notes[1].0.nullifier(&nk)];
+    let total = notes[0].0.v + notes[1].0.v;
+    let v0 = rng.gen_range(0..=total);
+    let v1 = rng.gen_range(0..=total - v0);
+    let vals = [v0, v1, total - v0 - v1];
+    let outputs: [OutputWitness; 3] = std::array::from_fn(|j| OutputWitness {
+        owner: Fr::rand(rng),
+        v: vals[j],
+        rcm: Fr::rand(rng),
+    });
+    let cm: Vec<Fr> = (0..3)
+        .map(|j| {
+            Note {
+                owner: outputs[j].owner,
+                v: outputs[j].v,
+                asset,
+                rho: rho_out(&nf[0], &nf[1], j as u8),
+                rcm: outputs[j].rcm,
+            }
+            .cm()
+        })
+        .collect();
+    let public = [
+        tree.root(),
+        nf[0],
+        nf[1],
+        cm[0],
+        cm[1],
+        cm[2],
+        Fr::zero(),
+        Fr::zero(),
+        Fr::zero(),
+        Fr::rand(rng),
+    ];
+    let input = |i: usize| InputWitness {
+        v: notes[i].0.v,
+        rho: notes[i].0.rho,
+        rcm: notes[i].0.rcm,
+        path: tree.path(notes[i].1).expect("leaf exists"),
+    };
+    (
+        public,
+        TransferWitness {
+            ask,
+            nsk,
+            asset,
+            inputs: [input(0), input(1)],
+            outputs,
+        },
+    )
 }
 
 fn pk_from_bytes(bytes: &[u8]) -> anyhow::Result<ProvingKey<Bls12_381>> {
