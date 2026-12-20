@@ -124,9 +124,30 @@ impl Manifest {
         Ok(m)
     }
 
-    /// Field formats of spec §9: ASCII text, 32-byte pins as lowercase hex, ord inscription ids for the
-    /// Poseidon parameters, the spec and every VK.
+    /// Rules of spec §9: the fixed version-0 parameters (Δ11), ASCII text, 32-byte pins as lowercase
+    /// hex, ord inscription ids for the Poseidon parameters, the spec and every VK.
     pub fn validate(&self) -> Result<(), CoreError> {
+        if self.version != 0 {
+            return Err(CoreError::Malformed("only manifest version 0 is defined"));
+        }
+        if self.anchor_window != 2016 {
+            return Err(CoreError::Malformed("anchor_window must be 2016 in v0"));
+        }
+        if self.min_carrier_feerate != 1 {
+            return Err(CoreError::Malformed("min_carrier_feerate must be 1 in v0"));
+        }
+        if self.asset.decimals != 0 {
+            return Err(CoreError::Malformed("decimals must be 0 in v0"));
+        }
+        if !(1..=1u64 << 63).contains(&self.asset.supply_cap) {
+            return Err(CoreError::Malformed("supply_cap must be in 1..=2^63"));
+        }
+        let name = self.asset.name.as_bytes();
+        if name.is_empty() || name.len() > 32 || !name.iter().all(|c| (0x20..=0x7e).contains(c)) {
+            return Err(CoreError::Malformed(
+                "asset name must be 1 to 32 printable ASCII characters",
+            ));
+        }
         if !self.canonical_json().is_ascii() {
             return Err(CoreError::Malformed("manifest must be ASCII"));
         }
@@ -263,11 +284,53 @@ mod tests {
         m.vks[0].pk_sha256 = "55".repeat(31);
         assert!(m.validate().is_err());
         let mut m = sample();
-        m.asset.name = "PBIT-TÉST".into();
+        m.vks[0].system = "groth16-é".into();
         assert_eq!(
             m.validate(),
             Err(CoreError::Malformed("manifest must be ASCII"))
         );
+    }
+
+    /// Spec §9 Δ11 (F URGENT 27): fixed version-0 parameters.
+    #[test]
+    fn fixed_v0_parameters() {
+        let rejects = |f: &dyn Fn(&mut Manifest), why: &'static str| {
+            let mut m = sample();
+            f(&mut m);
+            assert_eq!(m.validate(), Err(CoreError::Malformed(why)));
+            assert!(Manifest::from_canonical_json(&m.canonical_json()).is_err());
+        };
+        let accepts = |f: &dyn Fn(&mut Manifest)| {
+            let mut m = sample();
+            f(&mut m);
+            assert_eq!(m.validate(), Ok(()));
+        };
+        let window = "anchor_window must be 2016 in v0";
+        rejects(&|m| m.anchor_window = 0, window);
+        rejects(&|m| m.anchor_window = 2015, window);
+        rejects(&|m| m.anchor_window = u32::MAX, window);
+        let feerate = "min_carrier_feerate must be 1 in v0";
+        rejects(&|m| m.min_carrier_feerate = 0, feerate);
+        rejects(&|m| m.min_carrier_feerate = 2, feerate);
+        rejects(&|m| m.asset.decimals = 8, "decimals must be 0 in v0");
+        rejects(&|m| m.asset.decimals = 255, "decimals must be 0 in v0");
+        let cap = "supply_cap must be in 1..=2^63";
+        rejects(&|m| m.asset.supply_cap = 0, cap);
+        rejects(&|m| m.asset.supply_cap = (1 << 63) + 1, cap);
+        rejects(&|m| m.asset.supply_cap = u64::MAX, cap);
+        accepts(&|m| m.asset.supply_cap = 1);
+        accepts(&|m| m.asset.supply_cap = 1 << 63);
+        let name = "asset name must be 1 to 32 printable ASCII characters";
+        rejects(&|m| m.asset.name = String::new(), name);
+        rejects(&|m| m.asset.name = "N".repeat(33), name);
+        rejects(&|m| m.asset.name = "PBIT\nTEST".into(), name);
+        rejects(&|m| m.asset.name = "PBIT\u{7f}".into(), name);
+        rejects(&|m| m.asset.name = "PBIT\u{0}".into(), name);
+        rejects(&|m| m.asset.name = "PBIT-TÉST".into(), name);
+        accepts(&|m| m.asset.name = "N".repeat(32));
+        accepts(&|m| m.asset.name = " ".into());
+        accepts(&|m| m.asset.name = "~\"\\ !".into());
+        rejects(&|m| m.version = 1, "only manifest version 0 is defined");
     }
 
     #[test]
