@@ -105,3 +105,14 @@ Stato delle voci 15–21:
     - Un terzo ha estratto il record dalla reveal e lo ha pubblicato: pagamento eseguito (63/20/17).
     - La nota in ingresso resta bloccata fino alla scadenza (144 blocchi).
     - Il wallet lo dice nel messaggio; va detto anche nel manuale. Nessuna perdita di fondi.
+
+## Verifica finale della wave 4 (2026-12-20, spec DRAFT 0.11, codice `083c1c3`; dettagli in `REVIEW-wave4.md`)
+
+- **23 chiuso.** T14g e T14f: ripubblicazione rifiutata, nessuna portante.
+- **24 chiuso.** PK con `delta_g1` = 0 rifiutata al caricamento. PK che passa `pk_load_verified` ma produce prove invalide: il wallet scarta il pagamento. Nessun record in catena nelle due prove dal vivo.
+- **25 chiuso.** Al più 1 record non pagato per blocco; la spesa si ferma al budget di 5 000 sat al giorno; 3 record su 6 restano in coda.
+- **26 chiuso per l'attesa attiva, aperto per il default (B).** Caso peggiore: 7,1 µs/vB con `--threads 1`, 10,8–11,0 µs/vB con il default di 10 thread. Proposta: default = core di prestazione (o 4), oppure criterio dichiarato con `--threads 1`.
+- **27 chiuso.** 25 manifest limite: B e F concordano.
+- **28 chiuso.** Messaggio e `crates/pbit-wallet/README.md`.
+
+29. **A (bassa): il relayer non controlla nel mempool i nullifier delle portanti altrui** [REPL T14e]. Bob pubblica Z e subito dopo il relayer 1 pubblica lo stesso record: la portante del relayer diventa `V4_NF_SPENT`, con una fee pagata per nulla. Il wallet di C fa già questo controllo (`mempool_carrier`).
