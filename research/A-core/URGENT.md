@@ -137,3 +137,8 @@ C2 e C3 richiedono anche una decisione sulla spec (§3.2).
   - I pagati hanno ancora la precedenza.
   - `submit` rifiuta un record non pagato quando la coda dei non pagati è piena (`UnpaidQueueFull`).
 - **[INF]:** con il budget la spesa massima per i record non pagati è dichiarata e limitata. Restano possibili record di spam validi, che fanno crescere lo stato di tutti, ma solo dentro quel budget.
+- **F URGENT 29 [CODE]:** prima di pianificare, `publish` legge le portanti nel mempool con `pbit_btc::mempool_envelopes`, che usa la stessa regola di lettura dei blocchi. I prevout si prendono dal genitore nel mempool, altrimenti da `gettxout`.
+  - Un record con un nullifier già speso da una portante nel mempool resta in coda ma non viene pianificato. Compare in `in_mempool_carrier` insieme al txid della portante.
+  - Se quella portante viene minata, il controllo successivo scarta il record (`NullifierSpent`). Se sparisce, il record viene pubblicato.
+  - Se la lettura del mempool fallisce, non si pubblica nulla.
+  - Nuovo metodo `Rpc::call_opt`: restituisce `None` per l'errore -5 ("non trovato").

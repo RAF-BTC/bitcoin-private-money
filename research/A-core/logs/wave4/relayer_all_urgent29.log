@@ -1,0 +1,37 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s
+     Running unittests src/lib.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/d1add6b276c20675/out/pbit_relayer-d1add6b276c20675)
+
+running 14 tests
+test tests::envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth ... ok
+test tests::fee_note_checks ... ok
+test tests::fee_note_is_checked_before_ledger_and_proof ... ok
+test tests::feerate_floor_and_record_file_formats ... ok
+test tests::ledger_rejection_and_unknown_vk ... ok
+test tests::mnemonic_derivation_matches_spec_and_wallet ... ok
+test tests::pending_nullifiers_block_republication ... ok
+test tests::records_spent_by_a_mempool_carrier_are_found ... ok
+test tests::tampered_proof_is_rejected_individually ... ok
+test tests::unpaid_budget_per_block ... ok
+test tests::unpaid_budget_per_day ... ok
+test tests::unpaid_policy_off_and_on ... ok
+test tests::unpaid_records_never_travel_alone ... ok
+test tests::valid_record_with_fee_to_relayer_is_accepted ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 205.81s
+
+     Running unittests src/main.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/c0916fff4aa59744/out/pbit_relayer-c0916fff4aa59744)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/regtest_e2e.rs (<scratchpad>/A-core-target/debug/build/pbit-relayer/e8d170614ada0ded/out/regtest_e2e-e8d170614ada0ded)
+
+running 3 tests
+test mint_then_relayed_transfer_with_fee_floor ... ok
+test shallow_anchor_reorg_pending_and_recover ... Bitcoin Core starting
+ok
+test unpaid_budget_per_block_per_day_and_never_alone ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 233.58s
+
