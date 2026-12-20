@@ -83,7 +83,7 @@ F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova
 
 ## Quale esperimento cambierebbe il verdetto
 
-- Halo2 completo, che supera tutti i test di accettazione e la soglia sullo spam: si passerebbe a Halo2.
+- Halo2 completo, che supera tutti i test di accettazione: si passerebbe a Halo2. Il prototipo del solo circuito rispetta già la soglia sullo spam: circa 5,8–5,9 µs/vB contro 10, misura ripetuta il 20 dicembre a macchina libera. Vale solo nel layout a due corsie e con la verifica su un thread. Mancano wallet, ledger e un secondo verificatore indipendente.
 - Verifica troppo lenta su un telefono: si alzerebbe la fee minima delle transazioni oppure si passerebbe a Halo2.
 - Una regola di Bitcoin che limita i dati nel witness: il trasporto andrebbe riprogettato.
 - Un attacco pubblico alla curva BLS12-381: Groth16 su questa curva diventerebbe inaccettabile.
