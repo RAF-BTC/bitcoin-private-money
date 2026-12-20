@@ -9,7 +9,8 @@
 //! 4. the fee note: output 2 must decrypt with the relayer's `ivk_enc` and open `cm_2` to the
 //!    relayer's own address for at least the advertised fee, in the deployment asset. With the
 //!    operator policy `accept_unpaid` (off by default, spec DRAFT 0.10 §10) a record whose fee note
-//!    does not decrypt is accepted as unpaid work, and is published after the paid ones.
+//!    does not decrypt is accepted as unpaid work, and is published after the paid ones, within the
+//!    operator's `UnpaidBudget` (spec DRAFT 0.11 §10), and never alone in its own envelope.
 //!
 //! The relayer then publishes up to N records in ONE envelope (`varint(n) ‖ varbytes(record)*`),
 //! with nullifiers disjoint inside the batch, under the 400,000 WU standard limit and at a feerate
@@ -18,7 +19,9 @@
 
 use anyhow::{anyhow, bail, Result};
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
-use pbit_btc::publish::{reveal_output_script, reveal_vsize, CommitInfo, MAX_STANDARD_TX_WEIGHT};
+use pbit_btc::publish::{
+    fee_for, reveal_output_script, reveal_vsize, CommitInfo, MAX_STANDARD_TX_WEIGHT, P2TR_DUST_SAT,
+};
 use pbit_core::encryption::{shared_secret, try_decrypt};
 use pbit_core::field::fr_to_le;
 use pbit_core::note::{
@@ -27,6 +30,7 @@ use pbit_core::note::{
 use pbit_core::record::{encode_payload, Record};
 use pbit_core::Fr;
 use pbit_ledger::{Ledger, Reject};
+use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
 /// What the relayer needs from a ledger synced to the chain tip.
@@ -142,6 +146,8 @@ pub enum RelayError {
     DuplicateNullifier,
     /// a nullifier of this record is in a reveal of this relayer that is still in the mempool
     AlreadyPublished,
+    /// unpaid record refused: `UnpaidBudget::max_queued` unpaid records are already waiting
+    UnpaidQueueFull,
 }
 
 impl std::fmt::Display for RelayError {
@@ -170,6 +176,105 @@ pub struct FeePolicy {
     /// accept a record whose fee note does not decrypt with this relayer's key, as unpaid work
     /// (spec DRAFT 0.10 §10, F URGENT 19). A fee note that decrypts but is wrong is still refused.
     pub accept_unpaid: bool,
+}
+
+/// Operator budget for unpaid records (spec DRAFT 0.11 §10, F URGENT 25). Defaults:
+/// `DEFAULT_UNPAID_BUDGET`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnpaidBudget {
+    /// unpaid records published per block, counted at the tip height of each `publish`
+    pub max_per_block: u32,
+    /// sats charged to unpaid records (`unpaid_cost`) in any 24-hour window
+    pub max_sat_per_day: u64,
+    /// unpaid records waiting in the queue; each one is verified again at every `publish`
+    pub max_queued: u32,
+}
+
+/// One unpaid record per block, 5,000 sat per day, 10 queued. At 2 sat/vB an unpaid TRANSFER costs
+/// about 1,050 sat in an envelope of its own and about 340 sat next to paid records, so the daily
+/// cap allows roughly 5 to 15 unpaid records.
+pub const DEFAULT_UNPAID_BUDGET: UnpaidBudget = UnpaidBudget {
+    max_per_block: 1,
+    max_sat_per_day: 5_000,
+    max_queued: 10,
+};
+
+impl Default for UnpaidBudget {
+    fn default() -> Self {
+        DEFAULT_UNPAID_BUDGET
+    }
+}
+
+/// Commit size charged to an envelope that carries no paid record: two P2WPKH inputs, the P2TR
+/// commit output and a P2TR change output (about 233 vB), rounded up.
+pub const COMMIT_VSIZE_FOR_BUDGET: u64 = 250;
+
+/// One publication that carried unpaid records (a line of `unpaid.jsonl`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UnpaidSpend {
+    /// unix time of the publication
+    pub time: u64,
+    /// chain tip when it was published
+    pub height: u32,
+    pub records: u32,
+    pub sat: u64,
+}
+
+/// What the budget still allows in one `publish`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnpaidAllowance {
+    pub records: u32,
+    pub sat: u64,
+}
+
+impl UnpaidAllowance {
+    pub const NONE: Self = Self { records: 0, sat: 0 };
+}
+
+/// Remaining budget at chain tip `tip` and unix time `now`, given the past publications `spent`.
+/// Entries dated after `now` count against the day.
+pub fn unpaid_allowance(
+    budget: &UnpaidBudget,
+    spent: &[UnpaidSpend],
+    tip: u32,
+    now: u64,
+) -> UnpaidAllowance {
+    let this_block: u64 = spent
+        .iter()
+        .filter(|s| s.height == tip)
+        .map(|s| u64::from(s.records))
+        .sum();
+    let today: u64 = spent
+        .iter()
+        .filter(|s| now.saturating_sub(s.time) < 86_400)
+        .map(|s| s.sat)
+        .sum();
+    UnpaidAllowance {
+        records: u64::from(budget.max_per_block)
+            .saturating_sub(this_block)
+            .try_into()
+            .unwrap_or(0),
+        sat: budget.max_sat_per_day.saturating_sub(today),
+    }
+}
+
+/// Sats charged to the unpaid records of one envelope at `feerate`: the reveal fee they add to the
+/// paid records' reveal, or, with no paid record, the whole reveal fee plus `COMMIT_VSIZE_FOR_BUDGET`.
+pub fn unpaid_cost(records: &[&Checked], feerate: f64) -> u64 {
+    let reveal_fee = |rs: &[&[u8]]| fee_for(reveal_weight_for(rs) / 4, feerate).max(P2TR_DUST_SAT);
+    let all: Vec<&[u8]> = records.iter().map(|c| c.bytes.as_slice()).collect();
+    let paid: Vec<&[u8]> = records
+        .iter()
+        .filter(|c| !c.unpaid)
+        .map(|c| c.bytes.as_slice())
+        .collect();
+    if paid.len() == all.len() {
+        0
+    } else if paid.is_empty() {
+        reveal_fee(&all) + fee_for(COMMIT_VSIZE_FOR_BUDGET, feerate)
+    } else {
+        reveal_fee(&all).saturating_sub(reveal_fee(&paid))
+    }
 }
 
 /// Fee note check (spec §6.4 recipient check, applied by the relayer to output 2). Returns its value.
@@ -248,18 +353,24 @@ pub fn anchor_depth(c: &Checked, tip: u32) -> u32 {
 /// Envelopes to publish, paid records first and then unpaid ones, each in queue order, as lists of
 /// queue indices:
 /// - first, one shared envelope with up to `max_batch` records whose anchor is at least
-///   `MIN_SHARED_ANCHOR_DEPTH` deep, nullifiers disjoint, reveal within `MAX_STANDARD_TX_WEIGHT`;
-/// - then, only if `shallow_alone`, each shallower record in an envelope of its own. Otherwise
-///   shallow records wait in the queue until they are deep enough.
+///   `MIN_SHARED_ANCHOR_DEPTH` deep, nullifiers disjoint, reveal within `MAX_STANDARD_TX_WEIGHT`.
+///   Unpaid records join it only while `unpaid` allows their number and their `unpaid_cost` at
+///   `feerate`;
+/// - then, only if `shallow_alone`, each shallower paid record in an envelope of its own. Other
+///   shallow records wait in the queue until they are deep enough; unpaid records never travel
+///   alone (spec DRAFT 0.11 §10).
 pub fn plan_envelopes(
     queue: &[Checked],
     max_batch: usize,
     tip: u32,
     shallow_alone: bool,
+    unpaid: UnpaidAllowance,
+    feerate: f64,
 ) -> Vec<Vec<usize>> {
     let mut seen: HashSet<[u8; 32]> = HashSet::new();
     let mut shared: Vec<usize> = Vec::new();
     let mut alone: Vec<Vec<usize>> = Vec::new();
+    let mut unpaid_in = 0u32;
     let mut order: Vec<usize> = (0..queue.len()).collect();
     order.sort_by_key(|&i| queue[i].unpaid);
     for i in order {
@@ -269,16 +380,20 @@ pub fn plan_envelopes(
             continue;
         }
         if anchor_depth(c, tip) >= MIN_SHARED_ANCHOR_DEPTH {
-            if shared.len() >= max_batch {
+            if shared.len() >= max_batch || (c.unpaid && unpaid_in >= unpaid.records) {
                 continue;
             }
-            let mut trial: Vec<&[u8]> = shared.iter().map(|&j| queue[j].bytes.as_slice()).collect();
-            trial.push(&c.bytes);
-            if reveal_weight_for(&trial) > MAX_STANDARD_TX_WEIGHT {
+            let mut trial: Vec<&Checked> = shared.iter().map(|&j| &queue[j]).collect();
+            trial.push(c);
+            let bytes: Vec<&[u8]> = trial.iter().map(|t| t.bytes.as_slice()).collect();
+            if reveal_weight_for(&bytes) > MAX_STANDARD_TX_WEIGHT
+                || (c.unpaid && unpaid_cost(&trial, feerate) > unpaid.sat)
+            {
                 continue;
             }
+            unpaid_in += u32::from(c.unpaid);
             shared.push(i);
-        } else if shallow_alone {
+        } else if shallow_alone && !c.unpaid {
             alone.push(vec![i]);
         } else {
             continue;

@@ -174,6 +174,28 @@ fn paid(min_fee: u64) -> FeePolicy {
     }
 }
 
+/// No limit on unpaid records (tests that are not about the budget).
+const ANY: UnpaidAllowance = UnpaidAllowance {
+    records: u32::MAX,
+    sat: u64::MAX,
+};
+
+/// `base` as an unpaid record with fresh nullifiers.
+fn unpaid_copy(base: &Checked, k: u64) -> Checked {
+    let mut c = base.clone();
+    c.unpaid = true;
+    c.fee = 0;
+    c.record.nf = [fr_from_u64(5000 + 2 * k), fr_from_u64(5001 + 2 * k)];
+    c
+}
+
+fn paid_record() -> (FakeLedger, Checked) {
+    let r = relayer();
+    let (l, b) = transfer(1, &r.address());
+    let c = check_record(&l, &verifiers(), &r, paid(1), &b).unwrap();
+    (l, c)
+}
+
 fn verifiers() -> Vec<ProofCheck> {
     verifiers_from_vk_bytes(&[pbit_circuit::vk_to_bytes(&keys().vk)]).unwrap()
 }
@@ -268,8 +290,14 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     let mut other = c1.clone();
     other.record.nf = [fr_from_u64(1001), fr_from_u64(1002)];
     queue.push(other);
-    assert_eq!(plan_envelopes(&queue, 10, tip, false), vec![vec![0, 2]]);
-    assert_eq!(plan_envelopes(&queue, 1, tip, false), vec![vec![0]]);
+    assert_eq!(
+        plan_envelopes(&queue, 10, tip, false, UnpaidAllowance::NONE, 2.0),
+        vec![vec![0, 2]]
+    );
+    assert_eq!(
+        plan_envelopes(&queue, 1, tip, false, UnpaidAllowance::NONE, 2.0),
+        vec![vec![0]]
+    );
     // R-1: anchors shallower than 6 blocks never share an envelope
     let mut shallow = c1.clone();
     shallow.record.nf = [fr_from_u64(2001), fr_from_u64(2002)];
@@ -279,17 +307,24 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     deep6.record.anchor_height = tip - 5; // exactly 6 confirmations
     let q2 = vec![shallow.clone(), c1.clone(), deep6];
     assert_eq!(
-        plan_envelopes(&q2, 10, tip, false),
+        plan_envelopes(&q2, 10, tip, false, UnpaidAllowance::NONE, 2.0),
         vec![vec![1, 2]],
         "shallow record waits"
     );
     assert_eq!(
-        plan_envelopes(&q2, 10, tip, true),
+        plan_envelopes(&q2, 10, tip, true, UnpaidAllowance::NONE, 2.0),
         vec![vec![1, 2], vec![0]],
         "shallow record travels alone"
     );
     assert_eq!(
-        plan_envelopes(&[shallow.clone(), shallow], 10, tip, true),
+        plan_envelopes(
+            &[shallow.clone(), shallow],
+            10,
+            tip,
+            true,
+            UnpaidAllowance::NONE,
+            2.0
+        ),
         vec![vec![0]],
         "same nullifiers once"
     );
@@ -301,7 +336,7 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
             c
         })
         .collect();
-    let plan = plan_envelopes(&big, 1000, tip, false);
+    let plan = plan_envelopes(&big, 1000, tip, false, UnpaidAllowance::NONE, 2.0);
     assert_eq!(plan.len(), 1);
     let refs: Vec<&[u8]> = plan[0].iter().map(|&i| big[i].bytes.as_slice()).collect();
     assert!(reveal_weight_for(&refs) <= MAX_STANDARD_TX_WEIGHT);
@@ -374,8 +409,132 @@ fn unpaid_policy_off_and_on() {
     let mut c = c;
     c.record.nf = [fr_from_u64(4001), fr_from_u64(4002)];
     let queue = vec![c, paid_rec];
-    assert_eq!(plan_envelopes(&queue, 10, l.tip, false), vec![vec![1, 0]]);
-    assert_eq!(plan_envelopes(&queue, 1, l.tip, false), vec![vec![1]]);
+    assert_eq!(
+        plan_envelopes(&queue, 10, l.tip, false, ANY, 2.0),
+        vec![vec![1, 0]]
+    );
+    assert_eq!(
+        plan_envelopes(&queue, 1, l.tip, false, ANY, 2.0),
+        vec![vec![1]]
+    );
+}
+
+#[test]
+fn unpaid_budget_per_block() {
+    let (l, paid_rec) = paid_record();
+    let tip = l.tip;
+    let budget = UnpaidBudget {
+        max_per_block: 2,
+        max_sat_per_day: 1_000_000,
+        max_queued: 10,
+    };
+    let now = 1_000_000;
+    let spend = |height, records| UnpaidSpend {
+        time: now - 60,
+        height,
+        records,
+        sat: 100,
+    };
+    let records = |log: &[UnpaidSpend]| unpaid_allowance(&budget, log, tip, now).records;
+    assert_eq!(records(&[]), 2);
+    assert_eq!(records(&[spend(tip, 1)]), 1);
+    assert_eq!(records(&[spend(tip, 1), spend(tip, 3)]), 0);
+    assert_eq!(records(&[spend(tip - 1, 2)]), 2, "an earlier block");
+    let queue: Vec<Checked> = (0..4).map(|k| unpaid_copy(&paid_rec, k)).collect();
+    let one_left = unpaid_allowance(&budget, &[spend(tip, 1)], tip, now);
+    assert_eq!(
+        plan_envelopes(&queue, 10, tip, false, one_left, 2.0),
+        vec![vec![0]]
+    );
+    let fresh = unpaid_allowance(&budget, &[], tip, now);
+    assert_eq!(
+        plan_envelopes(&queue, 10, tip, false, fresh, 2.0),
+        vec![vec![0, 1]]
+    );
+    // the cap counts unpaid records only; paid records still come first
+    let mut q = queue.clone();
+    q.push(paid_rec);
+    assert_eq!(
+        plan_envelopes(&q, 10, tip, false, one_left, 2.0),
+        vec![vec![4, 0]]
+    );
+    assert_eq!(
+        plan_envelopes(&q, 10, tip, false, UnpaidAllowance::NONE, 2.0),
+        vec![vec![4]]
+    );
+}
+
+#[test]
+fn unpaid_budget_per_day() {
+    let (l, paid_rec) = paid_record();
+    let tip = l.tip;
+    let budget = UnpaidBudget {
+        max_per_block: 100,
+        max_sat_per_day: 5_000,
+        max_queued: 10,
+    };
+    let now = 10_000_000u64;
+    let at = |time: u64, sat| UnpaidSpend {
+        time,
+        height: 1,
+        records: 1,
+        sat,
+    };
+    let sat = |log: &[UnpaidSpend]| unpaid_allowance(&budget, log, tip, now).sat;
+    assert_eq!(sat(&[at(now - 86_399, 1_000), at(now - 10, 1_500)]), 2_500);
+    assert_eq!(sat(&[at(now - 86_400, 4_000)]), 5_000, "older than 24 h");
+    assert_eq!(sat(&[at(now + 3_600, 4_000)]), 1_000, "dated in the future");
+    assert_eq!(sat(&[at(now - 1, 9_000)]), 0);
+    // alone, unpaid records pay the reveal and a commit; next to a paid record, only their bytes
+    let (u0, u1) = (unpaid_copy(&paid_rec, 0), unpaid_copy(&paid_rec, 1));
+    let alone1 = unpaid_cost(&[&u0], 2.0);
+    let alone2 = unpaid_cost(&[&u0, &u1], 2.0);
+    let riding2 = unpaid_cost(&[&paid_rec, &u0, &u1], 2.0);
+    assert_eq!(unpaid_cost(&[&paid_rec], 2.0), 0);
+    assert!(alone1 > fee_for(COMMIT_VSIZE_FOR_BUDGET, 2.0) && alone1 < alone2);
+    assert!(riding2 < alone1, "{riding2} {alone1}");
+    println!("unpaid cost at 2 sat/vB: alone {alone1}, two alone {alone2}, two next to a paid record {riding2}");
+    let allow = |sat| UnpaidAllowance { records: 100, sat };
+    let queue = vec![u0.clone(), u1.clone()];
+    assert!(plan_envelopes(&queue, 10, tip, false, allow(alone1 - 1), 2.0).is_empty());
+    assert_eq!(
+        plan_envelopes(&queue, 10, tip, false, allow(alone1), 2.0),
+        vec![vec![0]]
+    );
+    assert_eq!(
+        plan_envelopes(&queue, 10, tip, false, allow(alone2), 2.0),
+        vec![vec![0, 1]]
+    );
+    let q = vec![u0, u1, paid_rec];
+    assert_eq!(
+        plan_envelopes(&q, 10, tip, false, allow(riding2), 2.0),
+        vec![vec![2, 0, 1]]
+    );
+}
+
+#[test]
+fn unpaid_records_never_travel_alone() {
+    let (l, paid_rec) = paid_record();
+    let tip = l.tip;
+    let mut shallow_paid = paid_rec.clone();
+    shallow_paid.record.anchor_height = tip;
+    let mut shallow_unpaid = unpaid_copy(&paid_rec, 0);
+    shallow_unpaid.record.anchor_height = tip;
+    let deep_unpaid = unpaid_copy(&paid_rec, 1);
+    let mut deep6_unpaid = unpaid_copy(&paid_rec, 2);
+    deep6_unpaid.record.anchor_height = tip - 5;
+    let q = vec![shallow_unpaid.clone(), shallow_paid, deep_unpaid];
+    assert_eq!(
+        plan_envelopes(&q, 10, tip, true, ANY, 2.0),
+        vec![vec![2], vec![1]],
+        "with --shallow-alone the shallow paid record goes alone, the shallow unpaid one waits"
+    );
+    assert!(plan_envelopes(&[shallow_unpaid.clone()], 10, tip, true, ANY, 2.0).is_empty());
+    assert_eq!(
+        plan_envelopes(&[shallow_unpaid, deep6_unpaid], 10, tip, true, ANY, 2.0),
+        vec![vec![1]],
+        "6 confirmations are enough"
+    );
 }
 
 #[test]

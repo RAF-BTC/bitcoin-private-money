@@ -177,6 +177,28 @@ that does decrypt must open `cm_2` and reach `min_fee`, and precheck and proof a
 `plan_envelopes` puts paid records before unpaid ones, so unpaid work never pushes paid records out
 of an envelope.
 
+**Unpaid budget (spec DRAFT 0.11 §10, F URGENT 25).** Without a cap, `accept_unpaid` is unlimited
+free work. F's case: Alice paid herself three times, and the relayer spent 2,562 sat while she spent
+nothing. `UnpaidBudget` caps it. The values are set at `init` and stored in `config.json`:
+
+| Limit | Flag | Default |
+|---|---|---|
+| unpaid records published per block (counted at the tip height of each `publish`) | `--unpaid-max-per-block` | 1 |
+| sats charged to unpaid records in any 24 hours | `--unpaid-max-sat-per-day` | 5,000 |
+| unpaid records waiting in the queue (each is verified again at every `publish`) | `--unpaid-max-queued` | 10 |
+
+- An unpaid record is charged the reveal fee it adds to the paid records' reveal. With no paid
+  record in the envelope, it is charged the whole reveal fee plus a 250 vB commit (two P2WPKH
+  inputs, the commit output and a P2TR change output, rounded up).
+- Measured at 2 sat/vB (unit test): one TRANSFER alone 1,044 sat; two alone 1,380 sat; two next to a
+  paid record 670 sat. With the default cap, that is about 5 to 15 unpaid records a day.
+- Each publication with unpaid records is logged in `unpaid.jsonl` **before** broadcast, so a crash
+  can only overstate the spending.
+- Unpaid records never travel alone, even with `--shallow-alone`: they wait until their anchor is
+  at least 6 blocks deep.
+- `submit` refuses an unpaid record when `max_queued` unpaid records are already waiting
+  (`UnpaidQueueFull`).
+
 `check_record` runs the cheapest check first (fee note, then precheck, then proof; C review R-3).
 `plan_envelopes` keeps queue order (paid records first), disjoint nullifiers and a reveal of at most 400,000 WU (595
 TRANSFER records). Records with an anchor at least 6 blocks deep share one envelope (at most N).
@@ -204,7 +226,15 @@ rejected logs. Commands:
   manifest and the saved VKs by syncing from the activation height (R-4).
 
 **Tests.**
-- 10 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`. The `FakeLedger` used for them lives only in
+- 13 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`,
+  `unpaid_budget_per_block`, `unpaid_budget_per_day` and `unpaid_records_never_travel_alone`.
+- End-to-end `unpaid_budget_per_block_per_day_and_never_alone` (CLI relayer, real ledger). With
+  limits of 1 per block, 2,500 sat per day and 4 queued:
+  - a fifth unpaid record is refused;
+  - the shallow unpaid record waits even with `--shallow-alone`;
+  - one unpaid record is published per block;
+  - the third is held by the daily cap;
+  - the two published records are applied. The `FakeLedger` used for them lives only in
   `src/tests.rs` and stands in for `precheck` there.
 - 1 end-to-end test, `shallow_anchor_reorg_pending_and_recover`, passed 3 runs out of 3:
   - a deep record H and a shallow record M are published in separate envelopes;
@@ -223,7 +253,8 @@ rejected logs. Commands:
   - a carrier under the floor mined and ignored;
   - the relayed batch applied;
   - relayer digest equal to the test ledger's digest.
-- Logs in `research/A-core/logs/wave2/relayer_*.log` and `research/A-core/logs/wave3/`.
+- Logs in `research/A-core/logs/wave2/relayer_*.log`, `research/A-core/logs/wave3/` and
+  `research/A-core/logs/wave4/`.
 - Default node paths derive from `CARGO_MANIFEST_DIR`, so the regtest tests run from any working
   directory. The wallet binary `pbit` must be built in the same target directory.
 

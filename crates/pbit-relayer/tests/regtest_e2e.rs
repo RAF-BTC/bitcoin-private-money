@@ -113,6 +113,35 @@ struct Out {
     rseed: [u8; 32],
 }
 
+/// Regtest manifest for `keys`, active from `activation_height`.
+fn test_manifest(keys: &pbit_circuit::Keys, activation_height: u32) -> Manifest {
+    Manifest {
+        activation_height,
+        anchor_window: 2016,
+        asset: AssetInfo {
+            decimals: 0,
+            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
+            name: "PBIT-TEST".into(),
+            supply_cap: 21_000_000,
+        },
+        min_carrier_feerate: 1,
+        network: "regtest".into(),
+        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
+        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
+        protocol: "PBIT".into(),
+        spec_inscription: format!("{}i0", "02".repeat(32)),
+        spec_sha256: "00".repeat(32),
+        version: 0,
+        vks: vec![VkEntry {
+            index: 0,
+            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+            vk_sha256: hex::encode(vk_id(&keys.vk)),
+            vk_inscription: format!("{}i0", "03".repeat(32)),
+            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
+        }],
+    }
+}
+
 /// Build and prove a record anchored at `anchor` on the ledger's active chain, with real E1 ciphertexts.
 #[allow(clippy::too_many_arguments)]
 fn make(
@@ -208,31 +237,7 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     let keys = setup_insecure_single_party([0x2a; 32]);
     let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
-    let m = Manifest {
-        activation_height: tip0 + 1,
-        anchor_window: 2016,
-        asset: AssetInfo {
-            decimals: 0,
-            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
-            name: "PBIT-TEST".into(),
-            supply_cap: 21_000_000,
-        },
-        min_carrier_feerate: 1,
-        network: "regtest".into(),
-        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
-        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
-        protocol: "PBIT".into(),
-        spec_inscription: format!("{}i0", "02".repeat(32)),
-        spec_sha256: "00".repeat(32),
-        version: 0,
-        vks: vec![VkEntry {
-            index: 0,
-            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
-            vk_sha256: hex::encode(vk_id(&keys.vk)),
-            vk_inscription: format!("{}i0", "03".repeat(32)),
-            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
-        }],
-    };
+    let m = test_manifest(&keys, tip0 + 1);
     let mut l = Ledger::try_new(m.clone(), [7u8; 36], vec![keys.vk.clone()]).unwrap();
     l.sync(&r).unwrap();
     assert_eq!(l.tip().unwrap().0, tip0);
@@ -717,31 +722,7 @@ fn shallow_anchor_reorg_pending_and_recover() {
     let keys = setup_insecure_single_party([0x2b; 32]);
     let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
-    let m = Manifest {
-        activation_height: tip0 + 1,
-        anchor_window: 2016,
-        asset: AssetInfo {
-            decimals: 0,
-            issuer_xonly: hex::encode(issuer().x_only_public_key().0.serialize()),
-            name: "PBIT-TEST".into(),
-            supply_cap: 21_000_000,
-        },
-        min_carrier_feerate: 1,
-        network: "regtest".into(),
-        poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
-        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
-        protocol: "PBIT".into(),
-        spec_inscription: format!("{}i0", "02".repeat(32)),
-        spec_sha256: "00".repeat(32),
-        version: 0,
-        vks: vec![VkEntry {
-            index: 0,
-            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
-            vk_sha256: hex::encode(vk_id(&keys.vk)),
-            vk_inscription: format!("{}i0", "03".repeat(32)),
-            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
-        }],
-    };
+    let m = test_manifest(&keys, tip0 + 1);
     let mut l = Ledger::try_new(m.clone(), [8u8; 36], vec![keys.vk.clone()]).unwrap();
     l.sync(&r).unwrap();
     let dir = scratch_dir("A-core-relayer-e2e2");
@@ -1131,4 +1112,207 @@ fn shallow_anchor_reorg_pending_and_recover() {
         "rebuilt state agrees"
     );
     std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Unpaid budget (spec DRAFT 0.11 §10, F URGENT 25) on the CLI relayer with `--accept-unpaid`: one
+/// unpaid record per block, a daily sat cap, a queue cap, and a shallow unpaid record that does not
+/// travel alone even with `--shallow-alone`. The fee notes go to Carol, so the relayer cannot read
+/// them.
+#[test]
+#[ignore]
+fn unpaid_budget_per_block_per_day_and_never_alone() {
+    let r = rpc();
+    let keys = setup_insecure_single_party([0x2c; 32]);
+    let vk_bytes = vk_to_bytes(&keys.vk);
+    let tip0 = r.block_count().unwrap();
+    let m = test_manifest(&keys, tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [9u8; 36], vec![keys.vk.clone()]).unwrap();
+    l.sync(&r).unwrap();
+    let dir = scratch_dir("A-core-relayer-e2e3");
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = dir.join("state");
+    std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
+    std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
+    let msha = {
+        use bitcoin::hashes::{sha256, Hash as _};
+        sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()
+    };
+    let day_cap = 2_500u64;
+    let init = cli(
+        &state,
+        &[
+            "init",
+            "--rpc-url",
+            &rpc_url(),
+            "--cookie",
+            &cookie(),
+            "--wallet",
+            &wallet(),
+            "--manifest",
+            dir.join("manifest.json").to_str().unwrap(),
+            "--manifest-id",
+            &"09".repeat(36),
+            "--manifest-sha256",
+            &msha,
+            "--vk",
+            dir.join("vk0.bin").to_str().unwrap(),
+            "--min-fee",
+            "1",
+            "--accept-unpaid",
+            "--unpaid-max-per-block",
+            "1",
+            "--unpaid-max-sat-per-day",
+            &day_cap.to_string(),
+            "--unpaid-max-queued",
+            "4",
+        ],
+        false,
+    );
+    assert!(init.contains("\"max_sat_per_day\":2500"), "{init}");
+    let alice = SpendingKey::from_seed64(&[6; 64]);
+    let bob = SpendingKey::from_seed64(&[7; 64]);
+    let carol = SpendingKey::from_seed64(&[8; 64]);
+    let asset = l.asset();
+    let dummy = |k: u64| Note {
+        owner: alice.fvk().a_pk(),
+        v: 0,
+        asset,
+        rho: fr_from_u64(8000 + k),
+        rcm: fr_from_u64(8100 + k),
+    };
+    // a MINT of three 30-unit notes to Alice, self-published and mined
+    let mint = |l: &mut Ledger, k: u64, seed: u8| {
+        let (rec, notes) = make(
+            l,
+            &keys,
+            &alice,
+            Kind::Mint,
+            90,
+            l.tip().unwrap().0,
+            [(dummy(2 * k), None), (dummy(2 * k + 1), None)],
+            std::array::from_fn(|j| Out {
+                to: alice.address(),
+                v: 30,
+                rseed: [seed + j as u8; 32],
+            }),
+        );
+        let payload = encode_payload(&[rec.encode()]);
+        publish_with(
+            &r,
+            &wallet(),
+            &pbit_core::note::commit_key_for_payload(&[6; 64], &payload),
+            &payload,
+            2.0,
+            1.0,
+            SubmitMode::PackageThenSequential,
+        )
+        .unwrap();
+        mine(&r);
+        l.sync(&r).unwrap();
+        let h = l.tip().unwrap().0;
+        let pos = l.records_since(h).next().unwrap().cm_positions;
+        (notes, pos, h)
+    };
+    let (notes_a, pos_a, h_a) = mint(&mut l, 0, 60);
+    for _ in 0..6 {
+        mine(&r);
+    }
+    l.sync(&r).unwrap();
+    let (notes_b, pos_b, h_b) = mint(&mut l, 1, 70);
+    // Alice → Bob 10, Alice 19, fee 1 to Carol
+    let transfer = |note: &Note, pos: u64, anchor: u32, k: u64| {
+        make(
+            &l,
+            &keys,
+            &alice,
+            Kind::Transfer,
+            0,
+            anchor,
+            [
+                (note.clone(), Some(path_at(&l, pos, anchor))),
+                (dummy(10 + k), None),
+            ],
+            [
+                Out {
+                    to: bob.address(),
+                    v: 10,
+                    rseed: [80 + k as u8; 32],
+                },
+                Out {
+                    to: alice.address(),
+                    v: 19,
+                    rseed: [90 + k as u8; 32],
+                },
+                Out {
+                    to: carol.address(),
+                    v: 1,
+                    rseed: [100 + k as u8; 32],
+                },
+            ],
+        )
+        .0
+    };
+    let u: Vec<Record> = (0..3)
+        .map(|j| transfer(&notes_a[j], pos_a[j], h_a, j as u64))
+        .collect();
+    let shallow = transfer(&notes_b[0], pos_b[0], h_b, 3);
+    let extra = transfer(&notes_b[1], pos_b[1], h_b, 4);
+    let submit = |name: &str, rec: &Record, fail: bool| {
+        let p = dir.join(name);
+        std::fs::write(&p, hex::encode(rec.encode())).unwrap();
+        cli(&state, &["submit", p.to_str().unwrap()], fail)
+    };
+    for (j, rec) in u.iter().enumerate() {
+        assert!(submit(&format!("u{j}.hex"), rec, false).contains("\"unpaid\":true"));
+    }
+    assert!(submit("s.hex", &shallow, false).contains("unpaid records never travel alone"));
+    assert!(submit("x.hex", &extra, true).contains("UnpaidQueueFull"));
+
+    let publish = || -> serde_json::Value {
+        serde_json::from_str(
+            cli(
+                &state,
+                &["publish", "--max-batch", "8", "--shallow-alone"],
+                false,
+            )
+            .trim(),
+        )
+        .unwrap()
+    };
+    // block 1: one unpaid record; the shallow one does not go alone
+    let out = publish();
+    assert_eq!(out["published"], 1, "{out}");
+    assert_eq!(out["envelopes"].as_array().unwrap().len(), 1, "{out}");
+    assert_eq!(out["envelopes"][0]["unpaid"], 1, "{out}");
+    let cost = out["envelopes"][0]["unpaid_sat"].as_u64().unwrap();
+    assert!(
+        2 * cost <= day_cap && 3 * cost > day_cap,
+        "the scenario needs 2 records under the daily cap and 3 over it: {cost}"
+    );
+    // same block: the per-block budget is spent
+    let out = publish();
+    assert_eq!(out["published"], 0, "{out}");
+    assert_eq!(out["unpaid_allowance"]["records"], 0, "{out}");
+    // block 2: the second unpaid record
+    mine(&r);
+    let out = publish();
+    assert_eq!(out["published"], 1, "{out}");
+    assert_eq!(out["unpaid_allowance"]["sat"], day_cap - cost, "{out}");
+    // block 3: the per-block budget is back, but a third record would exceed the daily cap
+    mine(&r);
+    let out = publish();
+    assert_eq!(out["published"], 0, "{out}");
+    assert_eq!(out["unpaid_allowance"]["records"], 1, "{out}");
+    assert!(
+        out["unpaid_allowance"]["sat"].as_u64().unwrap() < cost,
+        "{out}"
+    );
+    assert_eq!(out["left_in_queue"], 2, "{out}");
+    mine(&r);
+    l.sync(&r).unwrap();
+    assert!(l.is_spent(&u[0].nf[0]) && l.is_spent(&u[1].nf[0]));
+    assert!(!l.is_spent(&u[2].nf[0]) && !l.is_spent(&shallow.nf[0]));
+    let spent = std::fs::read_to_string(state.join("unpaid.jsonl")).unwrap();
+    assert_eq!(spent.lines().count(), 2);
+    println!("unpaid budget on regtest: {cost} sat per unpaid record alone; 2 published in 2 blocks, the third held by the daily cap of {day_cap} sat; shallow unpaid record waited");
 }

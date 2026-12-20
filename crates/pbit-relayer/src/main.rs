@@ -18,9 +18,10 @@ use pbit_core::manifest::Manifest;
 use pbit_core::record::{encode_payload, Record};
 use pbit_ledger::Ledger;
 use pbit_relayer::{
-    anchor_depth, check_feerate, check_record, is_pending, new_mnemonic, parse_mnemonic,
-    plan_envelopes, read_record_file, verifiers_from_vk_bytes, Checked, FeePolicy, RelayError,
-    RelayerKeys, MIN_SHARED_ANCHOR_DEPTH,
+    anchor_depth, check_fee_note, check_feerate, check_record, is_pending, new_mnemonic,
+    parse_mnemonic, plan_envelopes, read_record_file, unpaid_allowance, unpaid_cost,
+    verifiers_from_vk_bytes, Checked, FeePolicy, RelayError, RelayerKeys, UnpaidBudget,
+    UnpaidSpend, DEFAULT_UNPAID_BUDGET, MIN_SHARED_ANCHOR_DEPTH,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -69,6 +70,15 @@ enum Cmd {
         /// unpaid work (spec §10 relayer fallback). Off by default; stored in config.json.
         #[arg(long)]
         accept_unpaid: bool,
+        /// Unpaid budget: records published per block.
+        #[arg(long, default_value_t = DEFAULT_UNPAID_BUDGET.max_per_block)]
+        unpaid_max_per_block: u32,
+        /// Unpaid budget: sats spent in any 24 hours.
+        #[arg(long, default_value_t = DEFAULT_UNPAID_BUDGET.max_sat_per_day)]
+        unpaid_max_sat_per_day: u64,
+        /// Unpaid budget: records waiting in the queue.
+        #[arg(long, default_value_t = DEFAULT_UNPAID_BUDGET.max_queued)]
+        unpaid_max_queued: u32,
     },
     /// Print the relayer's PBIT address (where fee notes must be paid).
     Address,
@@ -109,6 +119,8 @@ struct Config {
     manifest_id: String,
     #[serde(default)]
     accept_unpaid: bool,
+    #[serde(default)]
+    unpaid_budget: UnpaidBudget,
 }
 
 impl Config {
@@ -356,6 +368,19 @@ impl Ctx {
     }
 
     /// Nullifiers of batches whose reveal is still in the mempool (R-2).
+    /// Past publications with unpaid records (`unpaid.jsonl`).
+    fn unpaid_spent(&self) -> Result<Vec<UnpaidSpend>> {
+        let text = match std::fs::read_to_string(self.dir.join("unpaid.jsonl")) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e.into()),
+        };
+        text.lines()
+            .filter(|l| !l.trim().is_empty())
+            .map(|l| serde_json::from_str(l).context("unpaid.jsonl"))
+            .collect()
+    }
+
     fn pending_nullifiers(&self) -> Result<HashSet<[u8; 32]>> {
         let mut set = HashSet::new();
         for p in self.pending()? {
@@ -385,6 +410,9 @@ fn main() -> Result<()> {
             vks,
             min_fee,
             accept_unpaid,
+            unpaid_max_per_block,
+            unpaid_max_sat_per_day,
+            unpaid_max_queued,
         } => {
             if dir.exists() {
                 bail!("{} already exists", dir.display());
@@ -438,6 +466,11 @@ fn main() -> Result<()> {
                 vk_count: vk_bytes.len(),
                 manifest_id: hex::encode(mid),
                 accept_unpaid,
+                unpaid_budget: UnpaidBudget {
+                    max_per_block: unpaid_max_per_block,
+                    max_sat_per_day: unpaid_max_sat_per_day,
+                    max_queued: unpaid_max_queued,
+                },
             };
             std::fs::write(dir.join("config.json"), serde_json::to_vec_pretty(&cfg)?)?;
             ledger.save(&dir.join("ledger.json"))?;
@@ -446,7 +479,7 @@ fn main() -> Result<()> {
             println!(
                 "{}",
                 json!({"address": encode_address(&keys.address(), HRP_REGTEST), "min_fee": min_fee,
-                "accept_unpaid": accept_unpaid, "tip": ledger.tip().map(|t| t.0), "backup_words": mnemonic.to_string(), "birth_height": birth,
+                "accept_unpaid": accept_unpaid, "unpaid_budget": cfg.unpaid_budget, "tip": ledger.tip().map(|t| t.0), "backup_words": mnemonic.to_string(), "birth_height": birth,
                 "note": "write the words and the birth height down; `pbit restore --words … --birth …` spends the collected fees"})
             );
         }
@@ -466,12 +499,19 @@ fn main() -> Result<()> {
             if is_pending(&checked.record, &ctx.pending_nullifiers()?) {
                 bail!("record refused: {}", RelayError::AlreadyPublished);
             }
+            let mut unpaid_queued = 0u32;
             for (_, q) in ctx.queue()? {
                 if let Ok(r) = Record::decode(&q) {
                     if r.nf.iter().any(|n| checked.record.nf.contains(n)) {
                         bail!("record refused: {}", RelayError::DuplicateNullifier);
                     }
+                    if check_fee_note(&ctx.keys, &r, ctx.ledger.asset()).is_err() {
+                        unpaid_queued += 1;
+                    }
                 }
+            }
+            if checked.unpaid && unpaid_queued >= ctx.cfg.unpaid_budget.max_queued {
+                bail!("record refused: {}", RelayError::UnpaidQueueFull);
             }
             let seq = ctx.next_counter("queue_seq")?;
             std::fs::write(ctx.dir.join(format!("queue/{seq:010}.rec")), &bytes)?;
@@ -482,6 +522,7 @@ fn main() -> Result<()> {
                 json!({"queued": seq, "fee": checked.fee, "unpaid": checked.unpaid, "checked_at_height": checked.height,
                 "nf0": hex::encode(fr_to_le(&checked.record.nf[0])), "anchor_depth": depth,
                 "batching": if depth >= MIN_SHARED_ANCHOR_DEPTH { "shared envelope" }
+                            else if checked.unpaid { "anchor shallower than 6 blocks: waits (unpaid records never travel alone)" }
                             else { "anchor shallower than 6 blocks: waits, or travels alone (--shallow-alone)" }})
             );
         }
@@ -521,10 +562,18 @@ fn main() -> Result<()> {
             }
             let queue: Vec<Checked> = ok.iter().map(|(_, c)| c.clone()).collect();
             let tip = ctx.ledger.tip().map(|t| t.0).unwrap_or(0);
-            let plan = plan_envelopes(&queue, max_batch, tip, shallow_alone);
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_secs();
+            let allowance =
+                unpaid_allowance(&ctx.cfg.unpaid_budget, &ctx.unpaid_spent()?, tip, now);
+            let plan = plan_envelopes(&queue, max_batch, tip, shallow_alone, allowance, feerate);
             let mut published = Vec::new();
             for env in &plan {
                 let records: Vec<Vec<u8>> = env.iter().map(|&i| queue[i].bytes.clone()).collect();
+                let in_env: Vec<&Checked> = env.iter().map(|&i| &queue[i]).collect();
+                let unpaid = in_env.iter().filter(|c| c.unpaid).count() as u32;
+                let unpaid_sat = unpaid_cost(&in_env, feerate);
                 let payload = encode_payload(&records);
                 let key = ctx.keys.commit_key(&payload);
                 let prepared = prepare_publish(
@@ -560,24 +609,37 @@ fn main() -> Result<()> {
                     ctx.dir.join(format!("pending/{}.json", entry.commit_txid)),
                     serde_json::to_vec_pretty(&entry)?,
                 )?;
+                // charged before broadcasting: a crash after it can only overstate the spending
+                if unpaid > 0 {
+                    let spend = UnpaidSpend {
+                        time: now,
+                        height: tip,
+                        records: unpaid,
+                        sat: unpaid_sat,
+                    };
+                    append_line(&ctx.dir.join("unpaid.jsonl"), &serde_json::to_value(spend)?)?;
+                }
                 let p = prepared.submit(&ctx.rpc, SubmitMode::PackageThenSequential)?;
                 append_line(
                     &ctx.dir.join("published.jsonl"),
                     &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
-                    "commit_vout": p.commit_vout, "records": env.len(), "unpaid": env.iter().filter(|&&i| queue[i].unpaid).count(), "nullifiers": entry.nullifiers,
+                    "commit_vout": p.commit_vout, "records": env.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat, "nullifiers": entry.nullifiers,
                     "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}),
                 )?;
                 for &i in env {
                     std::fs::remove_file(&ok[i].0)?;
                 }
-                published.push(json!({"records": env.len(), "commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
-                    "reveal_vsize": p.reveal_vsize, "fee_sat": p.reveal_fee_sat}));
+                published.push(
+                    json!({"records": env.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat,
+                    "commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
+                    "reveal_vsize": p.reveal_vsize, "fee_sat": p.reveal_fee_sat}),
+                );
             }
             let in_plan: usize = plan.iter().map(|e| e.len()).sum();
             println!(
                 "{}",
                 json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan,
-                "rebroadcast": rebroadcast})
+                "unpaid_allowance": {"records": allowance.records, "sat": allowance.sat}, "rebroadcast": rebroadcast})
             );
         }
         Cmd::Recover { commit, feerate } => {
@@ -635,7 +697,7 @@ fn main() -> Result<()> {
                 "{}",
                 json!({"tip": ctx.ledger.tip().map(|t| t.0), "digest": hex::encode(ctx.ledger.state_digest()),
                 "queue": ctx.queue()?.len(), "pending_batches": ctx.pending()?.len(), "published_batches": published,
-                "min_fee": ctx.cfg.min_fee, "accept_unpaid": ctx.cfg.accept_unpaid, "address": encode_address(&ctx.keys.address(), HRP_REGTEST)})
+                "min_fee": ctx.cfg.min_fee, "accept_unpaid": ctx.cfg.accept_unpaid, "unpaid_budget": ctx.cfg.unpaid_budget, "address": encode_address(&ctx.keys.address(), HRP_REGTEST)})
             );
         }
     }
