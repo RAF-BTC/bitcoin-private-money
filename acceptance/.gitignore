@@ -21,3 +21,4 @@ results/extra/*/deploy/pk-evil.bin
 results/extra/*/evil/
 results/extra/*/from-chain/
 results/scenario/*/from-chain/
+tools/ws11/

@@ -84,3 +84,7 @@ Rieseguiti tutti: T14, T15, T19, T21, T23, T27, T34 eseguiti; T09a non applicabi
 - `accept_unpaid` (`ext-relayer/t14.json` caso h);
 - PK sovvertita (`run_extra pkevil`);
 - manifest limite (`tests/manifest_probe.py`).
+
+## Verifica finale della wave 4 (2026-12-20, spec 0.11, codice `083c1c3`)
+
+Rieseguiti: unitari, live, `run_cross`, scenario, `ext` (T14, T15, T21, budget unpaid), PK sovvertita (varianti a e c), manifest limite (25 casi), T19 su `pbit-ledger` completo con default e `--threads 1/2/4`. Esiti in `acceptance/README.md` e in `research/F-adversary/REVIEW-wave4.md`.

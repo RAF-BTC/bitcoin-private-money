@@ -1,6 +1,6 @@
 # acceptance/ — secondo lettore indipendente, test T01–T36, scenario (F)
 
-Owner: F (decisions/02-wave2-plan.md). Spec di riferimento: `spec/PBIT-v0.md` DRAFT 0.10 (lettore allineato al manifest 0.10: campi di §9, pin del manifest, bootstrap dalla catena). Tutto in **Python 3.9 stdlib**, più due eccezioni:
+Owner: F (decisions/02-wave2-plan.md). Spec di riferimento: `spec/PBIT-v0.md` DRAFT 0.11 (lettore allineato al manifest 0.11: campi di §9, parametri v0 fissi, pin del manifest, bootstrap dalla catena). Tutto in **Python 3.9 stdlib**, più due eccezioni:
 - **snarkjs 0.8.0 via Node** per verificare le prove (eccezione concessa dal coordinatore). Uso in sola lettura l'installazione di D: `research/D-crypto/bench/circom/node_modules/snarkjs`; si può cambiare con `SNARKJS_MAIN`.
 - **Due strumenti Rust in `tools/`** che usano in sola lettura i crate di D. `f-d-poseidon-export` esporta parametri e vettori di D per il confronto. `f-deploy` genera le chiavi Groth16 insicure dello scenario. Nessuna nuova dipendenza: hanno un `[workspace]` proprio e sono compilati `--offline` con un target separato.
 
@@ -24,7 +24,7 @@ Il lettore è scritto dalla spec, non dal codice Rust. Verifica le prove con sna
 | `tools/fakevk.py` | VK **di test** con trapdoor nota e prove simulate (solo test: non provano nulla sul circuito) |
 | `tools/ordenv.py` | parser indipendente degli envelope ord (T21) |
 | `tools/f-spam-bench/` | T19: costo CPU di `verify` e `batch_verify` di D su prove invalide |
-| `tools/ws07/`, `tools/ws08/`, `tools/ws10/` (ignorati da git) | copie del workspace compilate in target separati. `ws10` = commit `e51aaeb` senza modifiche (fase 11). `ws08` = codice del 19-12 alle 17:28. `ws07` = codice del 17-12 con una riga corretta da F |
+| `tools/ws07/`, `tools/ws08/`, `tools/ws10/`, `tools/ws11/` (ignorati da git) | copie del workspace compilate in target separati. `ws11` = commit `083c1c3` (wave 4); `ws10` = commit `e51aaeb` (fase 11), entrambi senza modifiche. `ws08` = codice del 19-12 alle 17:28. `ws07` = codice del 17-12 con una riga corretta da F |
 | `reader/bootstrap.py`, `reader/ordenv.py` | spec 0.10: dal solo id e SHA256 del manifest, VK, parametri e spec letti dalle inscription e confrontati con i pin |
 | `tools/f-attack-w3/` | fase 11: PK sovvertita che passa il pin e marchia le prove (REVIEW-wave3 §4.5) |
 | `tools/sanitize.py` | toglie i percorsi della macchina dai file pubblicabili |
@@ -59,11 +59,11 @@ RPCPORT=18506 DATADIR=$PWD/acceptance/.regtest-F infra/regtest.sh stop F
 
 # 4. Scenario and extra runs (need pbit, pbit-relayer, pbit-ledger, tools/f-deploy; ord 0.29.2 for ext)
 (cd acceptance/tools/f-deploy && CARGO_TARGET_DIR=../target cargo build --release --offline)
-export PBIT_BIN_DIR=$PWD/acceptance/tools/target-ws10/release PBIT_CONF=7   # default: target/release, CONF 4
+export PBIT_BIN_DIR=$PWD/acceptance/tools/target-ws11/release PBIT_CONF=7   # default: target/release, CONF 4
 python3 -m acceptance.scenario.run_scenario --mode both --rpcport 18536 --p2pport 18546
 python3 -m acceptance.scenario.run_extra ext --mode both      # rpc 18536, p2p 18546, ord 18526
 python3 -m acceptance.scenario.run_extra t23
-python3 -m acceptance.scenario.run_extra pkevil   # needs tools/f-attack-w3
+python3 -m acceptance.scenario.run_extra pkevil --variant a   # and --variant c; needs tools/f-attack-w3
 python3 -m acceptance.tests.run_t19_t34 --n 100 --reps 5      # node F on 18506
 
 # Reader on any chain
@@ -71,26 +71,24 @@ python3 -m acceptance.reader.main sync --rpcport 18506 --datadir <datadir> --man
    --manifest-id <72 hex | txid-display>i<n> --vk 0=<vk.bin> --params params/poseidon-bls12-381-v0.json
 ```
 
-## Stato (fase 11, 2026-12-20)
+## Stato (verifica finale della wave 4, 2026-12-20)
 
-Binari sotto test: `ws10` (commit `e51aaeb`, compilato da F senza modifiche, `--locked`); spec DRAFT 0.10. Rapporto completo: `research/F-adversary/REVIEW-wave3.md`.
+Binari sotto test: `ws11` (commit `083c1c3`, senza modifiche, `--locked`); spec DRAFT 0.11. Rapporti: `research/F-adversary/REVIEW-wave4.md` (questa verifica) e `REVIEW-wave3.md` (fase 11).
 
 | Voce | Esito | Prova |
 |---|---|---|
 | Unitari e vettori (A, B, D) | **eseguito**: 20/20 | `tests/` |
-| Live L01–L28 più reorg | **eseguito**: 33/33 | `results/live/live-results.json`, `logs/live-run11-spec010.log` |
-| Lettore F contro `pbit-ledger` | **eseguito**: 38/38 altezze uguali, reorg compresa | `results/live/cross-results-ws10.json` |
+| Live L01–L28 più reorg | **eseguito**: 33/33 | `logs/live-run12-spec011.log` |
+| Lettore F contro `pbit-ledger` (nuovo ordine di verifica) | **eseguito**: 38/38 altezze uguali, reorg compresa | `results/live/cross-results-ws11.json` |
 | Scenario completo, entrambe le modalità | **eseguito**: 22/22 | `results/scenario/scenario-status.json` |
-| **T21** (deployment con ord, dal solo id del manifest) | **eseguito**: 4/4 pin ok, in entrambe le esecuzioni | `results/extra/ext-*/t21.json` |
-| **T14** (+ `accept_unpaid`, `cancel`, ripubblicazione) | **eseguito** con 1 difetto (URGENT 23): self 23/23 passi, relayer 32/33 | `results/extra/status-ext-*.json`, `ext-*/t14.json`, `ext-self/cancel.json` |
-| **T15** | **eseguito**: self 4 portanti, 0 collegamenti; relayer 11 portanti, 6 collegamenti (2 via il wallet di Bob nei ripieghi) | `results/extra/ext-*/t15.json` |
-| **T19** a macchina libera (carico 3,2–4,0) | **eseguito**. Caso peggiore 7,7 µs/vB a thread singolo, entro la soglia. Con il pool di thread di default 26,3 µs/vB: **fuori soglia** (URGENT 26) | `results/T19/bench-rust-cpu-free-machine.json`, `results/T19-T34/t19-worstcase.json`, `t19-breakdown.json` |
-| **T23** nodo pruned | **eseguito, fallisce come atteso**; wallet, B e F lo dicono chiaramente | `results/extra/t23-pruned/t23.json` |
-| **T27** | **eseguito**: 23/23 | `logs/T27-cargo-test-pbit-circuit-ws10.log` |
-| **T34** | **eseguito**: età 2016 accettata, 2017 rifiutata; B concorda | `results/T19-T34/t19-t34-results-ws10-free.json` |
-| PK sovvertita (dal vivo) | **difetto** (URGENT 24): il wallet pubblica prove invalide con lo stesso A | `results/extra/status-pkevil.json` |
-| Manifest limite | 13 casi rifiutati da B e F; 6 accettati da entrambi ma fuori norma v0 (URGENT 27) | `results/manifest-probe.json` |
-| T09a | **non applicabile**: un solo magic | — |
+| T21 | **eseguito**: 4/4 pin dal solo id del manifest | `results/extra/ext-*/t21.json` |
+| T14 (+ ripubblicazione, `cancel`, budget unpaid) | **eseguito**: tutti i passi ok, 0 difetti | `results/extra/status-ext-*.json`, `ext-relayer/t14.json`, `ext-self/cancel.json` |
+| T15 | **eseguito**: self 4 portanti, 0 collegamenti; relayer 10 portanti, 5 collegamenti | `results/extra/ext-*/t15.json` |
+| T19 (`pbit-ledger` completo, macchina libera) | **eseguito**. Caso peggiore: 7,1 µs/vB con `--threads 1` (entro la soglia); 10,8–11,0 µs/vB con il default di 10 thread (appena fuori). Batch di 100: 4,8 / 6,9 | `results/T19-T34/t19-worstcase-ws11*.json` |
+| PK sovvertita (varianti a, c, dal vivo) | **eseguito**: rifiutata al caricamento (a) o pagamento scartato (c); nessun record in catena | `results/extra/status-pkevil-*.json` |
+| Manifest limite (25) | **eseguito**: B e F concordi; i parametri v0 sono fissi | `results/manifest-probe.json` |
+| T23, T27, T34 | rieseguiti in fase 11 (codice `e51aaeb`) e invariati nella wave 4 | `REVIEW-wave3.md` |
+| T09a | **non applicabile** | — |
 
 Lo stato della wave 2 (17–19 dicembre) resta nella storia del repository e in `research/F-adversary/URGENT.md` (voci 15–22).
 

@@ -84,7 +84,40 @@ fn main() {
     let e1 = pbit_circuit::prove(&evil, &p1, &w1).unwrap();
     let e2 = pbit_circuit::prove(&evil, &p2, &w2).unwrap();
     let e3 = pbit_circuit::prove(&evil, &p3, &w3).unwrap();
+    // wave 4 (spec 0.11, URGENT 24): pk_load_verified = pin + embedded VK + pairing relations + self-test.
+    // variant a: the evil PK above (delta_g1 = 0, a_query on the ask wire);
+    // variant b: delta_g1 honest, a_query entry of the ask wire replaced by G;
+    // variant c: a_query entry of the public input v_pub_in (index 7) shifted by G: zero in the self-test
+    //            (a transfer), non-zero in a MINT.
+    let save = |pk: &pbit_circuit::ProvingKey<ark_bls12_381::Bls12_381>, name: &str| -> (std::path::PathBuf, [u8; 32]) {
+        let p = out.join(name);
+        pbit_circuit::pk_save(pk, &p).unwrap();
+        let h: [u8; 32] = Sha256::digest(std::fs::read(&p).unwrap()).into();
+        (p, h)
+    };
+    let verdict = |r: anyhow::Result<pbit_circuit::ProvingKey<ark_bls12_381::Bls12_381>>| match r {
+        Ok(_) => "accepted".to_string(),
+        Err(e) => format!("refused: {}", e.to_string().replace('"', "'")),
+    };
+    let (pa, ha) = save(&evil, "pk-evil-a.bin");
+    let va = verdict(pbit_circuit::pk_load_verified(&pa, &ha, &keys.vk));
+    let mut eb = keys.pk.clone();
+    eb.a_query[k] = G1Affine::generator();
+    let (pb, hb) = save(&eb, "pk-evil-b.bin");
+    let vb = verdict(pbit_circuit::pk_load_verified(&pb, &hb, &keys.vk));
+    let mut ec = keys.pk.clone();
+    ec.a_query[7] = (ec.a_query[7].into_group() + G1Projective::generator()).into_affine();
+    let (pc, hc) = save(&ec, "pk-evil-c.bin");
+    let vc = verdict(pbit_circuit::pk_load_verified(&pc, &hc, &keys.vk));
+    let c_mint = pbit_circuit::prove(&ec, &p1, &w1).unwrap();
+    let c_mint_ok = pbit_circuit::verify(&keys.vk, &p1, &c_mint);
+    let keep = std::env::args().nth(2).as_deref() == Some("--keep");
+    if !keep { for p in [&pa, &pb, &pc] { std::fs::remove_file(p).ok(); } }
     let report = serde_like(&[
+        ("w4_variant_a_pk_load_verified", va),
+        ("w4_variant_b_pk_load_verified", vb),
+        ("w4_variant_c_pk_load_verified", vc),
+        ("w4_variant_c_mint_proof_verifies", c_mint_ok.to_string()),
         ("honest_proofs_verify", honest_ok.to_string()),
         ("honest_A_randomised", honest_a_differs.to_string()),
         ("evil_a_query_index_of_ask", k.to_string()),
@@ -97,7 +130,7 @@ fn main() {
         ("evil_pk_bytes", std::fs::metadata(&path).unwrap().len().to_string()),
         ("evil_pk_sha256", hex::encode(pin)),
     ]);
-    if std::env::args().nth(2).as_deref() != Some("--keep") { std::fs::remove_file(&path).ok(); }
+    if !keep { std::fs::remove_file(&path).ok(); }
     println!("{report}");
 }
 

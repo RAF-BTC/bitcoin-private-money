@@ -44,6 +44,13 @@ def check_manifest_010(manifest: dict):
         raise ValueError("manifest fields differ from spec §9 (unknown or missing keys)")
     if secp.lift_x(int(manifest["asset"]["issuer_xonly"], 16)) is None:
         raise ValueError("issuer_xonly is not a valid x-only key")
+    # spec 0.11 §9 (Δ11, F URGENT 27): fixed v0 parameters
+    a = manifest["asset"]
+    name = a["name"]
+    if not (manifest["anchor_window"] == 2016 and manifest["min_carrier_feerate"] == 1 and a["decimals"] == 0
+            and isinstance(a["supply_cap"], int) and 1 <= a["supply_cap"] <= 2 ** 63
+            and isinstance(name, str) and 1 <= len(name) <= 32 and all(0x20 <= ord(c) <= 0x7E for c in name)):
+        raise ValueError("manifest breaks the fixed v0 parameters (spec 0.11 §9)")
     for k in ("poseidon_params_inscription", "spec_inscription"):
         if not INSCRIPTION_ID.match(str(manifest.get(k, ""))) or int(manifest[k].split("i")[1]) > 0xFFFFFFFF:
             raise ValueError("manifest %s missing or not an inscription id <txid>i<n> (spec 0.10 §9)" % k)

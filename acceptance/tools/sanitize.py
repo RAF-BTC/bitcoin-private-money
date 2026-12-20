@@ -44,7 +44,8 @@ def main():
     rs, dirty = rules(), []
     for f in files():
         p = os.path.join(ROOT, f)
-        if not os.path.isfile(p) or os.path.getsize(p) > 20_000_000:
+        # never rewrite code (its regexes would match themselves): only data, logs and documents
+        if f.endswith((".py", ".rs", ".cjs", ".toml", ".lock")) or not os.path.isfile(p) or os.path.getsize(p) > 20_000_000:
             continue
         try:
             s = open(p, encoding="utf-8").read()

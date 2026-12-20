@@ -448,31 +448,58 @@ class Extra(base.Scenario):
         return float(self.cli("getbalance", wallet=wallet))
 
     def unpaid_spam(self, r2):
-        """Alice pays herself 3 times through relayer 2 (accept_unpaid), with the fee note addressed to her own
-        address: unreadable for the relayer, so the record is unpaid, and the 'fee' returns to Alice."""
-        a = self.addr["alice"]
-        before = {w: self.btc_balance(w) for w in ("alice-btc", "relayer2-btc")}
-        pbit_before = self.balance("alice")
-        subs = []
-        for k in range(3):
-            self.pbit("alice", "sync")
-            self.pbit("alice", "send", "1", a, "--relayer-fee", "1", "--relayer-address", a)
-            f = os.path.join(self.dir, "alice-unpaid-%d.pbit" % k)
-            self.pbit("alice", "export-record", "--out", f)
-            subs.append(self.sh([base.RELAYER, "submit", "--state", r2, f]).strip())
-            self.sh([base.RELAYER, "publish", "--state", r2, "--max-batch", "8"])
+        """URGENT 25: users pay themselves through relayer 2 (accept_unpaid) with the fee note addressed to
+        their own address (unreadable for the relayer: unpaid; the 'fee' returns to them). Two rounds of
+        three simultaneous records (Alice, Bob, Carla); relayer 2 publishes once per block. Checks the
+        default budget: at most 1 unpaid record per block and 5,000 sat per day."""
+        users = ("alice", "bob", "carla")
+        wallets = ["%s-btc" % u for u in users] + ["relayer2-btc"]
+        before = {w: self.btc_balance(w) for w in wallets}
+        pbit_before = self.balances()
+        rounds = []
+        for rnd in range(2):
+            subs = {}
+            for u in users:
+                self.pbit(u, "sync")
+                r = subprocess.run([base.PBIT, "--home", self.homes[u], "send", "1", self.addr[u], "--relayer-fee", "1",
+                                    "--relayer-address", self.addr[u]], capture_output=True, text=True)
+                if r.returncode != 0:
+                    subs[u] = "send refused: " + (r.stdout + r.stderr).strip().splitlines()[-1][:120]
+                    continue
+                f = os.path.join(self.dir, "%s-unpaid-%d.pbit" % (u, rnd))
+                self.pbit(u, "export-record", "--out", f)
+                q = subprocess.run([base.RELAYER, "submit", "--state", r2, f], capture_output=True, text=True)
+                subs[u] = (q.stdout + q.stderr).strip()[-200:]
+            pubs = []
+            for _ in range(4):
+                o = self.sh([base.RELAYER, "publish", "--state", r2, "--max-batch", "8"]).strip()
+                tip = int(self.cli("getblockcount"))
+                try:
+                    j = json.loads(o.splitlines()[-1])
+                except ValueError:
+                    j = {"raw": o[-200:]}
+                n_unpaid = sum(e.get("unpaid", 0) for e in j.get("envelopes", [])) if isinstance(j, dict) else None
+                pubs.append({"tip": tip, "published": j.get("published"), "unpaid_published": n_unpaid,
+                             "left_in_queue": j.get("left_in_queue")})
+                self.mine(1)
             self.mine(CONF)
-        self.mark("Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)")
-        after = {w: self.btc_balance(w) for w in ("alice-btc", "relayer2-btc")}
-        pbit_after = self.balance("alice")
-        res = {"submits": subs, "btc_before": before, "btc_after": after,
-               "relayer_btc_spent_sat": round((before["relayer2-btc"] - after["relayer2-btc"]) * 1e8),
-               "alice_btc_spent_sat": round((before["alice-btc"] - after["alice-btc"]) * 1e8),
-               "alice_pbit_before_after": [pbit_before, pbit_after]}
-        self.step("accept_unpaid: 3 record pubblicati a spese del relayer, Alice non spende BTC né PBIT",
-                  res["relayer_btc_spent_sat"] > 0 and res["alice_btc_spent_sat"] == 0 and pbit_before == pbit_after,
-                  "relayer -%d sat, Alice -%d sat, PBIT %s" % (res["relayer_btc_spent_sat"], res["alice_btc_spent_sat"], res["alice_pbit_before_after"]))
-        self.readers_agree("dopo lo spam gratuito")
+            rounds.append({"submits": subs, "publishes": pubs})
+        self.mark("utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)")
+        after = {w: self.btc_balance(w) for w in wallets}
+        spent = {w: round((before[w] - after[w]) * 1e8) for w in wallets}
+        ledger = os.path.join(r2, "unpaid.jsonl")
+        log = [json.loads(x) for x in open(ledger).read().splitlines()] if os.path.exists(ledger) else []
+        per_block = max([p["unpaid_published"] or 0 for rd in rounds for p in rd["publishes"]] + [0])
+        total_unpaid = sum(p["unpaid_published"] or 0 for rd in rounds for p in rd["publishes"])
+        res = {"rounds": rounds, "btc_spent_sat": spent, "unpaid_jsonl": log, "max_unpaid_per_publish": per_block,
+               "unpaid_published_total": total_unpaid, "balances_before_after": [pbit_before, self.balances()]}
+        self.finding("budget unpaid: al più 1 record non pagato per blocco", per_block <= 1, "massimo per publish %d" % per_block)
+        self.finding("budget unpaid: spesa del relayer per record non pagati <= 5000 sat al giorno",
+                     sum(x.get("sat", 0) for x in log) <= 5000, "unpaid.jsonl: %d sat in %d pubblicazioni, relayer -%d sat in tutto" %
+                     (sum(x.get("sat", 0) for x in log), len(log), spent["relayer2-btc"]))
+        self.finding("budget unpaid: oltre il budget i record restano in coda", total_unpaid < 6,
+                     "pubblicati %d su %s inviati" % (total_unpaid, sum(1 for rd in rounds for v in rd["submits"].values() if v.startswith("{"))))
+        self.readers_agree("dopo lo spam gratuito oltre il budget")
         return res
 
     def restart_node(self):
@@ -694,10 +721,10 @@ class Extra(base.Scenario):
     def pkevil(self):
         """A deployment whose pinned PK is tools/f-attack-w3's evil PK (same VK as f-deploy seed 46): the
         wallet loads it (pin over the file bytes and VK id both match), proves, and self-publishes."""
-        self.cur = {"mode": "pkevil", "steps": []}
+        self.cur = {"mode": "pkevil", "variant": self.a.variant, "steps": []}
         self.status["runs"]["pkevil"] = self.cur
         try:
-            self.start_node("pkevil")
+            self.start_node("pkevil-" + self.a.variant)
             for w in list(USERS) + ["issuer"]:
                 self.btc_wallet(w + "-btc")
             self.mine(1)
@@ -705,7 +732,10 @@ class Extra(base.Scenario):
             rep = json.loads(self.sh([os.path.join(ROOT, "acceptance", "tools", "target", "release", "f-attack-w3"), evil_dir, "--keep"]).strip().splitlines()[-1])
             self.cur["attack_tool"] = rep
             base.SEED  # f-deploy seed 46: the VK pinned below equals the evil PK's embedded VK
-            self.deploy(use_ord=False, pk_override=os.path.join(evil_dir, "pk-evil.bin"))
+            # variant a: delta_g1 = 0 + fingerprint wire (wave 3 attack); c: a_query[v_pub_in] shifted (passes
+            # pk_load_verified, breaks MINT proofs). "w3" = the wave-3 file pk-evil.bin (same as a).
+            name = {"w3": "pk-evil.bin"}.get(self.a.variant, "pk-evil-%s.bin" % self.a.variant)
+            self.deploy(use_ord=False, pk_override=os.path.join(evil_dir, name))
             self.init_wallets()
             issuer_home = os.path.join(self.dir, "home-issuer")
             self.sh([base.PBIT, "--home", issuer_home, "init", "--deployment", self.deployments["issuer"], "--birth", str(self.birth)])
@@ -757,7 +787,8 @@ class Extra(base.Scenario):
                 json.dump(self.status["runs"][m], open(os.path.join(RES, "status-ext-%s.json" % m), "w"), indent=1)
         ok = all(r.get("result") == "ok" for r in self.status["runs"].values())
         self.status["result"] = "ESEGUITO" if ok else "FALLITO"
-        json.dump(self.status, open(os.path.join(RES, "status-%s.json" % self.a.cmd), "w"), indent=1)
+        tag = self.a.cmd + ("-" + self.a.variant if self.a.cmd == "pkevil" else "")
+        json.dump(self.status, open(os.path.join(RES, "status-%s.json" % tag), "w"), indent=1)
         sys.exit(0 if ok else 1)
 
 
@@ -768,4 +799,5 @@ if __name__ == "__main__":
     ap.add_argument("--p2pport", type=int, default=18546)
     ap.add_argument("--ordport", type=int, default=18526)
     ap.add_argument("--mode", choices=["both", "self", "relayer"], default="both")
+    ap.add_argument("--variant", choices=["w3", "a", "c"], default="c", help="pkevil: which subverted PK")
     Extra(ap.parse_args()).main()
