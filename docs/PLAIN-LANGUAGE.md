@@ -1,6 +1,6 @@
 # PrivateBIT, in parole semplici
 
-**Bozza, 2026-12-20.** Manca il verdetto di sicurezza della Fase 11 (F), che verrà aggiunto qui. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
+**Bozza, 2026-12-20.** Il verdetto della Fase 11 è arrivato. La quarta ondata di correzioni è in corso. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
 
 ## In una frase
 
@@ -57,7 +57,26 @@ Se si usa un relayer, si aggiunge la sua commissione, pagata con una nota. L'alt
 
 ## Verdetto di sicurezza (Fase 11)
 
-*In attesa della revisione finale di F (`research/F-adversary/REVIEW-wave3.md`).*
+F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova: `research/F-adversary/REVIEW-wave3.md`.
+
+- **Cosa regge.**
+  - Nessun difetto trovato crea denaro o lo sottrae.
+  - I due lettori indipendenti danno lo stesso stato a ogni blocco, in ogni prova.
+  - Lo scenario completo passa, 22 controlli su 22.
+  - Partendo dal solo manifest, si ritrovano su Bitcoin le regole, la chiave di verifica e i parametri, e ognuno corrisponde alla sua impronta.
+  - La chiave di commit ricavata dal contenuto non crea nuovi collegamenti.
+- **Costo dello spam**, misurato a macchina libera. Il caso peggiore costa 7,7 µs/vB, entro la soglia di 10, ma solo se le prove di un envelope si verificano su un solo thread. Con l'impostazione predefinita si arriva a 26,3 µs/vB.
+- **Difetti nuovi, in correzione:**
+  - una chiave per le prove manomessa da chi pubblica il manifest marchia le prove del wallet, e le rende riconoscibili. Correzione: il wallet verifica ogni sua prova prima di pubblicarla;
+  - un relayer che accetta lavoro non pagato può essere sfruttato senza limiti. Correzione: un budget fissato dall'operatore;
+  - il wallet ripubblica un record che un relayer ha già messo in un blocco;
+  - il manifest accetta parametri fuori norma;
+  - `pbit cancel` non può annullare un pagamento che qualcuno ha già visto. I fondi non si perdono, ma restano bloccati fino alla scadenza.
+- **Prima di un uso con valore reale servono:**
+  - una cerimonia con più parti;
+  - queste correzioni;
+  - una revisione esterna del circuito, dove finora sono stati alterati per prova solo 5 vincoli su 14;
+  - una valutazione legale.
 
 ## Quale esperimento cambierebbe il verdetto
 
