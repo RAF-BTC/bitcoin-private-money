@@ -4,7 +4,7 @@
   "carriers": [
    {
     "height": 125,
-    "reveal": "1c2191af08c8a8054bc417d277f2bfd4e5b221494c1b40601e3fa6fea5f0114a",
+    "reveal": "fa14e5588c1ff645f66d852594915b41c001678a9eb3aa378b2eb765266ba20b",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -17,7 +17,7 @@
   "carriers": [
    {
     "height": 132,
-    "reveal": "66092d1ae54e96258e3f2ddc8f7c32ae55a36741a255dbe4a4bdbbe7c4383eba",
+    "reveal": "11ba292e1fd6e8bf8eb0ac10613c1293709627f94e8753e02ba0b23c1f764b52",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -29,8 +29,8 @@
   "step": "T14b Bob ripubblica da s\u00e9 il record X dato al relayer 1",
   "carriers": [
    {
-    "height": 142,
-    "reveal": "ee7ffa3fa479356cfa3b31f976e161308cc1a6c5ee022df85407b12fa505de0e",
+    "height": 146,
+    "reveal": "ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -43,11 +43,11 @@
   "carriers": []
  },
  {
-  "step": "T14d Bob ripubblica da s\u00e9 Y (relayer 1 indisponibile, relayer 2 rifiuta)",
+  "step": "T14d relayer 2 (accept_unpaid) pubblica Y gratis",
   "carriers": [
    {
-    "height": 150,
-    "reveal": "9a1bfe02c46526dee6c5a606b5b139962ba609864826eade66868e14f8efa630",
+    "height": 154,
+    "reveal": "7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -59,16 +59,16 @@
   "step": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
   "carriers": [
    {
-    "height": 157,
-    "reveal": "d8d81de3ce4c9fb84fa03f4915a0d8d5cdc73cd49d7d0e30535765673ba58b42",
+    "height": 161,
+    "reveal": "834289b3252842bf449197ac1c81b964bb75e500aa8c316af34e3de752716fd2",
     "input": 0,
     "results": [
      "ACCEPTED"
     ]
    },
    {
-    "height": 157,
-    "reveal": "46ca34be78863332ee81747f857057f6ea029fe8581af177757a50f4e6b59c65",
+    "height": 161,
+    "reveal": "8f3e2293d5c513eea0d0240a70f40d634da3d262d5a2a339ad219631d2c56ee2",
     "input": 0,
     "results": [
      "V4_NF_SPENT"
@@ -78,10 +78,27 @@
  },
  {
   "step": "T14f Bob ripubblica Z dal wallet dopo 1 conferma",
+  "carriers": []
+ },
+ {
+  "step": "Bob -> Carla 1 pubblicato dal relayer 2",
   "carriers": [
    {
-    "height": 158,
-    "reveal": "3bfc7ad7f0dba34c4afd0eb7487a47fce7b8dca98504d89d258111c56d1934c5",
+    "height": 169,
+    "reveal": "898ffc65fc57da288dcc304f14d1f17378186317a1104c4f49bf6aba81054306",
+    "input": 0,
+    "results": [
+     "ACCEPTED"
+    ]
+   }
+  ]
+ },
+ {
+  "step": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
+  "carriers": [
+   {
+    "height": 170,
+    "reveal": "a26b4721f59d007d86c96107dd033aa70fc322583e54b039e1afc55a29f6b24f",
     "input": 0,
     "results": [
      "V4_NF_SPENT"
@@ -90,11 +107,27 @@
   ]
  },
  {
-  "step": "Bob -> Carla 1 pubblicato dal relayer 2",
+  "step": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
   "carriers": [
    {
-    "height": 165,
-    "reveal": "60ebfdae100869fb7e43f4752f2738d7dd669f5dab77728e16bb5fa603e38478",
+    "height": 177,
+    "reveal": "547656b0ae5f7700706a19594eee14998147906052be047f13946ebb4f0a008d",
+    "input": 0,
+    "results": [
+     "ACCEPTED"
+    ]
+   },
+   {
+    "height": 184,
+    "reveal": "458f70a453f0af86dd0a094fcdfdb6b3be7897378e12693aad86cd4b0c881c3c",
+    "input": 0,
+    "results": [
+     "ACCEPTED"
+    ]
+   },
+   {
+    "height": 191,
+    "reveal": "206adf657e1dab740ce49d248e1c344757a98fa5427a11670033afe585e8e276",
     "input": 0,
     "results": [
      "ACCEPTED"

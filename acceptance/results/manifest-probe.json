@@ -1,0 +1,97 @@
+{
+ "baseline": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "anchor_window_0": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "anchor_window_u32_max": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "min_carrier_feerate_0": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "activation_height_0": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "name_with_terminal_escape": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "decimals_255": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "supply_cap_2^63+1": {
+  "b_rc": 1,
+  "b": "Error: manifest: supply_cap must be <= 2^63 (spec 0.7 \u00a78.5.6)",
+  "f_reader": "refused: supply_cap must be <= 2^63"
+ },
+ "network_mainnet": {
+  "b_rc": 1,
+  "b": "Error: manifest: only network = regtest is defined",
+  "f_reader": "refused: this reader supports only regtest manifests"
+ },
+ "version_1": {
+  "b_rc": 1,
+  "b": "Error: manifest: protocol PBIT version 0 expected",
+  "f_reader": "refused: protocol PBIT version 0 expected"
+ },
+ "vk_index_1_only": {
+  "b_rc": 1,
+  "b": "Error: manifest: vk 0: unsupported version or kind",
+  "f_reader": "refused: vks indices must be 0..n-1 without repeats"
+ },
+ "spec_inscription_index_01": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: manifest spec_inscription missing or not an inscription id <txid>i<n> (spec 0.10 \u00a79)"
+ },
+ "params_inscription_uppercase": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: manifest poseidon_params_inscription missing or not an inscription id <txid>i<n> (spec 0.10 \u00a79)"
+ },
+ "extra_field": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest fields differ from spec \u00a79 (unknown or missing keys)"
+ },
+ "missing_spec_inscription": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest fields differ from spec \u00a79 (unknown or missing keys)"
+ },
+ "issuer_not_on_curve": {
+  "b_rc": 1,
+  "b": "Error: manifest: issuer_xonly is not a valid x-only key",
+  "f_reader": "refused: issuer_xonly is not a valid x-only key"
+ },
+ "non_canonical_whitespace": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest file is not in canonical form (spec \u00a79)"
+ },
+ "duplicate_key": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest file is not in canonical form (spec \u00a79)"
+ },
+ "unicode_escape_in_name": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest file is not in canonical form (spec \u00a79)"
+ }
+}

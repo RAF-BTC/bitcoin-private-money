@@ -4,7 +4,7 @@
   "carriers": [
    {
     "height": 125,
-    "reveal": "864b1ed3274ed2bcd6a5c9a2c9362780342f9b8f896e8b0a51a1e8e52c0a8916",
+    "reveal": "387eab629e9b662888ed264ee275be96205301aa2c99156246de7d3c01b5bb14",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -17,7 +17,7 @@
   "carriers": [
    {
     "height": 132,
-    "reveal": "de6a990bc96b755e7fb0c55d7085615f23582fbe9c1baaf3b6ef55d01ba3a204",
+    "reveal": "ec65bbe084bd112b5e3f1ea29a01600ba553e5763f83b823a55d7a0a05091247",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -30,7 +30,7 @@
   "carriers": [
    {
     "height": 139,
-    "reveal": "9fd54689fbe4c3e9af8ebd97145e4894cfc0956fc7bb086191c7c8c522049492",
+    "reveal": "8e9df69d97209c466a6d01a96c9003669c7578cceddf036efd00d9a66ccc2945",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -40,13 +40,17 @@
  },
  {
   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
+  "carriers": []
+ },
+ {
+  "step": "cancel: un terzo ripubblica il record annullato",
   "carriers": [
    {
-    "height": 140,
-    "reveal": "c5e3164d723d3b83da0d3c56cc105f4c20dbfcbc2b3684a37f7acb9bd4ec6f43",
+    "height": 148,
+    "reveal": "da1f4346f11190bf67592e8cf185c659d39ba44e091f1c7381f0d3233bb75f16",
     "input": 0,
     "results": [
-     "V4_NF_SPENT"
+     "ACCEPTED"
     ]
    }
   ]

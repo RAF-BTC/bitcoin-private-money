@@ -1,0 +1,5 @@
+regtest node 'extra-pkevil' up: datadir=acceptance/results/extra/pkevil/regtest-node rpc=18536 p2p=18546
+[DIFETTO] PK sovvertito: il wallet di C non pubblica prove che non verificano [["V7_BATCH_FAILED", "92da3fdf823bf0df"], ["V7_BATCH_FAILED", "92da3fdf823bf0df"]]
+[DIFETTO] PK sovvertito: nessuna impronta del wallet nelle prove pubblicate A identico nei 2 record dello stesso wallet: True
+[ok] lettori Python e Rust concordi: PK sovvertito altezze 17, diverse []
+rc=0

@@ -1,10 +1,10 @@
 {
- "utc": "2026-12-19T16:21:13Z",
- "seconds": 14.3,
+ "utc": "2026-12-19T18:24:13Z",
+ "seconds": 14.6,
  "node": "/Satoshi:32.1.0/",
  "chain": "regtest",
  "manifest": {
-  "activation_height": 2444,
+  "activation_height": 2495,
   "anchor_window": 2016,
   "min_carrier_feerate": 1,
   "asset": {
@@ -16,14 +16,16 @@
   "network": "regtest",
   "poseidon_params_sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
   "protocol": "PBIT",
-  "spec_sha256": "",
+  "poseidon_params_inscription": "b6f9ca3947f0845b45239f8c6d1ce84e5eb2666902d5699014d7ae7a346018bai0",
+  "spec_inscription": "613e9f4b199cb0dd3f05cf3e8a3790ff8a07607365b3cbbc0232f7aa16473b2ci0",
+  "spec_sha256": "bcdea43da8f4963e178f5ec6320e57b62eada87d93f813d7c7979ca713644b48",
   "version": 0,
   "vks": [
    {
     "index": 0,
     "system": "TEST-ONLY trapdoor VK (F)",
     "vk_sha256": "cb49458357a739d9f94c82b462e377667cf29b01f0d389a8c856289cd91982fc",
-    "vk_inscription": "",
+    "vk_inscription": "fcc32a2117a9a4d9e200ed31a5fb6ca36657a6bf621e8f2aab6679b213656275i0",
     "pk_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
    }
   ]
@@ -41,7 +43,7 @@
     "fee_sat": 612,
     "vsize": 306,
     "mined": true,
-    "block": "32e8822ba41b5ce5ffdcb97592e08dd3499bcd0f9819c3f77a78531c8f4be717"
+    "block": "08d5f684f6b7ca535ae0eab2d258d31011430445a5bff317d8427365da1a5ece"
    },
    "client_python": [
     "ACCEPTED"
@@ -65,7 +67,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "57fb4e7272e5a9da149e2807a010a3ec41bab5c522f6f8e121ce9a83808e4a27"
+    "block": "633ff070519034c0b99b5b04d8654a807886136317c5392c2ee10b0b06d8c97e"
    },
    "client_python": [
     "ACCEPTED"
@@ -89,7 +91,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "24077c4e723155124e354a85f17f9c32e4d627eb23c62b134702d31569de9c0d"
+    "block": "2c344aad8446d4c722fd58c48ed371e917a0fad78160a0893c94ad1ab72fc016"
    },
    "client_python": [
     "V2_PROOF_POINT"
@@ -113,7 +115,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "7f07fbd2115dff5aa73c211dbbfe9d11c8997c593088db9a0fab4a7a231e070c"
+    "block": "7fa1535c461e0fccc1ae7bdbef67a4b58fea7e1f49bb342b49633af8578fa6a7"
    },
    "client_python": [
     "V7_BATCH_FAILED"
@@ -137,7 +139,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "70eb93379822427d2b3400a1a98808c9e47f385c9cf0464c2b251b2a7bd04a73"
+    "block": "34f1f6cdab514f6208de91f94ac2f0aa7be78a3733880174c7cc78d0f0000826"
    },
    "client_python": [
     "V4_NF_EQUAL"
@@ -161,7 +163,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "1c6c06f84f141f4664b15dcb33efdec6e461db1acf0ba9824ad65728e07fdb0a"
+    "block": "7901cfc74bd1e0b32bad6b270efb5482d59c4beb4faf5fed247f4ce548acf9e8"
    },
    "client_python": [
     "V2_NONCANONICAL"
@@ -185,7 +187,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "3ad774ab326ec73985aed4ae7e23388ae066eeb55096a2e139763a48d719416c"
+    "block": "1021063dbfcf122190b61ab641429bb5bfecb7a9374bc49740c2e19bd8bb83a2"
    },
    "client_python": [
     "V4_NF_SPENT"
@@ -209,7 +211,7 @@
     "fee_sat": 912,
     "vsize": 456,
     "mined": true,
-    "block": "13f03fd07cebc50c12c772e4176353908e41fb26b59051d832fd7becaf0b6bf6"
+    "block": "319c66279c544109090238d4b55b9b581c42885be3b9f0275adacacf944b679d"
    },
    "client_python": [
     "ACCEPTED",
@@ -235,7 +237,7 @@
     "fee_sat": 912,
     "vsize": 456,
     "mined": true,
-    "block": "754e1a319e5780cea00d146a5f4ce623be51ad1526d8bf4c1b2dec55159d9066"
+    "block": "3d00afaba5b97caae4744b86a9a504ccf0429856f3d9da636250b60ce3ebfdf8"
    },
    "client_python": [
     "V7_BATCH_FAILED_BY_OTHER",
@@ -283,7 +285,7 @@
     "fee_sat": 144,
     "vsize": 288,
     "mined": true,
-    "block": "715350f800f7918529d344302fbe05880dc3398f589922d0f1be0dc9570821b7"
+    "block": "37d760b0cf4b1264c9d4987eb1513e49d185ccb69b9bcd40713a81ce222d7265"
    },
    "client_python": [
     "V-1_FEE_FLOOR"
@@ -307,7 +309,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "4af2342014d289e38e493b9e3d77f17411893dfaa958614672da887acc98d29c"
+    "block": "5fffe4e585e47605d55c35c3c5525e885942917dda660df3a9bfbc6c4faa5611"
    },
    "client_python": [
     "V3_EXPIRED"
@@ -331,7 +333,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "07af565b3d735479cc72d9b07d30bdd862db40becb12044ef96933f36f9fcbda"
+    "block": "54fa4ef4f50304b8bbd349ce8192ba52f0bd42619501ec30130a75b06549414b"
    },
    "client_python": [
     "V3_ANCHOR_WINDOW"
@@ -355,7 +357,7 @@
     "fee_sat": 612,
     "vsize": 306,
     "mined": true,
-    "block": "67e7e8ffe50434192f5614590219e396a5c568e5817c59980961bb8dc835a425"
+    "block": "70ba12cc303f201a522122ff62f666f4c21803dc0b8330c6a600d1d358b3f8ea"
    },
    "client_python": [
     "V5_MINT_SIG"
@@ -379,7 +381,7 @@
     "fee_sat": 612,
     "vsize": 306,
     "mined": true,
-    "block": "6f73a34c77cb6d13f7af5ace46218cf77dc197f2f94c19e7cf03a8808c4fe3a0"
+    "block": "207d47d78ad2e0ef9e37402897e9590327026d4e2945bef984d7d882c3586a5f"
    },
    "client_python": [
     "V5_SUPPLY_CAP"
@@ -403,7 +405,7 @@
     "fee_sat": 592,
     "vsize": 296,
     "mined": true,
-    "block": "022f8e5dcdd6ae0274ce1b0b791b80931467e23e7a34693843e6dc9d269090fe"
+    "block": "755129e3bf8731a7ea2e562f400dc99eb54f8271fbf6d6a0fab02bb126a88099"
    },
    "client_python": [
     "V5_TURNSTILE"
@@ -427,7 +429,7 @@
     "fee_sat": 592,
     "vsize": 296,
     "mined": true,
-    "block": "6c310b416f0d2b8e584c2bc5c8dd182b430f25ea790e01a7417da90b947b787d"
+    "block": "5119441fbe40ccbd003d5ecbf0252d078fbc9d468a1396ad3926c8a5a183c502"
    },
    "client_python": [
     "ACCEPTED"
@@ -451,7 +453,7 @@
     "fee_sat": 912,
     "vsize": 456,
     "mined": true,
-    "block": "3c2179a0774eb0813ea3d22a42ff0e3c14e8e276b71cf31d552515b2e4c18ec1"
+    "block": "4d17071c3eafc41e605710012f54434f11a361fe378845133bb541ee17ccf214"
    },
    "client_python": [
     "ACCEPTED",
@@ -477,7 +479,7 @@
     "fee_sat": 592,
     "vsize": 296,
     "mined": true,
-    "block": "5ac2386118bbca101706d6bed63df4f78cb7ed4ac517579f6b63518bab8925d4"
+    "block": "74a45859888331aa6c12161385c5be2f7e4ce953d61849bb442d3158477b9797"
    },
    "client_python": [
     "ACCEPTED"
@@ -501,7 +503,7 @@
     "fee_sat": 592,
     "vsize": 296,
     "mined": true,
-    "block": "7fcdec0da9beac2cc21469e46d9ded329b67859aabd05d6408c7453b76eb6cbe"
+    "block": "5ddd85319b9279ffb3cf7db750fdd0b2da85e9e74b802dac91a11391420da9b9"
    },
    "client_python": [
     "V5_TURNSTILE"
@@ -525,7 +527,7 @@
     "fee_sat": 1582,
     "vsize": 791,
     "mined": true,
-    "block": "0a12c782d53eacb55cc79318c92f91c023438444f2f261875112bb5a582e3d5a"
+    "block": "45c9fce6b87b1d0a81bb24cbe6c65e443dfecaaab08f5b7cd67132ef446a8389"
    },
    "client_python": [
     "V1_FORMAT",
@@ -555,7 +557,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "0de78db5145d316a9053a0433e548b91c51906abc0e2ddaf0bcd2209f17ea5c2"
+    "block": "7feb87b74780b21ece69b822d4808c3e9420ed28e4480a378306f25c98fea5f9"
    },
    "client_python": [
     "ENVELOPE_PAYLOAD:ENVELOPE_PAYLOAD: trailing bytes"
@@ -579,7 +581,7 @@
     "fee_sat": 576,
     "vsize": null,
     "mined": true,
-    "block": "36b8830fa4c56317ffb391ff3c4b407def7a84e024a06018451e8bfaffdb1b5c"
+    "block": "035a23ad91614f9f3a65f62648ecae61ce40f71717004d4c7de831d8eae494b7"
    },
    "client_python": [
     "ENVELOPE:ENVELOPE: non-push opcode 0x50"
@@ -603,7 +605,7 @@
     "fee_sat": 502,
     "vsize": null,
     "mined": false,
-    "generateblock_error": "generateblock: {'code': -25, 'message': 'TestBlockValidity failed: block-script-verify-flag-failed (Push value size limit exceeded), input 0 of a971dbdc20d866e2536e8298f1d9530b135ee592b0c192c21dae0a36"
+    "generateblock_error": "generateblock: {'code': -25, 'message': 'TestBlockValidity failed: block-script-verify-flag-failed (Push value size limit exceeded), input 0 of c1304fbd84bc6794440a078165635852295ae935b41bc931b295a5fb"
    },
    "client_python": [],
    "expected_core": [
@@ -623,7 +625,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "51081611b15accf539d40817c0e388afaf6ed612212ac4afe965534fce417e37"
+    "block": "602bc1646519b78553da8ce6ee6bf5eca23047fdd6582ce02b7333416ef8dd4c"
    },
    "client_python": [
     "ENVELOPE:ENVELOPE: non-minimal PUSHDATA1"
@@ -647,7 +649,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "24c57c09b08329e44c06aa5ad5bb67ad683d51c11a2746d981bfffc86bf0a7b4"
+    "block": "1f28912c183d845c02c94cc65420f07e4f8274d49222a4d8a20b7a7a069f3557"
    },
    "client_python": [
     "V7_BATCH_FAILED"
@@ -671,7 +673,7 @@
     "fee_sat": 576,
     "vsize": 288,
     "mined": true,
-    "block": "3a76fe9e60022092cf87477e21fd2ddf31ca7affff31b4c52a765ff0593ab910"
+    "block": "4f2c8bc9493f6b765f446ecb5d85acc9c7f99fb4560d37cf7e02f07048fae1fc"
    },
    "client_python": [
     "V7_BATCH_FAILED"
@@ -695,7 +697,7 @@
     "fee_sat": 912,
     "vsize": 456,
     "mined": true,
-    "block": "3b7725d73bcb88289d4f0dff54d9ab200078df35b598bdec7d145b09978cefb9"
+    "block": "45ae4ea032387655a617ab80882b3ca5e1596048e5bc9d1adf83c9e83fdc290f"
    },
    "client_python": [
     "ACCEPTED",
@@ -800,7 +802,7 @@
    "desc": "reorg di 2 blocchi con stato: follower = lettore nuovo a ogni altezza",
    "core": {
     "invalidateblock": true,
-    "new_tip": 2478
+    "new_tip": 2529
    },
    "client_python": {
     "follower_equals_fresh_all_heights": true,

@@ -1,0 +1,25 @@
+regtest node 'extra-ext-self' up: datadir=acceptance/results/extra/ext-self/regtest-node rpc=18536 p2p=18546
+[ok] T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok [["manifest", 978], ["vk0", 872], ["poseidon_params", 137279], ["spec", 30577]]
+[ok] T21 vk ricostruito dalla catena (872 B, application/octet-stream) 
+[ok] T21 params ricostruito dalla catena (137279 B, application/json) 
+[ok] T21 spec ricostruito dalla catena (30577 B, text/markdown;charset=utf-8) 
+[ok] T21 manifest ricostruito dalla catena (978 B, application/json) 
+[ok] T21 pin vk_sha256 del manifest = SHA256 della VK inscritta 
+[ok] T21 vk_inscription del manifest = id reale della VK 
+[ok] T21 pin poseidon_params_sha256 = SHA256 dei parametri inscritti 
+[ok] T21 pin spec_sha256 = SHA256 della spec inscritta 
+[ok] T21 poseidon_params_inscription e spec_inscription del manifest = id reali 
+[ok] Alice riceve 100 (manifest inscritto, id reale) 
+[ok] lettori Python e Rust concordi: dopo MINT altezze 15, diverse []
+[ok] Alice 63 / Bob 37 (63, 37, 0)
+[ok] lettori Python e Rust concordi: dopo Alice -> Bob altezze 22, diverse []
+[ok] Bob ripubblica lo stesso record dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata, saldi invariati rc=1 esiti=[] saldi=(63, 25, 12)
+[ok] lettori Python e Rust concordi: dopo Bob ripubblica lo stesso record dal wallet dopo 1 conferma altezze 30, diverse []
+[ok] cancel rifiutato mentre la reveal è nel mempool 4540ab0c344f74146c18fe849e0c2090e0e861ec752548910205b132948cddf9): it cannot be cancelled.
+[ok] dopo il riavvio il nodo non ha più la reveal 
+[ok] cancel eseguito (commit spesa per key path) nt's notes stay locked until it expires: anyone who saw its reveal could still publish it.
+[ok] il wallet rifiuta di ripubblicare un record annullato 
+[ok] il pagamento annullato viene eseguito da un terzo che ha visto la reveal (63/20/17) esiti ['ACCEPTED'] saldi (63, 20, 17)
+[ok] lettori Python e Rust concordi: dopo la ripubblicazione del terzo altezze 38, diverse []
+[ok] T15 analisi delle portanti (4 portanti, 0 collegamenti) 
+rc=0

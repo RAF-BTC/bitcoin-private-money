@@ -1,5 +1,5 @@
 {
- "utc": "2026-12-19T16:35:41Z",
+ "utc": "2026-12-20T13:08:59Z",
  "runs": {
   "self": {
    "mode": "self",
@@ -61,7 +61,7 @@
     }
    ],
    "deployment": {
-    "manifest_sha256": "6217711982eedf784e6232598d5b9c1756040dfaff9eb018a416f58ea7defb0d",
+    "manifest_sha256": "f27e5548d642ae02dad3ff61128048e67d8e9937277796df7a48d0398e24aa2f",
     "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
     "activation": 111
    },
@@ -127,7 +127,7 @@
     }
    ],
    "deployment": {
-    "manifest_sha256": "6217711982eedf784e6232598d5b9c1756040dfaff9eb018a416f58ea7defb0d",
+    "manifest_sha256": "f27e5548d642ae02dad3ff61128048e67d8e9937277796df7a48d0398e24aa2f",
     "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
     "activation": 111
    },

@@ -1,0 +1,10 @@
+regtest node 'extra-t23-pruned' up: datadir=acceptance/results/extra/t23-pruned/regtest-node rpc=18536 p2p=18546
+[ok] nodo pruned avviato pruned=True
+[ok] prima della potatura: 63/37/0 (63, 37, 0)
+[ok] lettori Python e Rust concordi: prima della potatura altezze 22, diverse []
+[ok] pruneblockchain eseguito pruneheight=752, record alle altezze [120, 127]
+[ok] T23 cliente già sincronizzato continua (Alice 63) 63
+[ok] T23 ripristino di Bob dal nodo pruned fallisce (atteso) restore rc=0, sync rc=1, balance rc=0
+[ok] T23 ledger di B da zero si ferma (atteso) rc=1
+[ok] T23 lettore F da zero si ferma con HALT (atteso, §8.5.7) rc=3
+rc=0

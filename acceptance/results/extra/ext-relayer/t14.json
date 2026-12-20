@@ -1,11 +1,19 @@
 [
  {
-  "case": "a: relayer 1 in coda e poi indisponibile, 3 blocchi",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":139,\"fee\":0,\"nf0\":\"0f422bc0a775343d884c1e813503d6d63c308a93a7607a31eb6c5a27d9230e27\",\"queued\":0}",
+  "case": "a: relayer 1 in coda e poi indisponibile, 7 blocchi",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":139,\"fee\":0,\"nf0\":\"6ba6c5c116b5d125c6fd5afe47966e8ace1027794a8b119df26596ce729ab410\",\"queued\":0,\"unpaid\":false}",
   "balances": [
    63,
    0,
    0
+  ],
+  "wallet_sync_message": [
+   "Payment #0: your relayer has not published it in 7 blocks.",
+   "You have two options:",
+   "  (a) Send the same file to another relayer that accepts unpaid records (an option relayers can turn on). The fee in the record still goes to your first relayer, so the second one works for free. Your privacy is kept.",
+   "  (b) Publish it yourself: `pbit publish --id 0`. Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
+   "The funds of this payment stay locked until block 282: until then the record can still be published, so the wallet will not spend them again.",
+   "Synced to block 145."
   ]
  },
  {
@@ -16,13 +24,13 @@
    12
   ],
   "wallet_out": [
-   "Published payment #0. Bitcoin transactions: commit 1859e7e1c2cfd17814e824171e5d4eff8ca5ac2ecfeb26fe46fb76b071bc546e, reveal ee7ffa3fa479356cfa3b31f976e161308cc1a6c5ee022df85407b12fa505de0e.",
-   "It counts as confirmed after 6 blocks; run `pbit sync` to check."
+   "Published payment #0. Bitcoin transactions: commit 7e7084581931ddf414736a6ef6ed5078793b1f78add9178252dfd94521b05c72, reveal ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de.",
+   "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ]
  },
  {
   "case": "c: relayer 1 torna",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0}",
+  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[]}",
   "rejected_jsonl": "{\"file\":\"0000000000.rec\",\"reason\":\"Ledger(NullifierSpent)\"}",
   "balances": [
    63,
@@ -31,20 +39,30 @@
   ]
  },
  {
-  "case": "d: un secondo relayer riceve Y (fee note intestata al relayer 1)",
+  "case": "d: relayer con politica di default riceve Y (fee note del relayer 1)",
   "rc": 1,
   "out": "Error: record refused: FeeNoteUnreadable"
  },
  {
-  "case": "d2: relayer 1 torna dopo l'autopubblicazione di Y",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0}"
+  "case": "d: relayer 2 con --accept-unpaid",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":154,\"fee\":0,\"nf0\":\"2087de9f8de57abc2364cc40aa4edf567ee932f33163d6f7e03eae07e101581d\",\"queued\":0,\"unpaid\":true}",
+  "publish": "{\"envelopes\":[{\"commit\":\"eba38bd1163e6d8daf6a0a1040b0d52115425651476967af3b44f42e02936788\",\"fee_sat\":544,\"records\":1,\"reveal\":\"7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
+  "balances": [
+   63,
+   20,
+   17
+  ]
+ },
+ {
+  "case": "d2: relayer 1 torna dopo la pubblicazione di Y",
+  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[]}"
  },
  {
   "case": "e: stesso record da Bob e dal relayer 1 prima del blocco",
-  "publish_r1": "{\"envelopes\":[{\"commit\":\"8f3ca3ebd9f79210f297a7723f7d949f27e86c74ce49d732bb9746a93027ba30\",\"fee_sat\":544,\"records\":1,\"reveal\":\"46ca34be78863332ee81747f857057f6ea029fe8581af177757a50f4e6b59c65\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1}",
+  "publish_r1": "{\"envelopes\":[{\"commit\":\"c59ba8ba4e8272780bed978b086ab1b16248455a30a10b1cc364480b26067215\",\"fee_sat\":544,\"records\":1,\"reveal\":\"834289b3252842bf449197ac1c81b964bb75e500aa8c316af34e3de752716fd2\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
   "bob": [
-   "Published payment #2. Bitcoin transactions: commit 9ea9e79ee9acffa8c4b35eb8c88ac60f4a1b19940a9e4f88f0f8009797759195, reveal d8d81de3ce4c9fb84fa03f4915a0d8d5cdc73cd49d7d0e30535765673ba58b42.",
-   "It counts as confirmed after 6 blocks; run `pbit sync` to check."
+   "Published payment #2. Bitcoin transactions: commit 4972fd2f80aaf57cb89192501ee7a7d88d315d7a6518576c97584b65edd5c41f, reveal 8f3e2293d5c513eea0d0240a70f40d634da3d262d5a2a339ad219631d2c56ee2.",
+   "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ],
   "mempool_txs": 4,
   "f_results_in_block": [
@@ -54,12 +72,36 @@
  },
  {
   "case": "g: pagamento pubblicato davvero dal relayer 2 (per T15)",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":165,\"fee\":0,\"nf0\":\"26d2218c1eee6d4b8dd656bb71a4571b342dd28bb1a934fff8095a6587b2f457\",\"queued\":0}",
-  "publish": "{\"envelopes\":[{\"commit\":\"b746a349d5cace6e8a48b0826537d5faf61cbf23eaefe4b328ece28a354149f1\",\"fee_sat\":544,\"records\":1,\"reveal\":\"60ebfdae100869fb7e43f4752f2738d7dd669f5dab77728e16bb5fa603e38478\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":169,\"fee\":0,\"nf0\":\"b0b7688cc18f23d149006b7b988238ac1a126d83bd3ee7a530aeea7bf7fb3b2d\",\"queued\":1,\"unpaid\":false}",
+  "publish": "{\"envelopes\":[{\"commit\":\"91148bf21fda94c04c1319130ec741c24d0a3ce799c71be4ee9cdb792257ed6a\",\"fee_sat\":544,\"records\":1,\"reveal\":\"898ffc65fc57da288dcc304f14d1f17378186317a1104c4f49bf6aba81054306\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
   "balances": [
    63,
    16,
    21
   ]
+ },
+ {
+  "case": "h: accept_unpaid come lavoro gratuito",
+  "result": {
+   "submits": [
+    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"e6d93a330e8a8e244e3711fd6cea4a1208d3672d81ad5bff8057d5d2186c995e\",\"queued\":2,\"unpaid\":true}",
+    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":184,\"fee\":0,\"nf0\":\"6cc1aabcdb85109346338ebb62ee2a5ed59223fae71a2394dcc123ba4977e84f\",\"queued\":3,\"unpaid\":true}",
+    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":191,\"fee\":0,\"nf0\":\"875ace1e80a1ba150aa527e3e7457ea4774c22d406d1b180b84d23cab3350840\",\"queued\":4,\"unpaid\":true}"
+   ],
+   "btc_before": {
+    "alice-btc": 0.99999126,
+    "relayer2-btc": 0.99998272
+   },
+   "btc_after": {
+    "alice-btc": 0.99999126,
+    "relayer2-btc": 0.9999571
+   },
+   "relayer_btc_spent_sat": 2562,
+   "alice_btc_spent_sat": 0,
+   "alice_pbit_before_after": [
+    63,
+    63
+   ]
+  }
  }
 ]

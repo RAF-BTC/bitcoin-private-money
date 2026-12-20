@@ -1,0 +1,80 @@
+{
+ "utc": "2026-12-20T13:27:52Z",
+ "runs": {
+  "pkevil": {
+   "mode": "pkevil",
+   "steps": [
+    {
+     "step": "PK sovvertito: il wallet di C non pubblica prove che non verificano",
+     "result": "DIFETTO",
+     "detail": "[[\"V7_BATCH_FAILED\", \"92da3fdf823bf0df\"], [\"V7_BATCH_FAILED\", \"92da3fdf823bf0df\"]]"
+    },
+    {
+     "step": "PK sovvertito: nessuna impronta del wallet nelle prove pubblicate",
+     "result": "DIFETTO",
+     "detail": "A identico nei 2 record dello stesso wallet: True"
+    },
+    {
+     "step": "lettori Python e Rust concordi: PK sovvertito",
+     "result": "ok",
+     "detail": "altezze 17, diverse []"
+    }
+   ],
+   "attack_tool": {
+    "honest_proofs_verify": true,
+    "honest_A_randomised": true,
+    "evil_a_query_index_of_ask": 11,
+    "evil_file_passes_pk_load_checked": true,
+    "evil_pk_vk_id_equals_pinned_vk": true,
+    "evil_proof_verifies": false,
+    "A_alice_record1_eq_A_alice_record2": true,
+    "A_alice_eq_ask_times_G": true,
+    "A_alice_ne_A_bob": true,
+    "evil_pk_bytes": 6266736,
+    "evil_pk_sha256": "b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61"
+   },
+   "deployment": {
+    "manifest_sha256": "5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a46",
+    "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+    "activation": 112,
+    "manifest_id_hex": "5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a4600000000",
+    "inscriptions": {}
+   },
+   "wallet_mint_outputs": [
+    {
+     "rc": 0,
+     "out": "lished payment #0. Bitcoin transactions: commit f6a74512406d9bfb0492e8d6e0a55c4ac129dddf2c8ddaa224778fd45a33a678, reveal 2a75f29978d7e26b4834463a9a9204a2d6e10b3ba5719343ff1a5da3ef6f868a.\nIt counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
+    },
+    {
+     "rc": 0,
+     "out": "lished payment #1. Bitcoin transactions: commit 214cfe1ce78ee23dc82789a6042491be0a2345e03bf47a20d4ca8271b5cef3d0, reveal 8e493b2be46ca5acee662aa05df041cfb74e63ac18549cad8891012da8675171.\nIt counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
+    }
+   ],
+   "records_on_chain": [
+    {
+     "height": 120,
+     "txid": "2a75f29978d7e26b4834463a9a9204a2d6e10b3ba5719343ff1a5da3ef6f868a",
+     "result": "V7_BATCH_FAILED",
+     "proof_A": "92da3fdf823bf0df50ba7b8b7e4dad1d5931fb668aa1224e62fa29f9e56242cbaa2ba6e4f779e043e270e524fe327705"
+    },
+    {
+     "height": 121,
+     "txid": "8e493b2be46ca5acee662aa05df041cfb74e63ac18549cad8891012da8675171",
+     "result": "V7_BATCH_FAILED",
+     "proof_A": "92da3fdf823bf0df50ba7b8b7e4dad1d5931fb668aa1224e62fa29f9e56242cbaa2ba6e4f779e043e270e524fe327705"
+    }
+   ],
+   "defects": [
+    "PK sovvertito: il wallet di C non pubblica prove che non verificano",
+    "PK sovvertito: nessuna impronta del wallet nelle prove pubblicate"
+   ],
+   "result": "ok"
+  }
+ },
+ "binaries": {
+  "acceptance/tools/target-ws10/release/pbit": "2026-12-19 19:21:19",
+  "acceptance/tools/target-ws10/release/pbit-relayer": "2026-12-19 19:21:18",
+  "acceptance/tools/target-ws10/release/pbit-ledger": "2026-12-19 19:21:16"
+ },
+ "result": "ESEGUITO"
+}

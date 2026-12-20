@@ -1,0 +1,12 @@
+{
+ "network": "regtest",
+ "manifest_path": "acceptance/results/extra/pkevil/deploy/manifest.json",
+ "manifest_id": "5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a4600000000",
+ "manifest_sha256": "5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a46",
+ "vk_path": "acceptance/results/extra/pkevil/deploy/vk.bin",
+ "pk_path": "acceptance/results/extra/pkevil/deploy/pk.bin",
+ "rpc_url": "http://127.0.0.1:18536",
+ "cookie_file": "acceptance/results/extra/pkevil/regtest-node/regtest/.cookie",
+ "core_wallet": "carla-btc",
+ "feerate_sat_vb": 2.0
+}

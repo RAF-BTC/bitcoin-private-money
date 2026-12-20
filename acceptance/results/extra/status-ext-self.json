@@ -2,6 +2,11 @@
  "mode": "self",
  "steps": [
   {
+   "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
+   "result": "ok",
+   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 30577]]"
+  },
+  {
    "step": "T21 vk ricostruito dalla catena (872 B, application/octet-stream)",
    "result": "ok",
    "detail": ""
@@ -12,12 +17,12 @@
    "detail": ""
   },
   {
-   "step": "T21 spec ricostruito dalla catena (28266 B, text/markdown;charset=utf-8)",
+   "step": "T21 spec ricostruito dalla catena (30577 B, text/markdown;charset=utf-8)",
    "result": "ok",
    "detail": ""
   },
   {
-   "step": "T21 manifest ricostruito dalla catena (791 B, application/json)",
+   "step": "T21 manifest ricostruito dalla catena (978 B, application/json)",
    "result": "ok",
    "detail": ""
   },
@@ -42,6 +47,11 @@
    "detail": ""
   },
   {
+   "step": "T21 poseidon_params_inscription e spec_inscription del manifest = id reali",
+   "result": "ok",
+   "detail": ""
+  },
+  {
    "step": "Alice riceve 100 (manifest inscritto, id reale)",
    "result": "ok",
    "detail": ""
@@ -62,9 +72,9 @@
    "detail": "altezze 22, diverse []"
   },
   {
-   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma: saldi invariati",
+   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata, saldi invariati",
    "result": "ok",
-   "detail": "rc=0 esiti=['V4_NF_SPENT'] saldi=(63, 25, 12)"
+   "detail": "rc=1 esiti=[] saldi=(63, 25, 12)"
   },
   {
    "step": "lettori Python e Rust concordi: dopo Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
@@ -72,36 +82,64 @@
    "detail": "altezze 30, diverse []"
   },
   {
-   "step": "T15 analisi delle portanti (4 portanti, 1 collegamenti)",
+   "step": "cancel rifiutato mentre la reveal \u00e8 nel mempool",
+   "result": "ok",
+   "detail": "4540ab0c344f74146c18fe849e0c2090e0e861ec752548910205b132948cddf9): it cannot be cancelled."
+  },
+  {
+   "step": "dopo il riavvio il nodo non ha pi\u00f9 la reveal",
+   "result": "ok",
+   "detail": ""
+  },
+  {
+   "step": "cancel eseguito (commit spesa per key path)",
+   "result": "ok",
+   "detail": "nt's notes stay locked until it expires: anyone who saw its reveal could still publish it."
+  },
+  {
+   "step": "il wallet rifiuta di ripubblicare un record annullato",
+   "result": "ok",
+   "detail": ""
+  },
+  {
+   "step": "il pagamento annullato viene eseguito da un terzo che ha visto la reveal (63/20/17)",
+   "result": "ok",
+   "detail": "esiti ['ACCEPTED'] saldi (63, 20, 17)"
+  },
+  {
+   "step": "lettori Python e Rust concordi: dopo la ripubblicazione del terzo",
+   "result": "ok",
+   "detail": "altezze 38, diverse []"
+  },
+  {
+   "step": "T15 analisi delle portanti (4 portanti, 0 collegamenti)",
    "result": "ok",
    "detail": ""
   }
  ],
  "deployment": {
-  "manifest_sha256": "b6a38bbc381202b0bc57a8120c57e7d88582674ade23a913e6dc947d50203391",
+  "manifest_sha256": "9aef4c8b228ae2c27d1e95bb5aeb7b1c81d4477777b71ada9afb0d70af930ec3",
   "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
   "activation": 117,
-  "manifest_id_hex": "258427eac417ee5c226d815b939f0f4376cbb92b5b54def296de0afa0206d47e00000000",
+  "manifest_id_hex": "7af8458b2e8cfed8ec62acefe7df716f84a17a8ecbdb9b56a5887d1de8b6f21600000000",
   "inscriptions": {
-   "vk": "50090c6116d2f700d2981f1102bfcf631c8afc5bf206ecb4bff969d7ef185bcdi0",
-   "params": "52bff3af36deedb77282763bc073969345156eb2d21a813ca7110dcb57fc7618i0",
-   "spec": "d2cbdac434b1c1219ede701042d73deff5f48ee5f58bbdbf01d7df1dfa538debi0",
-   "manifest": "7ed40602fa0ade96f2de545b2bb9cb76430f9f935b816d225cee17c4ea278425i0"
+   "vk": "51ba8e409072e9da0f61d6845e7168a5cf59cf2ff56c1b3577a718c586463767i0",
+   "params": "ecb63e20ec926d033236f4ae05266856a8288ed4d2d00d5414d6a1dea2d7127ai0",
+   "spec": "601ba976406f68d50a4cc133b8bb25b7d7579bdea06e037b2a0f6e7cbeda0997i0",
+   "manifest": "16f2b6e81d7d88a5569bdbcb8e7aa1846f71dfe7efac62ecd8fe8c2e8b45f87ai0"
   }
  },
  "wallet_republish": [
   {
    "label": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
    "history_before": [
-    "block     132  received                   37   tx de6a990bc96b755e7fb0c55d7085615f23582fbe9c1baaf3b6ef55d01ba3a204",
-    "waiting #0    sent                       12   to pbrt1qp6g2nk\u2026mhhg5r  [published; valid until block 282]"
+    "block     132  received                   37   tx ec65bbe084bd112b5e3f1ea29a01600ba553e5763f83b823a55d7a0a05091247",
+    "waiting #0    sent                       12   to pbrt1qzznlfu\u2026a55ew8  [published, waiting for a block; valid until block 282]"
    ],
-   "rc": 0,
-   "stdout": " yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.\nPublished payment #0. Bitcoin transactions: commit 77e22879489c8de96c3e876250794abbe6b189567821e47e98e50a0b98e131bd, reveal c5e3164d723d3b83da0d3c56cc105f4c20dbfcbc2b3684a37f7acb9bd4ec6f43.\nIt counts as confirmed after 6 blocks; run `pbit sync` to check.",
-   "stderr": "",
-   "f_results": [
-    "V4_NF_SPENT"
-   ],
+   "rc": 1,
+   "stdout": "Synced to block 139.\nBalance: 0 spendable\n         25 arriving (needs 6 confirmations)\nPrivacy level: very weak (3 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
+   "stderr": "Error: Payment #0 is already self-published (commit 6e199fccc8fc256de1e56e6590823e16d717da971285fdc7cb8a0c3027b34900). `pbit sync` sends it again if needed; `pbit cancel 0` cancels it.",
+   "f_results": [],
    "balances": [
     63,
     25,
@@ -150,26 +188,18 @@
    ]
   },
   {
-   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
+   "step": "cancel: un terzo ripubblica il record annullato",
    "results": [
-    "V4_NF_SPENT"
+    "ACCEPTED"
    ],
    "funded_by": [
-    "bob-btc"
+    "miner"
    ],
    "outputs_back_to": [
-    "OP_RETURN",
-    "bob-btc"
+    "miner"
    ]
   }
  ],
- "t15_links": [
-  {
-   "from": "Bob -> Carla 12 (autopubblicato)",
-   "to": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
-   "via": "c2f4f720b9299f363d73d550ff1be39dd4f4021d9dda42628b19839d585b84d5:0",
-   "owner": "bob-btc"
-  }
- ],
+ "t15_links": [],
  "result": "ok"
 }

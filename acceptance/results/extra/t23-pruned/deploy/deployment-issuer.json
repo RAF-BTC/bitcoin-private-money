@@ -1,7 +1,8 @@
 {
  "network": "regtest",
  "manifest_path": "acceptance/results/extra/t23-pruned/deploy/manifest.json",
- "manifest_id": "c489a274cd67b5b1cb6ae5acec53276edb468d23c89ec8a75d79ca3a02df9dee00000000",
+ "manifest_id": "fd4ff44974b972a1db09e547b5edccfcad1326b63fb1dff60fc1944bda06e64800000000",
+ "manifest_sha256": "fd4ff44974b972a1db09e547b5edccfcad1326b63fb1dff60fc1944bda06e648",
  "vk_path": "acceptance/results/extra/t23-pruned/deploy/vk.bin",
  "pk_path": "acceptance/results/extra/t23-pruned/deploy/pk.bin",
  "rpc_url": "http://127.0.0.1:18536",

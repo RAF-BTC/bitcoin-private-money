@@ -1,0 +1,246 @@
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 createwallet scenario
+[rc=0]
+{
+  "name": "scenario"
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 110
+[rc=0]
+b7901363acf9cb393c89e52342bccb1b70cbd880",
+    "37f1c436e4747d5997ee9563700130e3cc2a8dda4d5625f9f2ea234cfc53a9c2",
+    "2a4ee27a9d698af8d6d92edc005075437c29eef02211b1a70be0f656a3925f03",
+    "7b9cccbed724e3d2b344dfe46ba4b6185cb69b917aedb1d9bd6815cf8cc9d697",
+    "0364ae24ae53e3f3901205e2822a07d4537c669cc655ddeba9fb71cf370a112d",
+    "19ef5433e9eae7fff50cdf0c31b18399b761aec29a9e29f8b1eaad0018f711f6",
+    "32d3eb074889d79b3ac07b99bfc61aa6b99707643ee774ccf536f1833fc9f1f4",
+    "0d16544c8a70414bba00bc34593dd52dc65ec6eb93fd18ba05cddddebdf1980e",
+    "0af5b7a03a49066dc96f68cab08e4e91f92cbba3780812ca5b220ae5c37d95d7",
+    "28f44a453cb20329c4fa451bce98b3c7931a4ec94a7c55d4243e763ecbfdf135",
+    "2f47c245d66b616a1bb2247c4b4422d2ab295a0052a6f7e0d585865b03452f71",
+    "01a9ca1a31a1591cf3f7c3de51d3d5067800172ce01c786459a06fa6c9d3c18e",
+    "5a6e4f7d90433736aaa05bd0f7ba917ba3b9db5164c9ed79c044331a0ed585b4",
+    "77ec010a383e0f3f54c66f4348f9ef2a9d5be5343c9e89d9669b8337a33d6d1a",
+    "0ace404b34d60d89f1fa7ab9c176e89ac9513ccc1b3b2c5c018b2d8aefd939d9",
+    "26b5f5156fce237c799288d52cbf53d131a14945bb1dc5e4cbd71e0dfb0975f9",
+    "27f85ebc21f635bcc413bd101f452c58924eb75c72b675e7f4bc405ec7529b2e",
+    "5c098dfff7c3e4e5d7b03fe3c2c2471b7e183bba8fb80701c13b085b6beffadb",
+    "4d67ba2e1cbd92be1af79c4c90799c999752a82259b5e275a793e9e8f0f66707",
+    "7ada7a531b76fe5735281d982ec57767246f9b69be8e7fb6957bf51c0658f09f",
+    "71ac8c03af6db630cb48666692cb5a29c63f6931f426a2cc80944793a4b1ee0b",
+    "2b6bd1cc204a3e65ffb439b10a5457ddd89833937daf2dbfaaa05f82718716a5",
+    "4c74e46263f83e564e9d09bfe210795fe9d90e6fa00e0abb08d593f5c5ab5f4f",
+    "7ef4ba92daf960db0a02105cb8d71ae624f89ea75353bc375358c04ce65df29f",
+    "2e8c169eee1f4e819a2a50287715df75d3b6c0c76afd38f13fb8106a857bf1f1",
+    "072c0ae946e0a3ff3ea358d503a069da58415407bf3b7a2ab6d6f71e36b0f660",
+    "1a5c96316b0515b94fd5b29a3a2ad94c7a6636fcc746d39ef3ab31d700adac1e",
+    "64426a50ba679c505ce469b534939b118bb3542ce47b4177818c26a0d9d62aa4",
+    "2815a25cc73c288a1125de24a6f1e3a83273e737088942a37450ca05ffb3457f",
+    "47ccc9af956d8c22d00582f319abc5f92eab78be2c4d528d86bb77d04e83488c",
+    "7cf22569cf23ba2b2049be624e01e5f9fa69cc25802954f159bbae916ec30c02",
+    "057c872dc74bc5ea924b8519688fab5b53b22f3c32b4ce618ef76c28f4672139",
+    "4f3e004458c057e55efe305bdd23d576538f8135b132480aadeb950b15c05403",
+    "14a78d5a8df8adb0b8b36c69be691226e24b837bd818095725029b7643ec9a34",
+    "3d39c9d89449e8ae7e7ae2d7966d49157d658a045b149e0059a5fe4103f11536",
+    "7727fd3d77a2c8a438137ef6c9c54dc1cb04834f17cc31f29c09b2d042623d15",
+    "6acc93b4410e34e931f20b28f4eaf52b0caefbd614e2dc8d995306da0232cf89",
+    "741c87d2f3461acf65ccf90f073abe093a1b5aaf921e0dad0bc7c94b3a791247",
+    "34ef77e3b1199ca9f16c386b3ce580acccaf47ae8d5046e6c263b9f7a5415b9d",
+    "06a4d2b0054f918b1bc08dd5176f8c976e4555e7b790e0882b1e4538e3cc5c5b",
+    "71b9eeee646bfd5214827fa614ed7386f927b48f3fa8db21945cd1304083094f",
+    "0db67a59a124686fd8c3eaf2376b27b44e55a72a81ff45c0e09bd166881ae4cb"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 createwallet alice-btc
+[rc=0]
+{
+  "name": "alice-btc"
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=alice-btc getnewaddress
+[rc=0]
+bcrt1q03e473gyc89rkzxgdq8kqdjta7574ggup74acx
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario sendtoaddress bcrt1q03e473gyc89rkzxgdq8kqdjta7574ggup74acx 1
+[rc=0]
+88961b0ae70613ea7941d9e9797e82c9c259322500e5cb531dd43160370ef6d3
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 createwallet bob-btc
+[rc=0]
+{
+  "name": "bob-btc"
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=bob-btc getnewaddress
+[rc=0]
+bcrt1qt27qrkw0tp2yve85ppg3m3ul3xfvhffdvm6sxj
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario sendtoaddress bcrt1qt27qrkw0tp2yve85ppg3m3ul3xfvhffdvm6sxj 1
+[rc=0]
+909f556dd1da627dcefe7b47f302411d21af2976e99e8cc3ed8a5932f01d03ca
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 createwallet carla-btc
+[rc=0]
+{
+  "name": "carla-btc"
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=carla-btc getnewaddress
+[rc=0]
+bcrt1qxsv8g7w2jur47k4vwg7yp9wauauqgn2chtmfkj
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario sendtoaddress bcrt1qxsv8g7w2jur47k4vwg7yp9wauauqgn2chtmfkj 1
+[rc=0]
+8d05c5e69655885ee304cc51792ce9267b05a45af95952d62743eb76340db5d0
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 createwallet issuer-btc
+[rc=0]
+{
+  "name": "issuer-btc"
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=issuer-btc getnewaddress
+[rc=0]
+bcrt1qek84ugpjzjgnutm2kjeu99kyh2ykpxjfr0t3tc
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario sendtoaddress bcrt1qek84ugpjzjgnutm2kjeu99kyh2ykpxjfr0t3tc 1
+[rc=0]
+88a625e1d3f852daf28f208f1a575cad52a6c39ee80f4331114d597ae348a1a1
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qdwdz7q7dgtjxyc7ylvdm2usvxw72v80ktvnyk9",
+  "blocks": [
+    "2100e437213aef56e12c97c8e3b5f4154168b2d7ad4325c6cf796a0e98be2c86"
+  ]
+}
+
+$ acceptance/tools/target/release/f-attack-w3 acceptance/results/extra/pkevil/evil --keep
+[rc=0]
+{"honest_proofs_verify":true,"honest_A_randomised":true,"evil_a_query_index_of_ask":11,"evil_file_passes_pk_load_checked":true,"evil_pk_vk_id_equals_pinned_vk":true,"evil_proof_verifies":false,"A_alice_record1_eq_A_alice_record2":true,"A_alice_eq_ask_times_G":true,"A_alice_ne_A_bob":true,"evil_pk_bytes":6266736,"evil_pk_sha256":"b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61"}
+
+$ acceptance/tools/target/release/f-deploy 4646464646464646464646464646464646464646464646464646464646464646 acceptance/results/extra/pkevil/deploy
+[rc=0]
+ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+111
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 8
+[rc=0]
+{
+  "address": "bcrt1qdpra8e6dhd5awcm3wet2wtd8ampuujqcpj0wp4",
+  "blocks": [
+    "4c166d6d6c96df5f6420dee2f269897f2b7bccf82f21975b80700417791537e2",
+    "5c248ad5f10ac8bac327a57e20b31d26ca44e20f00265b2d0042b428eb195d85",
+    "01e2f29a19f75e3244e5e7ef4fd3c4e530fa966891c25d049c73f2a14a8b0f3c",
+    "03b72a0582e696699e81545d2a097b5f3c8db6a103fd9f2184862f8311fb0633",
+    "3719d497bc6e21e0e0977611b8f6f4e6f995a099d45779790c8376fdb59a4b2a",
+    "301a3d2f2fe59d8806975dc8add1401c05748c31b9122530a956c6d43f40f4aa",
+    "2bf6ba0ecc09fa95ecd965ecc64769ace71037d9d114b52f58783681c587153d",
+    "1bdec4492456fcb0e921a5881e61bd117669ce7abe5e244898f3a46de0d26894"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+119
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-alice init --deployment acceptance/results/extra/pkevil/deploy/deployment-alice.json --birth 119
+[rc=0]
+<output redacted: may contain backup words>
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-bob init --deployment acceptance/results/extra/pkevil/deploy/deployment-bob.json --birth 119
+[rc=0]
+<output redacted: may contain backup words>
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-carla init --deployment acceptance/results/extra/pkevil/deploy/deployment-carla.json --birth 119
+[rc=0]
+<output redacted: may contain backup words>
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-alice address
+[rc=0]
+pbrt1qpkqj9uw8zjz44qnx6frmlndykzcyxc9fukyaxfpfc3jx3p2dp93sqhymutghu9za8srhjm5jflyxkv8dvvj6uahyteskek4nclszz026gfj6p90
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-bob address
+[rc=0]
+pbrt1qzf8cs6h9e283fr8cshe6faedj9xpgtq2qgfndwf5gylrd86cjgz7qe7fnuu8h5dhc0e4nejcv2g00363equrtmrjktnkulmw2qzs5s6ec5ejla2
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-carla address
+[rc=0]
+pbrt1qrq7pkkj5xhwks74n299g40td0fc62v8lxj59cukyrhgupnf7dmp7qn64xn7nh6tc708fulpn64ere7hdcsyypxwvrfhhud740lzmmgj2qaeghsh
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-issuer init --deployment acceptance/results/extra/pkevil/deploy/deployment-issuer.json --birth 119
+[rc=0]
+<output redacted: may contain backup words>
+
+$ acceptance/tools/target-ws10/release/pbit --home acceptance/results/extra/pkevil/home-issuer sync
+[rc=0]
+Synced to block 119.
+Balance: 0 spendable
+Privacy level: very weak (0 private records in the last 144 blocks).
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1q3v7rlcaat32gc4pp6dv9mwrxtjq2lurpj5p7gt",
+  "blocks": [
+    "16c920cb557a1e3592b89cb1aed6743f01f767dcc1d6718f5d92daa790eafc21"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1q0dy7qyneckgtum3uxd09mz0dttqvrwepdd3v7d",
+  "blocks": [
+    "31ad0f94e666dfae21a4eeacc0bb6099ae0335d4d3af0bc90cfc1676bbcb8be4"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1q9xv28898xwvq4qlsu445p0k96k6t2qysyt84x7",
+  "blocks": [
+    "67d5438afcd70546402231c0c9dc34c66a3846311e7b6460a034f4e021eeb143",
+    "747e42fdf8ce56f28cdc3f9da4ea3e1a62c05fba3a0a64c3aea409d48ddb65c0",
+    "78eea1c028fafcc23caffb8ab35905ed5f97eb5e5121ccf2a50ece2f102b42e4",
+    "56f2dee2f7ed0812f33c24ad2ad971b77b1f0f9d10b592a9aa692d5dc7cbc990",
+    "5400eaf483709f44945039651dfde603e0fbfccb444d44dc0fe99edad32a030a",
+    "51461662c55c94de48192f672e9c9bfa0ea8cfa8e573c64b26be646f2652b1b6",
+    "6a4e3e181ddc91b80c478670383cc9c62c34695d5c935869e8f5428b9ab0208d"
+  ]
+}
+
+$ acceptance/tools/target-ws10/release/pbit-ledger sync --rpc-url http://127.0.0.1:18536 --cookie acceptance/results/extra/pkevil/regtest-node/regtest/.cookie --state acceptance/results/extra/pkevil/pbit-ledger.state --manifest-sha256 5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a46 --manifest acceptance/results/extra/pkevil/deploy/manifest.json --manifest-id 5a63ff7572948374dd79fce27ae50c829b13b15db7108ecf1892fffa97f85a4600000000 --vk acceptance/results/extra/pkevil/deploy/vk.bin
+[rc=0]
+{"applied":18,"digest":"1194b6ad534998f9d89509301f688787390fd11ea8d53f8e58c5404e271a34df","halted":null,"hash":"6a4e3e181ddc91b80c478670383cc9c62c34695d5c935869e8f5428b9ab0208d","rolled_back":0,"tip":128}
+
+$ acceptance/tools/target-ws10/release/pbit-ledger digest --state acceptance/results/extra/pkevil/pbit-ledger.state --all
+[rc=0]
+111 5770d2a13c499ff6f985094e55d52ebfc635126c5fc7232be175ba97e5206f10
+112 578152ab78ee143eb18c02a3eda6ace0b94dd8cb8136027f69f1859efb875453
+113 b8ffdefc6bcbd5c5a88ea4d0a52e2ed1febe4b0b34513e0f00427b691ad3a282
+114 3eedabd4955d84a6977e232e347ccea2cf8ed8c45a672f2e57d1f756931ccf08
+115 bf75f95e945035498b9229a914aa143a6e5efbdce7cc65b0b3497a4ca449f3ea
+116 a11c249dfdfdbfff8cf4074e5e38822b9ccc71abe9350b680602d5f3052c215e
+117 99e9207344910c91d6f82012ea554198b3fdbdc64b97c7493903216a5685cfcf
+118 817340c6828cd256607947700bac7e140c3d80256615580b6c8b1a2b31b04acd
+119 6d27a5989ed79f5677bd81f777b3a5d335ef242455a7a1af77af7b6005ab91b7
+120 e6b51b0fab7c343d10917624e56358927f259b01ed180700ee2efd71bce87f4c
+121 4c3ef64a117a59ece6391f1a106d6ab741836e6c24d41a97e2c7ddf8a0bcd2d9
+122 9e9af2106c9888ebf2996c7ed73a1591111ed9bc3cfc35b0e6fcb4797e86910e
+123 850054d6e49d0f40981d4a38ee9579fe38ea0dd3bea4525c97bfe56ffe06d005
+124 d6f9bed9454b02c5d329bcf5ed40aa02df47e6db6fba61a5349a8ddcc8e5e33c
+125 30f4e5fea1d287cdc3898b564c5d031c254f736f383d68c7267dd15d56ea6dae
+126 74d61ed69080efe9a2a4e14872a659fffb9bf3c631349e27a08611736fdcd80d
+127 3b356b514f8fd5f83c3ca696190a55c4efe1a6a606ce8816687bce79c5e49fd1
+128 1194b6ad534998f9d89509301f688787390fd11ea8d53f8e58c5404e271a34df
+
+$ bitcoin-cli -regtest -datadir=acceptance/results/extra/pkevil/regtest-node -rpcport=18536 stop
+[rc=0]
+Bitcoin Core stopping
+

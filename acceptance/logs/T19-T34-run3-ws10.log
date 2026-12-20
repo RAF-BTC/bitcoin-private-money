@@ -1,0 +1,4 @@
+T19 empty {"height": 2535, "b_cpu_median_s": 0.0, "f_python_wall_s": 0.0, "f_results": {}}
+T19 batch {"height": 2537, "b_cpu_median_s": 0.08, "f_python_wall_s": 1.82, "f_results": {"V7_BATCH_FAILED": 100}}
+T19 individual {"height": 2539, "b_cpu_median_s": 0.6699999999999999, "f_python_wall_s": 12.23, "f_results": {"V7_BATCH_FAILED": 100}}
+T34 {"W": 2016, "inclusion_height": 4555, "edge": {"anchor_height": 2539, "age": 2016, "f_python": ["ACCEPTED"], "expected": ["ACCEPTED"]}, "too_old": {"anchor_height": 2538, "age": 2017, "f_python": ["V3_ANCHOR_WINDOW"], "expected": ["V3_ANCHOR_WINDOW"]}, "b_verbose_block_line": ["4555 1c6580f1f486bb08dd14832feaf25f0ad29081a432683fd42398af62cc24e0fe 1205cd3168b8a78de67f53b6253d00c3eb62c65a789e4a5becdde3e91465e3f1 accepted=1 rejected=1"], "readers_compared_heights": 2023, "readers_differ_at": [], "pass": true}

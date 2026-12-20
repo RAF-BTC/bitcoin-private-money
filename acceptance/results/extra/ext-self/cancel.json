@@ -1,0 +1,29 @@
+{
+ "cancel_with_reveal_in_mempool": {
+  "rc": 1,
+  "out": "ynced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nError: Payment #1 is already revealed (transaction 4540ab0c344f74146c18fe849e0c2090e0e861ec752548910205b132948cddf9): it cannot be cancelled."
+ },
+ "cancel_after_mempool_loss": {
+  "rc": 0,
+  "out": "ced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nCancellation of payment #1 sent (transaction fb8934d80c4b7fd9c8caefcd91b643e8f115da53a7f5aca1f34adcdeae0189af). Its envelope was not published.\nThe payment's notes stay locked until it expires: anyone who saw its reveal could still publish it."
+ },
+ "third_party_rebroadcast_of_reveal": "error code: -25\nerror message:\nbad-txns-inputs-missingorspent",
+ "republish_after_cancel": {
+  "rc": 1,
+  "out": "oin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.\nError: Payment #1 was cancelled. Publishing the same record again would reuse its commit address and link the two publications. Its funds are free after block 290; then make a new payment (a new record)."
+ },
+ "bob_balance_after_cancel": [
+  "Balance: 0 spendable",
+  "         25 locked in payments not yet confirmed",
+  "Privacy level: very weak (3 private records in the last 144 blocks)."
+ ],
+ "third_party_carrier": "da1f4346f11190bf67592e8cf185c659d39ba44e091f1c7381f0d3233bb75f16",
+ "f_results": [
+  "ACCEPTED"
+ ],
+ "balances": [
+  63,
+  20,
+  17
+ ]
+}

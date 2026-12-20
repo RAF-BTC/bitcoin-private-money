@@ -1,14 +1,14 @@
 {
  "inscriptions": {
-  "vk": "50090c6116d2f700d2981f1102bfcf631c8afc5bf206ecb4bff969d7ef185bcdi0",
-  "params": "52bff3af36deedb77282763bc073969345156eb2d21a813ca7110dcb57fc7618i0",
-  "spec": "d2cbdac434b1c1219ede701042d73deff5f48ee5f58bbdbf01d7df1dfa538debi0",
-  "manifest": "7ed40602fa0ade96f2de545b2bb9cb76430f9f935b816d225cee17c4ea278425i0"
+  "vk": "51ba8e409072e9da0f61d6845e7168a5cf59cf2ff56c1b3577a718c586463767i0",
+  "params": "ecb63e20ec926d033236f4ae05266856a8288ed4d2d00d5414d6a1dea2d7127ai0",
+  "spec": "601ba976406f68d50a4cc133b8bb25b7d7579bdea06e037b2a0f6e7cbeda0997i0",
+  "manifest": "16f2b6e81d7d88a5569bdbcb8e7aa1846f71dfe7efac62ecd8fe8c2e8b45f87ai0"
  },
  "checks": [
   {
    "artifact": "vk",
-   "id": "50090c6116d2f700d2981f1102bfcf631c8afc5bf206ecb4bff969d7ef185bcdi0",
+   "id": "51ba8e409072e9da0f61d6845e7168a5cf59cf2ff56c1b3577a718c586463767i0",
    "content_type": "application/octet-stream",
    "bytes": 872,
    "sha256": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
@@ -17,7 +17,7 @@
   },
   {
    "artifact": "params",
-   "id": "52bff3af36deedb77282763bc073969345156eb2d21a813ca7110dcb57fc7618i0",
+   "id": "ecb63e20ec926d033236f4ae05266856a8288ed4d2d00d5414d6a1dea2d7127ai0",
    "content_type": "application/json",
    "bytes": 137279,
    "sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
@@ -26,25 +26,61 @@
   },
   {
    "artifact": "spec",
-   "id": "d2cbdac434b1c1219ede701042d73deff5f48ee5f58bbdbf01d7df1dfa538debi0",
+   "id": "601ba976406f68d50a4cc133b8bb25b7d7579bdea06e037b2a0f6e7cbeda0997i0",
    "content_type": "text/markdown;charset=utf-8",
-   "bytes": 28266,
-   "sha256": "381e5c2d653f429da6bf11eb2fc3f981af0d0af87ab6e9d4043fd950d7b9cccf",
+   "bytes": 30577,
+   "sha256": "bcdea43da8f4963e178f5ec6320e57b62eada87d93f813d7c7979ca713644b48",
    "equals_local_file": true,
    "equals_ord_server_content": true
   },
   {
    "artifact": "manifest",
-   "id": "7ed40602fa0ade96f2de545b2bb9cb76430f9f935b816d225cee17c4ea278425i0",
+   "id": "16f2b6e81d7d88a5569bdbcb8e7aa1846f71dfe7efac62ecd8fe8c2e8b45f87ai0",
    "content_type": "application/json",
-   "bytes": 791,
-   "sha256": "b6a38bbc381202b0bc57a8120c57e7d88582674ade23a913e6dc947d50203391",
+   "bytes": 978,
+   "sha256": "9aef4c8b228ae2c27d1e95bb5aeb7b1c81d4477777b71ada9afb0d70af930ec3",
    "equals_local_file": true,
    "equals_ord_server_content": true
   }
  ],
- "manifest_fields_locating_artifacts": [
-  "vks[0].vk_inscription"
+ "bootstrap_from_manifest_id_only": [
+  {
+   "artifact": "manifest",
+   "id": "16f2b6e81d7d88a5569bdbcb8e7aa1846f71dfe7efac62ecd8fe8c2e8b45f87ai0",
+   "bytes": 978,
+   "sha256": "9aef4c8b228ae2c27d1e95bb5aeb7b1c81d4477777b71ada9afb0d70af930ec3",
+   "pin": "9aef4c8b228ae2c27d1e95bb5aeb7b1c81d4477777b71ada9afb0d70af930ec3",
+   "ok": true
+  },
+  {
+   "artifact": "vk0",
+   "id": "51ba8e409072e9da0f61d6845e7168a5cf59cf2ff56c1b3577a718c586463767i0",
+   "bytes": 872,
+   "sha256": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+   "pin": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+   "ok": true
+  },
+  {
+   "artifact": "poseidon_params",
+   "id": "ecb63e20ec926d033236f4ae05266856a8288ed4d2d00d5414d6a1dea2d7127ai0",
+   "bytes": 137279,
+   "sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
+   "pin": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
+   "ok": true
+  },
+  {
+   "artifact": "spec",
+   "id": "601ba976406f68d50a4cc133b8bb25b7d7579bdea06e037b2a0f6e7cbeda0997i0",
+   "bytes": 30577,
+   "sha256": "bcdea43da8f4963e178f5ec6320e57b62eada87d93f813d7c7979ca713644b48",
+   "pin": "bcdea43da8f4963e178f5ec6320e57b62eada87d93f813d7c7979ca713644b48",
+   "ok": true
+  }
  ],
- "gap": "the manifest (spec \u00a79) carries vk_inscription but no inscription id for the Poseidon params or the spec: from the manifest id alone a clean client finds the VK, not params and spec"
+ "manifest_fields_locating_artifacts": [
+  "vks[0].vk_inscription",
+  "poseidon_params_inscription",
+  "spec_inscription"
+ ],
+ "not_on_chain": "proving key (off-chain artifact pinned by pk_sha256, spec 0.10 \u00a79)"
 }

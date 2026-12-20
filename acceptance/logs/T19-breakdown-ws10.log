@@ -1,0 +1,6 @@
+T19b empty {"height": 4564, "b_cpu_median_s": 0.0, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V7_junk_proof {"height": 4566, "b_cpu_median_s": 0.67, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V3_future_anchor {"height": 4568, "b_cpu_median_s": 0.05, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V2_noncanonical_nf {"height": 4570, "b_cpu_median_s": 0.01, "f_python_wall_s": 0.0, "f_results": {}}
+T19b framing_error {"height": 4572, "b_cpu_median_s": 0.01, "f_python_wall_s": 0.0, "f_results": {}}
+{"empty": null, "V7_junk_proof": 6700.0, "V3_future_anchor": 500.0, "V2_noncanonical_nf": 100.0, "framing_error": 100.0}

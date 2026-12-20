@@ -1,0 +1,112 @@
+{
+ "load_before": [
+  3.681640625,
+  6.80810546875,
+  8.970703125
+ ],
+ "ledger_binary_mtime": 1797704476.6801958,
+ "empty": {
+  "b_cpu_s": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "b_cpu_median_s": 0.0,
+  "b_verbose_last_line": [
+   "{\"applied\":1,\"digest\":\"3173054d847049fc8b92ac3a0084e4e5fe5024ce2125c7c754c459cf96f3940e\",\"halted\":null,\"hash\":\"322a090c771ffa81c1b8eb90e96dba56b392d5a8a12ec5097fc028d430646c07\",\"rolled_back\":0,\"tip\":4564}"
+  ],
+  "reveal_vsize_total": 0,
+  "load_avg": [
+   3.681640625,
+   6.80810546875,
+   8.970703125
+  ]
+ },
+ "V7_junk_proof": {
+  "b_cpu_s": [
+   0.66,
+   0.66,
+   0.67,
+   0.7,
+   0.73
+  ],
+  "b_cpu_median_s": 0.67,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"6b703f2b498f4c4738805212c8e18b08e1abf72047d860ae38ad8dbdacd60104\",\"halted\":null,\"hash\":\"2800caad080367ba2b483b62e48b93f8cf5d79240b29422f9729cc266d12a4dd\",\"rolled_back\":0,\"tip\":4566}"
+  ],
+  "reveal_vsize_total": 28800,
+  "load_avg": [
+   3.791015625,
+   6.73095703125,
+   8.91796875
+  ],
+  "b_us_per_carrier": 6700.0
+ },
+ "V3_future_anchor": {
+  "b_cpu_s": [
+   0.06999999999999999,
+   0.05,
+   0.05,
+   0.05,
+   0.04
+  ],
+  "b_cpu_median_s": 0.05,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"dd12004dcf35351bb8f954df149063dd49a5c548fe811620d32643410d80e55d\",\"halted\":null,\"hash\":\"113dca3d6d015a9cbbe3bac7cd70c28eb4152f2e853428055589fc1d02f02db6\",\"rolled_back\":0,\"tip\":4568}"
+  ],
+  "reveal_vsize_total": 28800,
+  "load_avg": [
+   3.75537109375,
+   6.62451171875,
+   8.85400390625
+  ],
+  "b_us_per_carrier": 500.0
+ },
+ "V2_noncanonical_nf": {
+  "b_cpu_s": [
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01
+  ],
+  "b_cpu_median_s": 0.01,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"70460e732f7b9c25524d1104d29cdbcbd2f2f4eb4560acb52481d02fc46c2895\",\"halted\":null,\"hash\":\"6156a69e01abbbbcecc8d7fd5c1e8769a605622be7ca15f95bbe29eedecbc21b\",\"rolled_back\":0,\"tip\":4570}"
+  ],
+  "reveal_vsize_total": 28800,
+  "load_avg": [
+   4.18017578125,
+   6.6201171875,
+   8.82568359375
+  ],
+  "b_us_per_carrier": 100.0
+ },
+ "framing_error": {
+  "b_cpu_s": [
+   0.01,
+   0.01,
+   0.01,
+   0.01,
+   0.01
+  ],
+  "b_cpu_median_s": 0.01,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"f106c57fd5a39737a7753e375b00d9562aadf208186835cadd30c7998d5617c4\",\"halted\":null,\"hash\":\"42b83a6b4d9611c9368a386e15767877d44443636c72d867f2d90b6231c0dfbb\",\"rolled_back\":0,\"tip\":4572}"
+  ],
+  "reveal_vsize_total": 27200,
+  "load_avg": [
+   4.3251953125,
+   6.56689453125,
+   8.78076171875
+  ],
+  "b_us_per_carrier": 100.0
+ },
+ "load_after": [
+  4.3251953125,
+  6.56689453125,
+  8.78076171875
+ ]
+}

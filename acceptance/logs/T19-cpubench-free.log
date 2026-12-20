@@ -1,0 +1,5 @@
+{"k": 1, "individual_cpu_us_per_proof": 0.0, "batch_cpu_us_per_proof": 0.0, "batch_of_one_cpu_us_per_proof": 0.0, "load_1min_now": 3.8095703125}
+{"k": 16, "individual_cpu_us_per_proof": 1875.0, "batch_cpu_us_per_proof": 625.0, "batch_of_one_cpu_us_per_proof": 1875.0, "load_1min_now": 3.8095703125}
+{"k": 128, "individual_cpu_us_per_proof": 1406.2, "batch_cpu_us_per_proof": 468.8, "batch_of_one_cpu_us_per_proof": 1640.6, "load_1min_now": 3.82470703125}
+{"k": 512, "individual_cpu_us_per_proof": 1484.4, "batch_cpu_us_per_proof": 429.7, "batch_of_one_cpu_us_per_proof": 1699.2, "load_1min_now": 3.83837890625}
+{"load_before": [3.8095703125, 6.263671875, 8.6064453125], "during": {"min": 3.8095703125, "max": 3.99853515625, "median": 3.99853515625, "n": 19}, "after": [3.83837890625, 6.115234375, 8.49853515625]}
