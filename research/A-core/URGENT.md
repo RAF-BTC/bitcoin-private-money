@@ -125,3 +125,15 @@ C2 e C3 richiedono anche una decisione sulla spec (§3.2).
 - **[INF] per C e F:** nel ripiego la nota di fee resta intestata al primo relayer. Lo paga comunque, quando il secondo relayer pubblica il record.
 - **Percorsi dei test [CODE]:** i default di cookie e datadir derivano da `CARGO_MANIFEST_DIR`. Le directory temporanee dell'e2e usano `CARGO_TARGET_TMPDIR`: la versione sanificata usava la stringa letterale `<scratchpad>/…`, che creava una cartella con quel nome nella directory corrente. Il riavvio del nodo nell'e2e ora usa `-daemonwait` con nuovi tentativi, al posto di `pgrep` sul datadir.
 - **Coordinatore, `.gitignore` [CODE]:** in fondo al file c'è un elenco che coincide con `ls research/A-core`: REPORT.md, URGENT.md, logs, scripts, sources.md, regtest… I pattern non sono ancorati, quindi escludono anche `URGENT.md`, `logs` e `scripts` in qualsiasi cartella del repository. Tra i file esclusi c'è `research/A-core/scripts/btclib.py`, che serve a `transport/gen_vectors.py`. Se non è voluto, va corretto: il file è tuo e non l'ho toccato.
+
+## 2026-12-20 — quarta ondata (spec DRAFT 0.11, F URGENT 25)
+
+- **Budget per i record non pagati [CODE]:** `UnpaidBudget { max_per_block, max_sat_per_day, max_queued }`. Si imposta con `init --unpaid-max-per-block/--unpaid-max-sat-per-day/--unpaid-max-queued` e resta salvato in `config.json`.
+  - Default: **1 record per blocco, 5.000 sat ogni 24 ore, 10 in coda.**
+  - Costo addebitato a un record non pagato: la fee di reveal che aggiunge ai record pagati. Senza record pagati nell'envelope: tutta la reveal più un commit stimato in 250 vB.
+  - Valori misurati a 2 sat/vB: 1.044 sat per un record da solo, 670 sat per due record accanto a un pagato.
+  - Le spese vanno in `unpaid.jsonl` prima della trasmissione.
+- **Mai da soli [CODE]:** un record non pagato non va mai in un envelope tutto suo, nemmeno con `--shallow-alone`. Aspetta che l'anchor sia profondo almeno 6 blocchi.
+  - I pagati hanno ancora la precedenza.
+  - `submit` rifiuta un record non pagato quando la coda dei non pagati è piena (`UnpaidQueueFull`).
+- **[INF]:** con il budget la spesa massima per i record non pagati è dichiarata e limitata. Restano possibili record di spam validi, che fanno crescere lo stato di tutti, ma solo dentro quel budget.

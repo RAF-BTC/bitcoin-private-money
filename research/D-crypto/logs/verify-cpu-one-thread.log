@@ -1,0 +1,36 @@
+round 1 mode fanout threads=default loadavg1 17.58 | wall 30366 us/proof | cpu 6495 us/proof (user 10.50s sys 2.49s) | 26.19 us/vB at 248 vB
+round 1 mode single threads=default loadavg1 49.92 | wall 19648 us/proof | cpu 3355 us/proof (user 6.44s sys 0.27s) | 13.53 us/vB at 248 vB
+round 1 mode batch1 threads=default loadavg1 50.34 | wall 9204 us/proof | cpu 3385 us/proof (user 6.32s sys 0.45s) | 13.65 us/vB at 248 vB
+round 1 mode fanout threads=RAYON_NUM_THREADS=1 loadavg1 44.31 | cpu 3500 us/proof | 14.11 us/vB
+round 2 mode fanout threads=default loadavg1 37.52 | wall 5362 us/proof | cpu 5915 us/proof (user 7.75s sys 4.08s) | 23.85 us/vB at 248 vB
+round 2 mode single threads=default loadavg1 36.91 | wall 2596 us/proof | cpu 1680 us/proof (user 3.22s sys 0.14s) | 6.77 us/vB at 248 vB
+round 2 mode batch1 threads=default loadavg1 35.71 | wall 4875 us/proof | cpu 2605 us/proof (user 4.94s sys 0.27s) | 10.50 us/vB at 248 vB
+round 2 mode fanout threads=RAYON_NUM_THREADS=1 loadavg1 34.15 | cpu 2045 us/proof | 8.25 us/vB
+round 1 mode fanout loadavg1 15.89 | wall 10069 us/proof | cpu 6440 us/proof | 25.97 us/vB (248 vB)
+round 1 mode single loadavg1 20.38 | wall 15648 us/proof | cpu 3040 us/proof | 12.26 us/vB (248 vB)
+round 1 mode batch1 loadavg1 31.73 | wall 9175 us/proof | cpu 3553 us/proof | 14.33 us/vB (248 vB)
+round 1 mode fanout1 loadavg1 35.70 | wall 13335 us/proof | cpu 3867 us/proof | 15.59 us/vB (248 vB)
+round 2 mode fanout loadavg1 37.01 | wall 10326 us/proof | cpu 6187 us/proof | 24.95 us/vB (248 vB)
+round 2 mode single loadavg1 40.50 | wall 7774 us/proof | cpu 2813 us/proof | 11.34 us/vB (248 vB)
+round 2 mode batch1 loadavg1 40.78 | wall 13967 us/proof | cpu 3833 us/proof | 15.46 us/vB (248 vB)
+round 2 mode fanout1 loadavg1 43.44 | wall 7327 us/proof | cpu 3467 us/proof | 13.98 us/vB (248 vB)
+round 3 mode fanout loadavg1 41.70 | wall 10250 us/proof | cpu 6180 us/proof | 24.92 us/vB (248 vB)
+round 3 mode single loadavg1 46.07 | wall 7380 us/proof | cpu 3020 us/proof | 12.18 us/vB (248 vB)
+round 3 mode batch1 loadavg1 43.32 | wall 3627 us/proof | cpu 2580 us/proof | 10.40 us/vB (248 vB)
+round 3 mode fanout1 loadavg1 40.25 | wall 5046 us/proof | cpu 2867 us/proof | 11.56 us/vB (248 vB)
+round 4 mode fanout loadavg1 37.16 | wall 7080 us/proof | cpu 6573 us/proof | 26.51 us/vB (248 vB)
+round 4 mode single loadavg1 38.15 | wall 1893 us/proof | cpu 1767 us/proof | 7.12 us/vB (248 vB)
+round 4 mode batch1 loadavg1 36.22 | wall 6517 us/proof | cpu 3580 us/proof | 14.44 us/vB (248 vB)
+round 4 mode fanout1 loadavg1 32.81 | wall 5614 us/proof | cpu 3073 us/proof | 12.39 us/vB (248 vB)
+round 1 mode fanout loadavg1 17.14 | instructions 54.56 M/proof | cycles 19.56 M/proof | user+sys 5740 us/proof
+round 1 mode single loadavg1 17.14 | instructions 27.45 M/proof | cycles 4.73 M/proof | user+sys 1180 us/proof
+round 1 mode batch1 loadavg1 16.40 | instructions 33.31 M/proof | cycles 6.72 M/proof | user+sys 1700 us/proof
+round 1 mode fanout1 loadavg1 16.40 | instructions 33.89 M/proof | cycles 5.84 M/proof | user+sys 1460 us/proof
+round 2 mode fanout loadavg1 16.40 | instructions 54.34 M/proof | cycles 19.41 M/proof | user+sys 5690 us/proof
+round 2 mode single loadavg1 15.33 | instructions 27.48 M/proof | cycles 4.88 M/proof | user+sys 1240 us/proof
+round 2 mode batch1 loadavg1 15.33 | instructions 33.30 M/proof | cycles 6.69 M/proof | user+sys 1670 us/proof
+round 2 mode fanout1 loadavg1 15.33 | instructions 33.90 M/proof | cycles 5.93 M/proof | user+sys 1490 us/proof
+after n=1 shortcut: round 1 mode single loadavg1 10.71 | instructions 27.46 M/proof | cycles 4.74 M/proof | user+sys 1200 us/proof | 4.84 us/vB at 248 vB
+after n=1 shortcut: round 1 mode batch1 loadavg1 10.49 | instructions 27.45 M/proof | cycles 4.74 M/proof | user+sys 1190 us/proof | 4.80 us/vB at 248 vB
+after n=1 shortcut: round 2 mode single loadavg1 10.49 | instructions 27.46 M/proof | cycles 4.72 M/proof | user+sys 1190 us/proof | 4.80 us/vB at 248 vB
+after n=1 shortcut: round 2 mode batch1 loadavg1 10.49 | instructions 27.50 M/proof | cycles 4.98 M/proof | user+sys 1270 us/proof | 5.12 us/vB at 248 vB

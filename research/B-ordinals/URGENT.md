@@ -119,3 +119,9 @@ Implementato come ordinamento per byte delle codifiche LE a 32 byte (`BTreeSet<[
 - Nuova `pbit_core::manifest::parse_inscription_id`, che restituisce i 36 byte `txid (ordine interno) ‖ u32 LE`.
 - Esempio canonico con SHA256: `vectors/records/manifest_example.json`.
 - Da adeguare: i letterali di `Manifest`/`VkEntry` nel wallet (C) e nei test del relayer (A); il lettore Python di F.
+
+## U16. Manifest v0 fisso e verifica per envelope (F URGENT 26 e 27), per C, A, F (2026-12-20)
+
+- `Manifest::validate()` (spec §9 Δ11) rifiuta: `version` ≠ 0, `anchor_window` ≠ 2016, `min_carrier_feerate` ≠ 1, `asset.decimals` ≠ 0, `supply_cap` fuori da 1..=2^63, `asset.name` che non sia di 1–32 caratteri ASCII stampabili (0x20–0x7e). I manifest dei test con altri valori, per esempio una finestra corta, ora vengono rifiutati da `from_canonical_json` e dai costruttori del ledger.
+- `pbit-ledger` (§8.5.11) verifica prima tutti i batch del blocco: in parallelo fra envelope, un envelope intero per thread, contro lo stato all'inizio del blocco. La passata sequenziale riusa il verdetto solo se il batch è identico; altrimenti verifica di nuovo. Il risultato non dipende dal numero di thread (test `verification_threads_do_not_change_the_result`).
+- Il numero di thread si imposta con `Ledger::set_verify_threads(n)` o con `pbit-ledger sync --threads N`; il default è il parallelismo disponibile. Per F: per misurare di nuovo T19 conviene usare `--threads 1` e poi `--threads N`.

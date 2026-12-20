@@ -1,0 +1,26 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (<scratchpad>/A-core-target/debug/build/pbit-btc/f5da1daa48f5adb7/out/pbit_btc-f5da1daa48f5adb7)
+
+running 7 tests
+test block::tests::amounts ... ok
+test envelope::tests::chunk_boundaries_round_trip ... ok
+test envelope::tests::independent_python_vectors ... ok
+test envelope::tests::op_success_table_matches_bip342 ... ok
+test envelope::tests::single_byte_values_use_pushbytes_1 ... ok
+test envelope::tests::witness_selection_rules ... ok
+test publish::tests::publish_refuses_feerate_below_carrier_floor ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/regtest.rs (<scratchpad>/A-core-target/debug/build/pbit-btc/86bff5d1cd09a730/out/regtest-86bff5d1cd09a730)
+
+running 6 tests
+test fetch_block_coinbase_and_fee_consistency ... ok
+test non_push_opcode_envelope_is_ignored_but_mined ... ok
+test publish_payload_sizes_and_read_back ... ok
+test publish_sequential_mode_and_plan_signature ... ok
+test recover_commit_without_reveal ... ok
+test several_envelopes_order_across_inputs ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+

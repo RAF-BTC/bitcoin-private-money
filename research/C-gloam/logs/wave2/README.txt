@@ -41,3 +41,10 @@ Later additions (2026-12-17/19):
                                   Bob 20 (30/20); a pk.bin with one changed byte is refused before deserializing.
                                   The older deploy/ (manifest 0.9, uncompressed pk) no longer loads and is superseded.
   39_tests_wave3_part2.log        cargo test --locked -p pbit-wallet after part 2
+  40_w4_regtest.{sh,log}          wave 4, F URGENT 24 and 23 on node w2 (-txindex for ord, ord on 127.0.0.1):
+                                  keys of the public seed 0x46 and F's subverted PK (acceptance/tools/f-attack-w3,
+                                  built from a scratch copy); a manifest pinning the subverted PK: mint refused,
+                                  nothing stored or published; same VK with the honest PK: mint accepted.
+                                  Alice's record published by A's pbit-relayer: `pbit publish --id` refused while it
+                                  is in the mempool and once it is in a block; final balances 39 / 10.
+  41_tests_wave4.log              cargo test --locked -p pbit-wallet after wave 4

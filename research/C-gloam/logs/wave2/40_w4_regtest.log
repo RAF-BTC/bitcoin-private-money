@@ -1,0 +1,87 @@
+
+### chain check
+  "chain": "regtest",
+
+### keys of seed 0x46 (public, as in F's tool) and F's subverted proving key
+{"honest_proofs_verify":true,"honest_A_randomised":true,"evil_a_query_index_of_ask":11,"evil_file_passes_pk_load_checked":true,"evil_pk_vk_id_equals_pinned_vk":true,"evil_proof_verifies":false,"A_alice_record1_eq_A_alice_record2":true,"A_alice_eq_ask_times_G":true,"A_alice_ne_A_bob":true,"evil_pk_bytes":6266736,"evil_pk_sha256":"b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61"}
+
+honest pk.bin  sha256 93a8cb60c355b8f24fe1bffa2b2ac8226548e57436a0cb21c0298d3784fcb718
+evil pk-evil.bin sha256 b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61
+
+### VK inscription; Poseidon and spec inscriptions reused from deploy10
+(mined 1 block(s), tip 364)
+(mined 1 block(s), tip 365)
+manifest-evil: inscription 0be6d8acc12429d4e7c58b4c0cf62bf1670638a4ef240527f3116bbc1b2437b8i0, pk_sha256 b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61, activation 368
+(mined 1 block(s), tip 366)
+manifest-honest: inscription 62cd608aee70f0c19ecee0f5152c7a1029438b21ccae561abd18204722be5d73i0, pk_sha256 93a8cb60c355b8f24fe1bffa2b2ac8226548e57436a0cb21c0298d3784fcb718, activation 368
+
+### wallets
+init home-11evilissuer
+init home-11evilalice
+init home-11evilbob
+init home-11honestissuer
+init home-11honestalice
+init home-11honestbob
+(mined 1 block(s), tip 367)
+
+### URGENT 24: manifest pinning the subverted key
+mempool: []
+$ pbit mint 50 --to <alice> --home home-11evilissuer --issuer-key <test key, not logged>
+Synced to block 367.
+Balance: 0 spendable
+Loading the proving key (a few seconds)...
+Error: The proving key is not consistent with the manifest: the proof it made does not verify against the manifest's verifying key. The payment was discarded; nothing was stored, exported or published. Get the proving key from another source and check the deployment.
+mempool: []
+outbox of the issuer: []
+
+### control: same VK, honest key
+$ pbit mint 50 --to <alice> --home home-11honestissuer --issuer-key <test key, not logged>
+Synced to block 367.
+Balance: 0 spendable
+Loading the proving key (a few seconds)...
+Minting 50 units (public amount).
+Published payment #0. Bitcoin transactions: commit 34c894088a2a394004f8ff87beb54ac7c890c48a03acfbdd815ec3d85fdd8560, reveal 47900e4de7ad19b9ff9f8be80e8a9ba37bc62eb82dcf0979336b1d35f85f5bef.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+(mined 6 block(s), tip 373)
+$ pbit sync --home home-11honestalice
+Synced to block 373.
+Balance: 50 spendable
+
+### URGENT 23: relayer publishes Alice's record, then Alice tries to publish it herself
+$ pbit-relayer init (wallet carla, manifest-honest, min fee 1)
+$ pbit send 10 pbrt1qqkfsdry9s5x7qpq3wum9gz93gp4pmf7m2pzd8g5g2ccakqgjsx4sqlazxvdjrune23eqn4hp23peylakcuek95vmykgrpnna44gd9x6xq4pdz86 --relayer-fee 1 --relayer-address pbrt1qqqu4as05td7zdzzxhmmt8g4z0lty0ll8a3lwqs29e36n7l65e2jkqlyan7wyhvh4ahm7tv37fffzus6ydpvnmctyq9n5cy0kj24vld3vy8cgc7u --home home-11honestalice
+Synced to block 373.
+Balance: 50 spendable
+Building the payment and its proof...
+Loading the proving key (a few seconds)...
+Payment #0 is ready. Hand it to your relayer:
+  pbit export-record --id 0 --out payment-0.pbit
+If the relayer has not published it after 6 blocks, `pbit sync` tells you what you can do.
+$ pbit export-record --id 0 --out deploy11/payment.pbit --home home-11honestalice
+Wrote payment #0 (664 bytes) to research/C-gloam/w2/deploy11/payment.pbit.
+The file reveals nothing about you; send it to any relayer over any channel. It is valid until block 517.
+$ pbit-relayer submit payment.pbit && pbit-relayer publish --max-batch 1
+{"anchor_depth":6,"batching":"shared envelope","checked_at_height":374,"fee":1,"nf0":"aae30b763411dfba770c102e6a56ebc3875e1025e10a61c1b061f0d5fc2b1449","queued":0,"unpaid":false}
+{"envelopes":[{"commit":"5b96c3c7798957dc4fcf1d27ca95e3c60f253ccca5f7078470913adad3a56f7a","fee_sat":544,"records":1,"reveal":"9f887cbd9fc6c187bb21d9d64e4f97144c33b9903e791df66ed0d34a807b545c","reveal_vsize":272,"unpaid":0,"unpaid_sat":0}],"left_in_queue":0,"published":1,"rebroadcast":[],"unpaid_allowance":{"records":1,"sat":5000}}
+mempool: ["5b96c3c7798957dc4fcf1d27ca95e3c60f253ccca5f7078470913adad3a56f7a","9f887cbd9fc6c187bb21d9d64e4f97144c33b9903e791df66ed0d34a807b545c"]
+$ pbit publish --id 0 --home home-11honestalice
+Synced to block 373.
+Balance: 0 spendable
+Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
+Error: Payment #0 is already waiting for a block in transaction 9f887cbd9fc6c187bb21d9d64e4f97144c33b9903e791df66ed0d34a807b545c, published by someone else (your relayer?). Nothing was sent.
+mempool: ["5b96c3c7798957dc4fcf1d27ca95e3c60f253ccca5f7078470913adad3a56f7a","9f887cbd9fc6c187bb21d9d64e4f97144c33b9903e791df66ed0d34a807b545c"]
+(mined 1 block(s), tip 374)
+$ pbit publish --id 0 --home home-11honestalice
+Synced to block 374.
+Balance: 0 spendable
+Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
+Error: Payment #0 is already in block 374, published by someone else (your relayer?). Nothing was sent.
+mempool: []
+(mined 5 block(s), tip 379)
+$ pbit sync --home home-11honestalice
+Payment #0 is final (6 confirmations).
+Synced to block 379.
+Balance: 39 spendable
+$ pbit sync --home home-11honestbob
+Synced to block 379.
+Balance: 10 spendable
