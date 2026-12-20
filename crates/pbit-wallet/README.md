@@ -17,8 +17,9 @@ pbit history
 ```
 
 The deployment file names the manifest with its inscription id **and** its SHA256 (`manifest_sha256`).
-The wallet refuses a manifest whose bytes do not match that pin, and it refuses a proving key whose
-file bytes do not match the manifest's `pk_sha256`.
+The wallet refuses a manifest whose bytes do not match that pin. It refuses a proving key whose file
+bytes do not match the manifest's `pk_sha256`, or that is not consistent with the verifying key pinned
+in the manifest (checked at load time, about a second).
 
 ## Paying
 

@@ -644,7 +644,7 @@ fn every_record_gets_a_fresh_ephemeral_key() {
 /// F URGENT 24 (REVIEW-wave3 §4.1): the honest PK with `delta_g1 = 0` and
 /// `a_query = [-alpha, 0, .., alpha at one wire, ..]`, so the proof element A is that wire times alpha,
 /// with no randomness. Its VK is untouched: the file passes its own pin and the `vk_id` check.
-fn save_subverted_pk(path: &std::path::Path) {
+pub(crate) fn save_subverted_pk(path: &std::path::Path) {
     let k = circuit_keys();
     let mut evil = k.pk.clone();
     evil.delta_g1 = Default::default();
@@ -656,9 +656,27 @@ fn save_subverted_pk(path: &std::path::Path) {
     pbit_circuit::pk_save(&evil, path).unwrap();
 }
 
-/// Spec §10 Δ11: with a subverted proving key pinned by the manifest, the real prover passes the pin
-/// and the VK id, but the wallet verifies the proof against the pinned VK and discards the record. The
-/// same prover over the honest file builds a record the chain accepts.
+/// Makes an honest proof and spoils one byte: stands for any key that passes the load-time check but
+/// still makes invalid proofs (spec §8.5.10 `pk_check` does not establish subversion zero knowledge).
+struct SpoilingProver;
+impl Prover for SpoilingProver {
+    fn vk_id(&self) -> [u8; 32] {
+        SimProver.vk_id()
+    }
+    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> anyhow::Result<[u8; 192]> {
+        let mut proof = SimProver.prove(public, w)?;
+        proof[100] ^= 1;
+        Ok(proof)
+    }
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
+        SimProver.verify(public, proof)
+    }
+}
+
+/// Spec §10 Δ11, F URGENT 24. A subverted proving key pinned by the manifest passes the pin but is
+/// refused at load time by D's consistency check against the pinned VK, so no proof is made. A key
+/// that slips through still cannot get a record out: every proof is verified against the pinned VK.
+/// The real prover over the honest file builds a record the chain accepts.
 #[test]
 fn a_subverted_proving_key_never_yields_a_record() {
     use bitcoin::hashes::{sha256, Hash};
@@ -693,6 +711,21 @@ fn a_subverted_proving_key_never_yields_a_record() {
     )
     .err()
     .expect("a record from a subverted key");
+    let e = format!("{e:#}");
+    assert!(
+        e.contains("was refused") && e.contains("delta_g1 is the identity"),
+        "{e}"
+    );
+    let e = transfer::build(
+        &c,
+        &SpoilingProver,
+        &alice.spend,
+        &params_for(&c),
+        &[],
+        mint(),
+    )
+    .err()
+    .expect("a record with an invalid proof");
     assert_eq!(e.to_string(), transfer::PK_INCONSISTENT);
     let ok = transfer::build(
         &c,

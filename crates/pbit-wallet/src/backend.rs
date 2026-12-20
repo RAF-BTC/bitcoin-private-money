@@ -264,7 +264,8 @@ pub(crate) struct Groth16Prover {
     vk_id: [u8; 32],
     /// Manifest pin of the proving-key file bytes (spec §8.5.10, Δ10).
     pk_sha256: [u8; 32],
-    /// The VK pinned in the manifest, prepared for verification.
+    /// The VK pinned in the manifest: compressed bytes for the PK check, prepared for verification.
+    vk_bytes: Vec<u8>,
     pvk: pbit_circuit::PreparedVk,
 }
 
@@ -276,6 +277,7 @@ impl Groth16Prover {
             pk_path,
             vk_id: pbit_circuit::vk_id(&vk),
             pk_sha256,
+            vk_bytes: vk_bytes.to_vec(),
             pvk: pbit_circuit::prepare_vk(&vk),
         })
     }
@@ -286,16 +288,17 @@ impl Prover for Groth16Prover {
         self.vk_id
     }
     fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]> {
-        println!("Loading the proving key (a few seconds)...");
-        let pk = pbit_circuit::pk_load_checked(&self.pk_path, &self.pk_sha256).with_context(|| {
-            format!(
-                "The proving key {} was refused (manifest pin pk_sha256). Download it again; nothing was built",
-                self.pk_path.display()
-            )
-        })?;
-        if pbit_circuit::vk_id(&pk.vk) != self.vk_id {
-            bail!("The proving key does not match the deployment's verifying key.");
-        }
+        println!("Loading and checking the proving key (a few seconds)...");
+        let pinned = pbit_circuit::vk_from_bytes(&self.vk_bytes)?;
+        // the pin on the file bytes, then the consistency of the key with the pinned VK (F URGENT 24)
+        let pk = pbit_circuit::pk_load_verified(&self.pk_path, &self.pk_sha256, &pinned)
+            .with_context(|| {
+                format!(
+                    "The proving key {} was refused: it does not match the manifest (file pin pk_sha256, or \
+                     consistency with the pinned verifying key). Get it again from another source; nothing was built",
+                    self.pk_path.display()
+                )
+            })?;
         let cw = to_circuit_witness(w);
         pbit_circuit::prove(&pk, public, &cw)
     }
@@ -665,7 +668,8 @@ mod tests {
     }
 
     /// Spec §8.5.10 (Δ10): the pin covers the file bytes. A wrong pin, or one changed byte in the
-    /// file, is refused before the key is deserialized.
+    /// file, is refused before the key is deserialized; a subverted key with a matching pin is refused
+    /// by the consistency check against the pinned VK, before any proof.
     #[test]
     fn proving_key_pin_is_checked_before_proving() {
         let keys = crate::scenario_tests::circuit_keys();
@@ -699,7 +703,7 @@ mod tests {
         let wrong = prover(&path, [0xab; 32]);
         let e = format!("{:#}", wrong.prove(&public, &w).unwrap_err());
         assert!(
-            e.contains("refused (manifest pin pk_sha256)") && e.contains("does not match the pin"),
+            e.contains("was refused") && e.contains("does not match the pin"),
             "{e}"
         );
         let pin = pbit_circuit::pk_sha256(&keys.pk);
@@ -718,6 +722,21 @@ mod tests {
         let e = format!("{:#}", altered.prove(&public, &w).unwrap_err());
         assert!(e.contains("does not match the pin"), "{e}");
         std::fs::remove_file(&tampered).ok();
+        // F URGENT 24 at load time: a subverted key that matches its own pin and embeds the pinned VK
+        let evil = path.with_extension("evil");
+        crate::scenario_tests::save_subverted_pk(&evil);
+        let evil_pin = bitcoin::hashes::sha256::Hash::hash(&std::fs::read(&evil).unwrap());
+        let e = format!(
+            "{:#}",
+            prover(&evil, evil_pin.to_byte_array())
+                .prove(&public, &w)
+                .unwrap_err()
+        );
+        assert!(
+            e.contains("was refused") && e.contains("delta_g1 is the identity"),
+            "{e}"
+        );
+        std::fs::remove_file(&evil).ok();
         // with the right pin the check passes; the (meaningless) witness then fails inside the prover, not at the pin
         let right = prover(&path, pin);
         if let Err(e) = right.prove(&public, &w) {
