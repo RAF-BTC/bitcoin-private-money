@@ -8,7 +8,7 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 
 | Condizione | Stato | Evidenza |
 |---|---|---|
-| Scenario completo con tre wallet isolati, saldi 63 / 25 / 12, nessun database privato condiviso | eseguito | `acceptance/results/scenario/`, `research/F-adversary/REVIEW-wave3.md` §3: 22/22 |
+| Scenario completo con tre wallet isolati, saldi 63 / 25 / 12, nessun database privato condiviso | eseguito | `acceptance/results/scenario/`, `research/F-adversary/REVIEW-wave4.md`: 22/22 |
 | Lo stesso scenario senza servizi opzionali (senza relayer, pubblicazione in proprio) | eseguito | modalità `self` dello scenario, stessi file |
 | Due ricostruzioni indipendenti concordano su radice, nullifier e supply | eseguito | lettore Python di F e `pbit-ledger` di B: digest uguali, 38/38 altezze (REVIEW-wave3 §3) |
 | Dopo una riorganizzazione convergono sulla nuova storia | eseguito | reorg di 2 blocchi nello scenario e nei test live (33/33) |
@@ -34,8 +34,8 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 | Log | eseguito | `research/*/logs/`, `acceptance/logs/`, `infra/logs/` |
 | Vettori | eseguito | `vectors/`, `transport/vectors/` |
 | Misure CSV | eseguito; alcune voci sono modelli e lo dichiarano nella colonna `kind` | `benchmarks/results/` |
-| Lista dei rischi residui | eseguito | `research/F-adversary/REVIEW-wave3.md` §5 e §6 |
-| Pagina in linguaggio semplice | eseguito (bozza da chiudere dopo la verifica finale) | `docs/PLAIN-LANGUAGE.md` |
+| Lista dei rischi residui | eseguito | `research/F-adversary/REVIEW-wave3.md` §5–6, aggiornata in `REVIEW-wave4.md` |
+| Pagina in linguaggio semplice | eseguito | `docs/PLAIN-LANGUAGE.md` |
 
 ## Misure: misurato o simulato
 
@@ -44,7 +44,7 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 | Byte e vsize di record, commit e reveal | eseguito su regtest (E, A) |
 | Fee per pagamento a 1–100 sat/vB | simulato: vsize misurata moltiplicata per la tariffa (`kind` in `fees.csv`) |
 | Tempo di verifica delle prove | eseguito (D, F) |
-| Costo della CPU contro lo spam (T19) | eseguito a macchina libera (F, REVIEW-wave3 §2); da ripetere con la configurazione finale |
+| Costo della CPU contro lo spam (T19) | eseguito a macchina libera sul lettore completo (F, REVIEW-wave4): 7,1 µs/vB con un thread per envelope, 7,8–8,4 con 4 thread, contro una soglia di 10 |
 | Collegamento degli utenti (privacy) | simulato su dati sintetici (F, simulatore) |
 | Correlazione temporale e di rete, insieme di anonimato reale | non verificato |
 | Verifica su hardware lento (telefono) | non verificato |

@@ -1,6 +1,6 @@
 # PrivateBIT, in parole semplici
 
-**Bozza, 2026-12-20.** Il verdetto della Fase 11 è arrivato. La quarta ondata di correzioni è in corso. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
+**2026-12-20.** Contiene il verdetto finale del revisore indipendente. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
 
 ## In una frase
 
@@ -55,27 +55,30 @@ Se si usa un relayer, si aggiunge la sua commissione, pagata con una nota. L'alt
   1. il file di circa 6 MB per generare le prove, che chiunque può conservare e ridistribuire, perché si verifica con l'impronta;
   2. **la cerimonia.** Oggi le chiavi delle prove vengono da un setup di sviluppo, fatto da una sola parte. Chi ha fatto quel setup potrebbe creare note dal nulla senza che nessuno se ne accorga. Per questo il sistema non va usato con valore reale prima di una cerimonia con molte parti indipendenti, oppure del passaggio a Halo2, che non ne ha bisogno.
 
-## Verdetto di sicurezza (Fase 11)
+## Verdetto di sicurezza (Fasi 11 e finale)
 
-F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova: `research/F-adversary/REVIEW-wave3.md`.
+F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova e poi ha ricontrollato le correzioni: `research/F-adversary/REVIEW-wave3.md` e `REVIEW-wave4.md`.
 
 - **Cosa regge.**
   - Nessun difetto trovato crea denaro o lo sottrae.
-  - I due lettori indipendenti danno lo stesso stato a ogni blocco, in ogni prova.
-  - Lo scenario completo passa, 22 controlli su 22.
+  - I due lettori indipendenti danno lo stesso stato a ogni blocco, in ogni prova, anche dopo una riorganizzazione.
+  - Lo scenario completo passa, 22 controlli su 22, con e senza relayer.
   - Partendo dal solo manifest, si ritrovano su Bitcoin le regole, la chiave di verifica e i parametri, e ognuno corrisponde alla sua impronta.
-  - La chiave di commit ricavata dal contenuto non crea nuovi collegamenti.
-- **Costo dello spam**, misurato a macchina libera. Il caso peggiore costa 7,7 µs/vB, entro la soglia di 10, ma solo se le prove di un envelope si verificano su un solo thread. Con l'impostazione predefinita si arriva a 26,3 µs/vB.
-- **Difetti nuovi, in correzione:**
-  - una chiave per le prove manomessa da chi pubblica il manifest marchia le prove del wallet, e le rende riconoscibili. Correzione: il wallet verifica ogni sua prova prima di pubblicarla;
-  - un relayer che accetta lavoro non pagato può essere sfruttato senza limiti. Correzione: un budget fissato dall'operatore;
-  - il wallet ripubblica un record che un relayer ha già messo in un blocco;
-  - il manifest accetta parametri fuori norma;
-  - `pbit cancel` non può annullare un pagamento che qualcuno ha già visto. I fondi non si perdono, ma restano bloccati fino alla scadenza.
+- **Difetti trovati e corretti** (verificati da F con gli stessi attacchi):
+  - una chiave per le prove manomessa da chi pubblica il manifest marchiava le prove del wallet. Ora il wallet controlla la chiave quando la carica e verifica ogni sua prova prima di farla uscire;
+  - un relayer che accetta lavoro non pagato poteva essere sfruttato senza limiti. Ora ha un budget: 1 record per blocco e 5.000 sat al giorno;
+  - il wallet ripubblicava un record che un relayer aveva già messo in un blocco;
+  - il manifest accettava parametri fuori norma;
+  - `pbit cancel` non può annullare un pagamento che qualcuno ha già visto. I fondi non si perdono, ma restano bloccati fino alla scadenza. Non si può correggere, quindi adesso il wallet lo spiega.
+- **Costo dello spam**, misurato a macchina libera, nel caso peggiore:
+  - 7,1 µs/vB con un thread per envelope e 7,8–8,4 con 4 thread, sotto la soglia di 10;
+  - con 10 thread, il valore predefinito di prima, si arrivava a 10,9.
+
+  Il valore predefinito sta passando a 4 thread.
 - **Prima di un uso con valore reale servono:**
-  - una cerimonia con più parti;
-  - queste correzioni;
-  - una revisione esterna del circuito, dove finora sono stati alterati per prova solo 5 vincoli su 14;
+  - una cerimonia con più parti, oppure il passaggio a Halo2;
+  - una revisione esterna del circuito, dove finora sono stati alterati per prova solo 5 vincoli su 14, e del codice;
+  - una misura della privacy di rete e dei tempi, mai fatta;
   - una valutazione legale.
 
 ## Quale esperimento cambierebbe il verdetto
