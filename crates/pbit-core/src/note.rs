@@ -137,7 +137,7 @@ impl Note {
         hash(Tag::Nf, &[*nk, self.cm()])
     }
 }
-/// rcm = int_LE(SHA512("PBIT/v0/rcm" || rseed)) mod r  (spec §4)
+/// rcm = int_LE(SHA512("PBIT/v0/rcm" || rseed)) mod p  (spec §4)
 pub fn rcm_from_rseed(rseed: &[u8; 32]) -> Fr {
     let mut h = Sha512::new();
     h.update(b"PBIT/v0/rcm");
@@ -148,7 +148,7 @@ pub fn rcm_from_rseed(rseed: &[u8; 32]) -> Fr {
 pub fn rho_out(nf0: &Fr, nf1: &Fr, j: u8) -> Fr {
     hash(Tag::Rho, &[*nf0, *nf1, fr_from_u64(j as u64)])
 }
-/// asset = H_ASSET(int_LE(SHA256("PBIT/v0/asset" || manifest_id)) mod r)  (spec §4)
+/// asset = H_ASSET(int_LE(SHA256("PBIT/v0/asset" || manifest_id)) mod p)  (spec §4)
 pub fn asset_from_manifest_id(manifest_id: &[u8; 36]) -> Fr {
     let mut h = Sha256::new();
     h.update(b"PBIT/v0/asset");

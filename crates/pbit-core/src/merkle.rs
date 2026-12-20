@@ -5,7 +5,7 @@
 //! the parent is H_MT(siblings[k], node); otherwise the parent is H_MT(node, siblings[k]).
 use crate::poseidon::{hash, Tag};
 use crate::Fr;
-use ark_ff::Zero;
+use ff::Field;
 use std::sync::OnceLock;
 
 pub const DEPTH: usize = 32;
@@ -20,7 +20,7 @@ pub struct MerklePath {
 fn zeros() -> &'static [Fr; DEPTH + 1] {
     static Z: OnceLock<[Fr; DEPTH + 1]> = OnceLock::new();
     Z.get_or_init(|| {
-        let mut z = [Fr::zero(); DEPTH + 1];
+        let mut z = [Fr::ZERO; DEPTH + 1];
         for k in 0..DEPTH {
             z[k + 1] = hash(Tag::Mt, &[z[k], z[k]]);
         }
@@ -109,7 +109,7 @@ impl Tree {
         if pos >= self.len() {
             return None;
         }
-        let mut siblings = [Fr::zero(); DEPTH];
+        let mut siblings = [Fr::ZERO; DEPTH];
         let mut bits = [false; DEPTH];
         let mut i = pos as usize;
         for k in 0..DEPTH {

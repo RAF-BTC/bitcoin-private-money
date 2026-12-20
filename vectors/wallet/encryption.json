@@ -131,5 +131,5 @@
   "kdf": "k_j = HMAC-SHA512(key='PBIT/v0/note', msg = shared_x || epk || u8(j))[0..32]",
   "note": "v is a decimal string; secret keys are test-only values derived as SHA256(label)",
   "plaintext": "0x00 || u64_le(v) || rseed(32) || asset_le(32)",
-  "spec": "PBIT-v0 DRAFT 0.2, section 6.4 (E1)"
+  "spec": "PBIT-v0 DRAFT 0.12, section 6.4 (E1)"
 }

@@ -13,12 +13,15 @@ pub struct AssetInfo {
     pub supply_cap: u64,
 }
 
-/// One verifying key of the deployment. `pk_sha256` pins the distributed proving-key file
-/// (spec §8.5.10); `vk_inscription` is the ord id of the VK inscription (spec §9).
+/// The only proof system of version 0 (spec §9): `halo2_proofs` 0.4.2, IPA over Vesta, R_transfer v0.1
+/// in the two-lane layout with k = 11.
+pub const SYSTEM_V0: &str = "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2";
+
+/// One verifying key of the deployment. `vk_sha256` is the SHA256 of the pinned verifying-key text and
+/// `vk_inscription` the ord id of the inscription that holds that text (spec §9).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct VkEntry {
     pub index: u8,
-    pub pk_sha256: String,
     pub system: String,
     pub vk_inscription: String,
     pub vk_sha256: String,
@@ -125,7 +128,8 @@ impl Manifest {
     }
 
     /// Rules of spec §9: the fixed version-0 parameters (Δ11), ASCII text, 32-byte pins as lowercase
-    /// hex, ord inscription ids for the Poseidon parameters, the spec and every VK.
+    /// hex, ord inscription ids for the Poseidon parameters, the spec and every VK, and a proof system
+    /// this client implements (Δ12): `vks[0]` exists and every entry names `SYSTEM_V0`.
     pub fn validate(&self) -> Result<(), CoreError> {
         if self.version != 0 {
             return Err(CoreError::Malformed("only manifest version 0 is defined"));
@@ -156,9 +160,14 @@ impl Manifest {
         hex32(&self.spec_sha256)?;
         parse_inscription_id(&self.poseidon_params_inscription)?;
         parse_inscription_id(&self.spec_inscription)?;
+        if self.vks.is_empty() {
+            return Err(CoreError::Malformed("manifest without vks[0]"));
+        }
         for e in &self.vks {
+            if e.system != SYSTEM_V0 {
+                return Err(CoreError::Malformed("unknown proof system"));
+            }
             hex32(&e.vk_sha256)?;
-            hex32(&e.pk_sha256)?;
             parse_inscription_id(&e.vk_inscription)?;
         }
         Ok(())
@@ -176,12 +185,7 @@ impl Manifest {
             .ok_or(CoreError::Unsupported)
     }
 
-    /// Pinned SHA256 of the distributed proving-key file with this index (spec §8.5.10).
-    pub fn pk_sha256(&self, index: u8) -> Result<[u8; 32], CoreError> {
-        hex32(&self.vk_entry(index)?.pk_sha256)
-    }
-
-    /// Pinned SHA256 of the verifying key with this index (spec §6.3 `vk_id`).
+    /// Pinned SHA256 of the verifying-key text with this index (spec §6.3 `vk_id`).
     pub fn vk_sha256(&self, index: u8) -> Result<[u8; 32], CoreError> {
         hex32(&self.vk_entry(index)?.vk_sha256)
     }
@@ -215,8 +219,7 @@ mod tests {
             version: 0,
             vks: vec![VkEntry {
                 index: 0,
-                pk_sha256: "55".repeat(32),
-                system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
+                system: SYSTEM_V0.into(),
                 vk_inscription: id("ab", 0),
                 vk_sha256: "44".repeat(32),
             }],
@@ -230,12 +233,11 @@ mod tests {
             r#"{"activation_height":200,"anchor_window":2016,"asset":{"decimals":0,"issuer_xonly":""#
         ));
         let expected_tail = format!(
-            r#""network":"regtest","poseidon_params_inscription":"{}","poseidon_params_sha256":"{}","protocol":"PBIT","spec_inscription":"{}","spec_sha256":"{}","version":0,"vks":[{{"index":0,"pk_sha256":"{}","system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_inscription":"{}","vk_sha256":"{}"}}]}}"#,
+            r#""network":"regtest","poseidon_params_inscription":"{}","poseidon_params_sha256":"{}","protocol":"PBIT","spec_inscription":"{}","spec_sha256":"{}","version":0,"vks":[{{"index":0,"system":"halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2","vk_inscription":"{}","vk_sha256":"{}"}}]}}"#,
             id("66", 0),
             "22".repeat(32),
             id("77", 1),
             "33".repeat(32),
-            "55".repeat(32),
             id("ab", 0),
             "44".repeat(32)
         );
@@ -249,7 +251,6 @@ mod tests {
         );
         assert_eq!(sample().issuer_xonly().unwrap(), [0x11; 32]);
         assert_eq!(sample().vk_sha256(0).unwrap(), [0x44; 32]);
-        assert_eq!(sample().pk_sha256(0).unwrap(), [0x55; 32]);
         assert_eq!(sample().vk_sha256(1), Err(CoreError::Unsupported));
     }
 
@@ -281,13 +282,54 @@ mod tests {
             );
         }
         let mut m = sample();
-        m.vks[0].pk_sha256 = "55".repeat(31);
+        m.vks[0].vk_sha256 = "44".repeat(31);
         assert!(m.validate().is_err());
         let mut m = sample();
-        m.vks[0].system = "groth16-é".into();
+        m.network = "regtést".into();
         assert_eq!(
             m.validate(),
             Err(CoreError::Malformed("manifest must be ASCII"))
+        );
+    }
+
+    /// Spec §9 Δ12: the proof system string is fixed, and `pk_sha256` is not a manifest field.
+    #[test]
+    fn only_the_v0_proof_system_is_accepted() {
+        let system = "unknown proof system";
+        for other in [
+            "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1",
+            "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k12-lanes1",
+            "halo2-ipa-vesta/halo2_proofs-0.4.3/R_transfer-v0.1/k11-lanes2",
+            "",
+            " halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2",
+        ] {
+            let mut m = sample();
+            m.vks[0].system = other.into();
+            assert_eq!(m.validate(), Err(CoreError::Malformed(system)), "{other}");
+            assert!(Manifest::from_canonical_json(&m.canonical_json()).is_err());
+        }
+        // a second entry does not hide an unknown system, and `vks[0]` must exist
+        let mut m = sample();
+        let mut second = m.vks[0].clone();
+        second.index = 1;
+        m.vks.push(second);
+        assert_eq!(m.validate(), Ok(()));
+        m.vks[1].system = "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into();
+        assert_eq!(m.validate(), Err(CoreError::Malformed(system)));
+        let mut m = sample();
+        m.vks.clear();
+        assert_eq!(
+            m.validate(),
+            Err(CoreError::Malformed("manifest without vks[0]"))
+        );
+        // a vks entry that still carries pk_sha256 is not the canonical form of any v0 manifest
+        let with_pk = sample().canonical_json().replace(
+            r#""index":0,"#,
+            &format!(r#""index":0,"pk_sha256":"{}","#, "55".repeat(32)),
+        );
+        assert_eq!(
+            Manifest::from_canonical_json(&with_pk),
+            Err(CoreError::Malformed("manifest not canonical"))
         );
     }
 

@@ -1,17 +1,15 @@
-//! Poseidon instances H_tag (spec §2.1): tag in the capacity element, one permutation, output state[1].
-//! Owner: D. Parameters MUST equal those used by the circuit gadget (pbit-circuit).
+//! Poseidon instances H_tag (spec §2.1). Owner: D.
 //!
-//! Parameters: width t = n + 1, x^5 S-box, R_F = 8, R_P = {t=2: 56, 3: 57, 4: 56, 5: 60, 6: 60}; round
-//! constants and MDS from `ark_crypto_primitives::sponge::poseidon::find_poseidon_ark_and_mds` (Grain
-//! LFSR, field_size 255, skip_matrices 0). The MDS security tests of the reference script are NOT
-//! applied by that function (spec §2.1 open obligation, owner F).
+//! Permutation: `P128Pow5T3` of `halo2_poseidon` 0.2.1 on the Pallas base field (width 3, rate 2, S-box
+//! x^5, R_F = 8, R_P = 56), the instance used by Zcash Orchard. No constants are generated here.
+//!
+//! Sponge: the state starts as (0, 0, tag); the inputs, zero-padded to an even count, are added two at a
+//! time to state[0] and state[1], each pair followed by one permutation; the output is state[0].
+//! The tags are below 2^64, so they never equal the capacity values L·2^64 of Orchard's fixed-length
+//! domains. The circuit gadget (pbit-circuit) runs the same `Spec`.
 use crate::Fr;
-use ark_crypto_primitives::sponge::{
-    poseidon::{find_poseidon_ark_and_mds, PoseidonConfig, PoseidonSponge},
-    CryptographicSponge,
-};
-use ark_ff::PrimeField;
-use std::sync::OnceLock;
+use ff::{Field, PrimeField};
+use halo2_poseidon::{P128Pow5T3, Spec};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u64)]
@@ -27,7 +25,7 @@ pub enum Tag {
 }
 
 impl Tag {
-    /// Number of inputs n (spec §2.1 table); the permutation width is n + 1.
+    /// Number of inputs n (spec §2.1 table). The sponge runs ceil(n / 2) permutations.
     pub const fn arity(self) -> usize {
         match self {
             Tag::Ak | Tag::Nk | Tag::Asset => 1,
@@ -38,38 +36,23 @@ impl Tag {
     }
 }
 
-const FULL_ROUNDS: usize = 8;
-const ALPHA: u64 = 5;
-const WIDTHS: [usize; 5] = [2, 3, 4, 5, 6];
+const WIDTH: usize = 3;
+const RATE: usize = 2;
 
-fn partial_rounds(t: usize) -> usize {
-    match t {
-        2 => 56,
-        3 => 57,
-        4 => 56,
-        5 => 60,
-        6 => 60,
-        _ => unreachable!("width outside 2..=6"),
-    }
+fn permute(state: [Fr; WIDTH]) -> [Fr; WIDTH] {
+    <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::try_permute(state)
+        .expect("P128Pow5T3 has precomputed constants")
 }
 
-/// Configs indexed by rate n (= width - 1), n in 1..=5.
-fn configs() -> &'static [PoseidonConfig<Fr>; 5] {
-    static CFG: OnceLock<[PoseidonConfig<Fr>; 5]> = OnceLock::new();
-    CFG.get_or_init(|| {
-        WIDTHS.map(|t| {
-            let n = t - 1;
-            let rp = partial_rounds(t);
-            let (ark, mds) = find_poseidon_ark_and_mds::<Fr>(
-                Fr::MODULUS_BIT_SIZE as u64,
-                n,
-                FULL_ROUNDS as u64,
-                rp as u64,
-                0,
-            );
-            PoseidonConfig::new(FULL_ROUNDS, rp, ALPHA, mds, ark, n, 1)
-        })
-    })
+fn sponge(capacity: Fr, inputs: &[Fr]) -> Fr {
+    let mut state = [Fr::ZERO, Fr::ZERO, capacity];
+    for pair in inputs.chunks(RATE) {
+        for (word, x) in state.iter_mut().zip(pair) {
+            *word += x;
+        }
+        state = permute(state);
+    }
+    state[0]
 }
 
 /// H_tag(inputs); inputs.len() must match the tag's arity (spec §2.1 table).
@@ -79,57 +62,65 @@ pub fn hash(tag: Tag, inputs: &[Fr]) -> Fr {
         tag.arity(),
         "H_tag arity mismatch for {tag:?}"
     );
-    let mut sponge = PoseidonSponge::new(&configs()[inputs.len() - 1]);
-    sponge.state[0] = Fr::from(tag as u64);
-    // rate == n: the inputs fill the rate without a permutation; squeezing applies exactly one.
-    sponge.absorb(&inputs.to_vec());
-    sponge.squeeze_field_elements::<Fr>(1)[0]
+    sponge(Fr::from(tag as u64), inputs)
 }
 
-fn dec(x: &Fr) -> String {
-    x.into_bigint().to_string()
+/// "0x" followed by the 64 hexadecimal digits of the canonical integer, most significant first.
+fn hex_be(x: &Fr) -> String {
+    let mut be = x.to_repr();
+    be.reverse();
+    format!("0x{}", hex::encode(be))
 }
 
-/// JSON export of all round constants and MDS matrices for widths 2..=6 (params/poseidon-bls12-381-v0.json).
-/// Field elements are decimal strings of the canonical integer. Output is deterministic (sorted keys).
+/// The text of params/poseidon-pallas-p128pow5t3-v0.json: the round constants and the MDS matrix that
+/// `halo2_poseidon` 0.2.1 defines for `P128Pow5T3` on the Pallas base field, with the sponge rules of
+/// spec §2.1. The SHA256 of this text is the manifest's `poseidon_params_sha256`.
 pub fn export_params_json() -> String {
-    let widths: Vec<serde_json::Value> = WIDTHS.iter().map(|&t| {
-        let c = &configs()[t - 2];
-        serde_json::json!({
-            "width": t,
-            "rate": c.rate,
-            "capacity": c.capacity,
-            "full_rounds": c.full_rounds,
-            "partial_rounds": c.partial_rounds,
-            "alpha": c.alpha,
-            "ark": c.ark.iter().map(|row| row.iter().map(dec).collect::<Vec<_>>()).collect::<Vec<_>>(),
-            "mds": c.mds.iter().map(|row| row.iter().map(dec).collect::<Vec<_>>()).collect::<Vec<_>>(),
-        })
-    }).collect();
+    let (round_constants, mds, _) = <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::constants();
+    let rows = |m: &[[Fr; WIDTH]]| -> Vec<Vec<String>> {
+        m.iter()
+            .map(|row| row.iter().map(hex_be).collect())
+            .collect()
+    };
+    // Keys are written in sorted order, so the text is the same with or without serde_json's
+    // `preserve_order` feature.
     let v = serde_json::json!({
-        "name": "pbit-poseidon-bls12-381-v0",
-        "field_modulus": Fr::MODULUS.to_string(),
-        "field_bits": Fr::MODULUS_BIT_SIZE,
-        "generator": "ark-crypto-primitives 0.6.1 find_poseidon_ark_and_mds(prime_bits=255, rate=t-1, full_rounds=8, partial_rounds=R_P(t), skip_matrices=0)",
-        "mds_security_tests_applied": false,
-        "permutation": "state = (tag, x_1..x_n); R_F/2 full rounds, R_P partial rounds (S-box on state[0]), R_F/2 full rounds; each round: add ark[round], S-box x^alpha, multiply by mds (new_i = sum_j mds[i][j]*state[j]); output state[1]",
-        "tags": {"AK": 1, "NK": 2, "OWN": 3, "CM": 4, "NF": 5, "RHO": 6, "MT": 7, "ASSET": 8},
-        "widths": widths,
+        "alpha": 5,
+        "capacity": WIDTH - RATE,
+        "element_encoding": "0x-prefixed big-endian hexadecimal integer, 64 digits, canonical (< field_modulus)",
+        "field": "Pallas base field (scalar field of Vesta)",
+        "field_modulus": Fr::MODULUS,
+        "full_rounds": <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::full_rounds(),
+        "mds": rows(&mds),
+        "name": "pbit-poseidon-pallas-p128pow5t3-v0",
+        "partial_rounds": <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::partial_rounds(),
+        "permutation": "R_F/2 full rounds, R_P partial rounds, R_F/2 full rounds; each round, in order: add round_constants[round][i] to state[i]; apply x^alpha to every state element in a full round, to state[0] only in a partial round; multiply by mds (new[i] = sum_j mds[i][j]*state[j])",
+        "rate": RATE,
+        "round_constants": rows(&round_constants),
+        "source": "halo2_poseidon 0.2.1, P128Pow5T3 for the Pallas base field (Spec::constants), exported without change",
+        "sponge": "H_tag(x_1..x_n): state = (0, 0, tag); pad the inputs with zeros to an even count; for each pair (a, b): state[0] += a, state[1] += b, apply the permutation; output state[0]",
+        "tags": {"AK": 1, "ASSET": 8, "CM": 4, "MT": 7, "NF": 5, "NK": 2, "OWN": 3, "RHO": 6},
+        "width": WIDTH,
     });
-    serde_json::to_string_pretty(&v).expect("serializable")
+    serde_json::to_string_pretty(&v).expect("serializable") + "\n"
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ark_ff::Field;
+    use halo2_poseidon::{ConstantLength, Hash, Mds};
+    use sha2::{Digest, Sha256};
+
+    const PARAMS_FILE: &str = "params/poseidon-pallas-p128pow5t3-v0.json";
 
     #[test]
     fn arity_and_domain_separation() {
         let x = Fr::from(42u64);
         // same input, different tags -> different outputs (tag in capacity)
         assert_ne!(hash(Tag::Ak, &[x]), hash(Tag::Nk, &[x]));
+        assert_ne!(hash(Tag::Ak, &[x]), hash(Tag::Asset, &[x]));
         assert_ne!(hash(Tag::Own, &[x, x]), hash(Tag::Mt, &[x, x]));
+        assert_ne!(hash(Tag::Own, &[x, x]), hash(Tag::Nf, &[x, x]));
         // deterministic
         assert_eq!(hash(Tag::Cm, &[x; 5]), hash(Tag::Cm, &[x; 5]));
     }
@@ -140,44 +131,166 @@ mod tests {
         let _ = hash(Tag::Cm, &[Fr::from(1u64)]);
     }
 
+    /// With the capacity element of Orchard's `ConstantLength<L>` domain (L·2^64) the sponge is the
+    /// library hash, for an even and for an odd (zero-padded) input count.
     #[test]
-    fn manual_permutation_matches_sponge() {
-        // independent re-implementation of the permutation from the exported parameters
-        for tag in [Tag::Ak, Tag::Own, Tag::Rho, Tag::Cm] {
-            let n = tag.arity();
-            let c = &configs()[n - 1];
-            let xs: Vec<Fr> = (0..n).map(|i| Fr::from(1000 + i as u64)).collect();
-            let mut s = vec![Fr::from(tag as u64)];
-            s.extend_from_slice(&xs);
-            let rounds = c.full_rounds + c.partial_rounds;
-            for r in 0..rounds {
-                for (i, e) in s.iter_mut().enumerate() {
-                    *e += c.ark[r][i];
+    fn sponge_matches_library_constant_length() {
+        let (a, b, c) = (Fr::from(12345u64), Fr::from(678u64), -Fr::from(9u64));
+        assert_eq!(
+            sponge(Fr::from_u128(2u128 << 64), &[a, b]),
+            Hash::<Fr, P128Pow5T3, ConstantLength<2>, WIDTH, RATE>::init().hash([a, b])
+        );
+        assert_eq!(
+            sponge(Fr::from_u128(5u128 << 64), &[a, b, c, a, b]),
+            Hash::<Fr, P128Pow5T3, ConstantLength<5>, WIDTH, RATE>::init().hash([a, b, c, a, b])
+        );
+        assert_eq!(
+            sponge(Fr::from_u128(1u128 << 64), &[c]),
+            Hash::<Fr, P128Pow5T3, ConstantLength<1>, WIDTH, RATE>::init().hash([c])
+        );
+    }
+
+    fn parse(v: &serde_json::Value) -> Fr {
+        let s = v.as_str().expect("hex string");
+        let mut le: [u8; 32] = hex::decode(&s[2..]).unwrap().try_into().unwrap();
+        le.reverse();
+        crate::field::fr_from_le_canonical(&le).expect("canonical element")
+    }
+
+    /// Independent re-implementation of H_tag from the exported file alone: the constants, the round
+    /// order of spec §8.5.8 and the sponge of spec §2.1.
+    #[test]
+    fn manual_permutation_from_exported_params_matches_hash() {
+        let params: serde_json::Value = serde_json::from_str(&export_params_json()).unwrap();
+        let matrix = |k: &str| -> Vec<Vec<Fr>> {
+            params[k]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| row.as_array().unwrap().iter().map(parse).collect())
+                .collect()
+        };
+        let (rc, mds) = (matrix("round_constants"), matrix("mds"));
+        let (rf, rp) = (
+            params["full_rounds"].as_u64().unwrap() as usize,
+            params["partial_rounds"].as_u64().unwrap() as usize,
+        );
+        assert_eq!((rf, rp, rc.len(), mds.len()), (8, 56, 64, 3));
+        let permute_manual = |s: &mut Vec<Fr>| {
+            for (r, constants) in rc.iter().enumerate() {
+                for (e, c) in s.iter_mut().zip(constants) {
+                    *e += c;
                 }
-                let full = r < c.full_rounds / 2 || r >= c.full_rounds / 2 + c.partial_rounds;
-                if full {
+                if r < rf / 2 || r >= rf / 2 + rp {
                     for e in s.iter_mut() {
-                        *e = e.pow([ALPHA]);
+                        *e = e.pow([5u64]);
                     }
                 } else {
-                    s[0] = s[0].pow([ALPHA]);
+                    s[0] = s[0].pow([5u64]);
                 }
                 let old = s.clone();
-                for i in 0..s.len() {
-                    s[i] = (0..old.len()).map(|j| c.mds[i][j] * old[j]).sum();
+                for (i, e) in s.iter_mut().enumerate() {
+                    *e = (0..3).map(|j| mds[i][j] * old[j]).sum();
                 }
             }
-            assert_eq!(s[1], hash(tag, &xs), "{tag:?}");
+        };
+        let tags = [
+            (Tag::Ak, "AK"),
+            (Tag::Nk, "NK"),
+            (Tag::Own, "OWN"),
+            (Tag::Cm, "CM"),
+            (Tag::Nf, "NF"),
+            (Tag::Rho, "RHO"),
+            (Tag::Mt, "MT"),
+            (Tag::Asset, "ASSET"),
+        ];
+        for (tag, name) in tags {
+            assert_eq!(params["tags"][name].as_u64().unwrap(), tag as u64);
+            let xs: Vec<Fr> = (0..tag.arity())
+                .map(|i| -Fr::from(1000 + i as u64))
+                .collect();
+            let mut padded = xs.clone();
+            padded.resize(xs.len().div_ceil(2) * 2, Fr::ZERO);
+            let mut s = vec![Fr::ZERO, Fr::ZERO, Fr::from(tag as u64)];
+            for pair in padded.chunks(2) {
+                s[0] += pair[0];
+                s[1] += pair[1];
+                permute_manual(&mut s);
+            }
+            assert_eq!(s[0], hash(tag, &xs), "{tag:?}");
         }
     }
 
+    /// First round constant and MDS entry as printed in the `halo2_poseidon` source (fp.rs), and the
+    /// modulus of spec §1: the export carries the library values unchanged.
     #[test]
-    fn params_json_modulus() {
+    fn exported_values_are_the_library_constants() {
         let j: serde_json::Value = serde_json::from_str(&export_params_json()).unwrap();
         assert_eq!(
-            j["field_modulus"].as_str().unwrap(),
-            Fr::MODULUS.to_string()
+            j["field_modulus"],
+            "0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001"
         );
-        assert_eq!(j["widths"].as_array().unwrap().len(), 5);
+        assert_eq!(
+            j["round_constants"][0][0],
+            "0x360d7470611e473d353f628f76d110f34e71162f31003b7057538c2596426303"
+        );
+        let (rc, mds, _) = <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::constants();
+        assert_eq!(parse(&j["round_constants"][63][2]), rc[63][2]);
+        assert_eq!(parse(&j["mds"][2][1]), mds[2][1]);
+    }
+
+    /// The hard-coded library tables equal what the library's own Grain LFSR generator derives for
+    /// (width 3, R_F = 8, R_P = 56) with the first MDS candidate. This is not the independent
+    /// regeneration that spec §2.1 asks of F: generator and tables come from the same crate.
+    #[test]
+    fn library_constants_match_the_library_generator() {
+        #[derive(Debug)]
+        struct Generated;
+        impl Spec<Fr, WIDTH, RATE> for Generated {
+            fn full_rounds() -> usize {
+                8
+            }
+            fn partial_rounds() -> usize {
+                56
+            }
+            fn sbox(val: Fr) -> Fr {
+                val.pow([5u64])
+            }
+            fn secure_mds() -> usize {
+                0
+            }
+            fn constants() -> (Vec<[Fr; WIDTH]>, Mds<Fr, WIDTH>, Mds<Fr, WIDTH>) {
+                halo2_poseidon::generate_constants::<Fr, Self, WIDTH, RATE>()
+            }
+        }
+        let (rc, mds, mds_inv) = Generated::constants();
+        let (lib_rc, lib_mds, lib_mds_inv) = <P128Pow5T3 as Spec<Fr, WIDTH, RATE>>::constants();
+        assert_eq!(rc, lib_rc);
+        assert_eq!(mds, lib_mds);
+        assert_eq!(mds_inv, lib_mds_inv);
+    }
+
+    /// The file under params/ is exactly `export_params_json()`. PBIT_WRITE_VECTORS=1 rewrites it.
+    #[test]
+    fn params_file_is_the_export() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(PARAMS_FILE);
+        let text = export_params_json();
+        if std::env::var("PBIT_WRITE_VECTORS").is_ok() {
+            std::fs::write(&path, &text).unwrap();
+        }
+        let on_disk = std::fs::read(&path)
+            .unwrap_or_else(|_| panic!("{PARAMS_FILE} missing (run with PBIT_WRITE_VECTORS=1)"));
+        assert_eq!(
+            on_disk,
+            text.as_bytes(),
+            "{PARAMS_FILE} differs from the export"
+        );
+        println!(
+            "{PARAMS_FILE}: {} bytes, sha256 {}",
+            on_disk.len(),
+            hex::encode(Sha256::digest(&on_disk))
+        );
     }
 }

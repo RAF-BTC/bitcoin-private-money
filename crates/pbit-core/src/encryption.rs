@@ -136,8 +136,7 @@ const _: () = assert!(CT_LEN == PT_LEN + TAG_LEN);
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::fr_from_le_bytes_mod_order;
-    use ark_ff::{BigInteger, PrimeField};
+    use crate::field::{fr_from_le_bytes_mod_order, FR_MODULUS_LE};
     use sha2::{Digest, Sha256};
 
     fn sk(label: &str) -> SecretKey {
@@ -245,7 +244,7 @@ mod tests {
         raw[0] = 0x01;
         assert_eq!(try_decrypt(&shared, &epk, &seal(&key, &raw), 0), None);
         let mut raw = encode_plaintext(&pt(5, "x"));
-        raw[41..73].copy_from_slice(&Fr::MODULUS.to_bytes_le()); // asset = r
+        raw[41..73].copy_from_slice(&FR_MODULUS_LE); // asset = p
         assert_eq!(try_decrypt(&shared, &epk, &seal(&key, &raw), 0), None);
     }
 
@@ -310,7 +309,7 @@ mod tests {
             }));
         }
         let doc = serde_json::json!({
-            "spec": "PBIT-v0 DRAFT 0.2, section 6.4 (E1)",
+            "spec": "PBIT-v0 DRAFT 0.12, section 6.4 (E1)",
             "kdf": "k_j = HMAC-SHA512(key='PBIT/v0/note', msg = shared_x || epk || u8(j))[0..32]",
             "aead": "ChaCha20-Poly1305, nonce = 12 zero bytes, aad = 'PBIT/v0'",
             "plaintext": "0x00 || u64_le(v) || rseed(32) || asset_le(32)",

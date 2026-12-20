@@ -13,7 +13,9 @@ pub mod note; // owner: D
 pub mod poseidon; // owner: D
 pub mod record; // owner: B
 
-pub use ark_bls12_381::Fr;
+/// The protocol field `F` of spec §1: the base field of the Pallas curve (the scalar field of Vesta).
+/// The name `Fr` dates from the BLS12-381 drafts and is kept so that dependent code does not change.
+pub type Fr = pasta_curves::pallas::Base;
 
 /// Regtest network magic used for domain separation (spec §1).
 pub const MAGIC_REGTEST: [u8; 4] = [0xfa, 0xbf, 0xb5, 0xda];

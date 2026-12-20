@@ -2,45 +2,45 @@
   "format": "bech32m, hrp 'pbrt', data = 0x00 || a_pk (32, LE canonical) || pk_enc (33, compressed); no 90-char limit",
   "invalid": [
     {
-      "address": "pbrt1qrl2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqd66rf9",
+      "address": "pbrt1qr76fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzq2e89ga",
       "reason": "bech32 checksum instead of bech32m"
     },
     {
-      "address": "pbit1qrl2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzq4yuvx6",
+      "address": "pbit1qr76fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqj8p28z",
       "reason": "wrong prefix"
     },
     {
-      "address": "pbrt1qrl2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuh25c5a",
+      "address": "pbrt1qr76fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpu9rglpp",
       "reason": "65 data bytes"
     },
     {
-      "address": "pbrt1q8l2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqs42lpe",
+      "address": "pbrt1q876fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqhkheqp",
       "reason": "unknown version 0x01"
     },
     {
-      "address": "pbrt1qqqsqqqqlllllll7t0l07q4yh4fstk9ppyydswfnfp7e622n5lkhxqjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqgtuq29",
-      "reason": "a_pk = r (non-canonical)"
+      "address": "pbrt1qqqsqqqqa5czmxgml9xqnlycgc3qqqqqqqqqqqqqqqqqqqqqqqqyqqjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqug62dh",
+      "reason": "a_pk = p (non-canonical)"
     },
     {
-      "address": "pbrt1qrl2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq533hwla",
+      "address": "pbrt1qr76fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq5kj2g79",
       "reason": "pk_enc not on curve"
     }
   ],
-  "spec": "PBIT-v0 DRAFT 0.2, section 3.4",
+  "spec": "PBIT-v0 DRAFT 0.12, section 3.4",
   "valid": [
     {
-      "a_pk_le": "7b55dfb48d7c4dcd0b71395eadf10925f574120647e5905466c2908bb1ad8d6f",
-      "address": "pbrt1qpa4tha5347ymngtwyu4at03pyjl2aqjqer7tyz5vmpfpza34kxk7quej7jf0ktylsdx9zzmqkj3ze4xt2gd7qzf9jxheasadtx02jqrhcfx7pd5",
+      "a_pk_le": "7955dfb4c5e9c501b8e15042bccaf311fa4cb40f4fbdca87ae3f2eb504557b23",
+      "address": "pbrt1qpu4tha5ch5u2qdcu9gy90x27vgl5n95pa8mmj584cljadgy24ajxquej7jf0ktylsdx9zzmqkj3ze4xt2gd7qzf9jxheasadtx02jqrhccyx0a9",
       "pk_enc": "039997a497d964fc1a62885b05a51166a65a90df00492c8d7cf61d6accf54803be"
     },
     {
-      "a_pk_le": "fea489f1d3c8bf8d23aeb29103175f95c01ddaf66ce3522f8c0e3535c9c24c6d",
-      "address": "pbrt1qrl2fz0360ytlrfr46efzqcht72uq8w67ekwx5303s8r2dwfcfxx6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzqcx20v8",
+      "a_pk_le": "fda489f1e69792f407b56588077e1873c01ddaf66ce3522f8c0e3535c9c24c2d",
+      "address": "pbrt1qr76fz03u6te9aq8k4jcspm7rpeuq8w67ekwx5303s8r2dwfcfxz6qjwml8emlnvpdwg85dt8audrvu6gm46ceucuz8pjasltmvfajpuzql9hfdl",
       "pk_enc": "024edfcf9dfe6c0b5c83d1ab3f78d1b39a46ebac6798e08e19761f5ed89ec83c10"
     },
     {
-      "a_pk_le": "b4624654bac4242786b67da8d05770272211858d95921711e16237d14e8bf249",
-      "address": "pbrt1qz6xy3j5htzzgfuxke7635zhwqnjyyv93k2ey9c3u93r052w30eyjqhwpx6gpm9uplacxngrn5cyx52ez0f4n6326tcvscgc7t4xm0fx4c4nmte8",
+      "a_pk_le": "b3624654cd93f78d6abd309fd4be29052211858d95921711e16237d14e8bf209",
+      "address": "pbrt1qzeky3j5ekfl0rt2h5cfl4979yzjyyv93k2ey9c3u93r052w30eqjqhwpx6gpm9uplacxngrn5cyx52ez0f4n6326tcvscgc7t4xm0fx4czqgh9c",
       "pk_enc": "02ee09b480ecbc0ffb834d039d3043515913d359ea2ad2f0c86118f2ea6dbd26ae"
     }
   ]

@@ -4,7 +4,7 @@
 //! does not apply; bech32m's own code-length limit (1023 characters) does.
 //! Decoding is strict, so every address has exactly one valid string:
 //! valid bech32m checksum, one case, HRP "pbrt", zero padding bits, exactly 66 bytes,
-//! version 0x00, canonical `a_pk` (< r), `pk_enc` a valid compressed secp256k1 point.
+//! version 0x00, canonical `a_pk` (< p), `pk_enc` a valid compressed secp256k1 point.
 use crate::field::{fr_from_le_canonical, fr_to_le};
 use crate::{note::Address, CoreError};
 use bech32::primitives::decode::CheckedHrpstring;
@@ -51,9 +51,7 @@ pub fn decode_address(s: &str) -> Result<Address, CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::field::fr_from_le_bytes_mod_order;
-    use crate::Fr;
-    use ark_ff::{BigInteger, PrimeField};
+    use crate::field::{fr_from_le_bytes_mod_order, FR_MODULUS_LE};
     use bech32::Bech32;
     use bitcoin::secp256k1::{Secp256k1, SecretKey};
     use sha2::{Digest, Sha256};
@@ -130,9 +128,9 @@ mod tests {
             decode_address(&raw(HRP_REGTEST, &v1)),
             Err(CoreError::Unsupported)
         );
-        // non-canonical a_pk (= r)
+        // non-canonical a_pk (= p)
         let mut nc = data_of(&a);
-        nc[1..33].copy_from_slice(&Fr::MODULUS.to_bytes_le());
+        nc[1..33].copy_from_slice(&FR_MODULUS_LE);
         assert_eq!(
             decode_address(&raw(HRP_REGTEST, &nc)),
             Err(CoreError::NonCanonical)
@@ -219,7 +217,7 @@ mod tests {
         let mut v1 = data_of(&a);
         v1[0] = 0x01;
         let mut nc = data_of(&a);
-        nc[1..33].copy_from_slice(&Fr::MODULUS.to_bytes_le());
+        nc[1..33].copy_from_slice(&FR_MODULUS_LE);
         let mut np = data_of(&a);
         np[33] = 0x02;
         np[34..66].fill(0);
@@ -230,7 +228,7 @@ mod tests {
             ("wrong prefix", raw("pbit", &data_of(&a))),
             ("65 data bytes", raw(HRP_REGTEST, &data_of(&a)[..65])),
             ("unknown version 0x01", raw(HRP_REGTEST, &v1)),
-            ("a_pk = r (non-canonical)", raw(HRP_REGTEST, &nc)),
+            ("a_pk = p (non-canonical)", raw(HRP_REGTEST, &nc)),
             ("pk_enc not on curve", raw(HRP_REGTEST, &np)),
         ];
         let invalid: Vec<serde_json::Value> = invalid
@@ -241,7 +239,7 @@ mod tests {
             })
             .collect();
         let doc = serde_json::json!({
-            "spec": "PBIT-v0 DRAFT 0.2, section 3.4",
+            "spec": "PBIT-v0 DRAFT 0.12, section 3.4",
             "format": "bech32m, hrp 'pbrt', data = 0x00 || a_pk (32, LE canonical) || pk_enc (33, compressed); no 90-char limit",
             "valid": valid, "invalid": invalid,
         });
