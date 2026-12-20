@@ -48,3 +48,4 @@ Later additions (2026-12-17/19):
                                   Alice's record published by A's pbit-relayer: `pbit publish --id` refused while it
                                   is in the mempool and once it is in a block; final balances 39 / 10.
   41_tests_wave4.log              cargo test --locked -p pbit-wallet after wave 4
+  42_tests_pkcheck.log            cargo test --locked -p pbit-wallet after the load-time PK check (D pk_load_verified)
