@@ -1,0 +1,19 @@
+# bench-verify2 60, layout B (k=11, 2 lanes), halo2 verifier thread count varied. 2026-12-20T18:05:32Z
+=== round 1 CPU usage: 7.93% user, 5.44% sys, 86.61% idle 
+[2-lane k=11, threads 1] verify valid x60: wall median 6.812 ms p95 7.880 ms | cpu median 6.811 ms p95 7.277 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x60: wall median 6.824 ms p95 7.386 ms | cpu median 6.820 ms p95 7.221 ms
+[2-lane k=11, threads 2] verify valid x60: wall median 3.714 ms p95 3.912 ms | cpu median 6.908 ms p95 7.145 ms
+[2-lane k=11, threads 2] verify invalid (cm_0 + 1) x60: wall median 3.716 ms p95 3.917 ms | cpu median 6.888 ms p95 7.159 ms
+[2-lane k=11, threads 4] verify valid x60: wall median 2.199 ms p95 2.300 ms | cpu median 7.284 ms p95 7.497 ms
+[2-lane k=11, threads 4] verify invalid (cm_0 + 1) x60: wall median 2.194 ms p95 2.290 ms | cpu median 7.282 ms p95 7.421 ms
+[2-lane k=11, threads 10] verify valid x60: wall median 1.884 ms p95 6.733 ms | cpu median 12.491 ms p95 15.894 ms
+[2-lane k=11, threads 10] verify invalid (cm_0 + 1) x60: wall median 1.874 ms p95 13.003 ms | cpu median 12.372 ms p95 15.002 ms
+=== round 2 CPU usage: 5.48% user, 4.33% sys, 90.18% idle 
+[2-lane k=11, threads 1] verify valid x60: wall median 6.638 ms p95 6.870 ms | cpu median 6.636 ms p95 6.853 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x60: wall median 6.615 ms p95 6.859 ms | cpu median 6.607 ms p95 6.859 ms
+[2-lane k=11, threads 2] verify valid x60: wall median 3.781 ms p95 4.018 ms | cpu median 7.017 ms p95 7.294 ms
+[2-lane k=11, threads 2] verify invalid (cm_0 + 1) x60: wall median 3.790 ms p95 4.140 ms | cpu median 7.019 ms p95 7.496 ms
+[2-lane k=11, threads 4] verify valid x60: wall median 2.202 ms p95 2.323 ms | cpu median 7.277 ms p95 7.446 ms
+[2-lane k=11, threads 4] verify invalid (cm_0 + 1) x60: wall median 2.212 ms p95 2.351 ms | cpu median 7.289 ms p95 7.488 ms
+[2-lane k=11, threads 10] verify valid x60: wall median 1.847 ms p95 2.043 ms | cpu median 12.287 ms p95 12.838 ms
+[2-lane k=11, threads 10] verify invalid (cm_0 + 1) x60: wall median 1.860 ms p95 1.906 ms | cpu median 12.364 ms p95 12.856 ms

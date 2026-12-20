@@ -1,0 +1,12 @@
+# spam_ledger.py, tag coord-20261220
+# T19 worst case: 248.1 vB per Groth16 record, 1770 us CPU per record at 1 thread, x1.18 at 4 workers
+# CPU outside proof verification: 1770 - 1126 = 644 us per record
+| system | proof_bytes | verifier_threads | runs | verify_cpu_ms_median_min | verify_cpu_ms_median_max | verify_cpu_ms_p95_max | record_vb | record_us_per_vb | ledger_vb | ledger_us_per_vb | ledger_us_per_vb_4_workers | full_block_cpu_s | threshold_us_per_vb | within_threshold | kind |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Groth16 BLS12-381 | 192 | 1 | 32 | 1.126 | 1.282 | 1.925 | 167.72 | 7.64 | 248.1 | 7.13 | 8.38 | 7.1 | 10.0 | yes | MEASURED verify CPU / MODEL vB; ledger columns MEASURED (T19) |
+| Halo2 k=12, 1 lane | 3232 | 1 | 16 | 10.899 | 11.433 | 12.199 | 927.72 | 12.32 | 1008.1 | 11.98 | 14.16 | 12.0 | 10.0 | no | MEASURED verify CPU / MODEL vB; ledger columns INFERRED from T19 |
+| Halo2 k=11, 2 lanes | 4224 | 1 | 20 | 6.484 | 6.82 | 7.277 | 1175.72 | 5.8 | 1256.1 | 5.94 | 7.02 | 5.9 | 10.0 | yes | MEASURED verify CPU / MODEL vB; ledger columns INFERRED from T19 |
+| Halo2 k=11, 2 lanes | 4224 | 2 | 4 | 6.888 | 7.019 | 7.496 | 1175.72 | 5.97 |  |  |  |  | 10.0 | yes | MEASURED verify CPU / MODEL vB (cost_model.csv) |
+| Halo2 k=11, 2 lanes | 4224 | 4 | 4 | 7.277 | 7.289 | 7.497 | 1175.72 | 6.2 |  |  |  |  | 10.0 | yes | MEASURED verify CPU / MODEL vB (cost_model.csv) |
+| Halo2 k=11, 2 lanes | 4224 | 10 | 4 | 12.287 | 12.491 | 15.894 | 1175.72 | 10.62 |  |  |  |  | 10.0 | no | MEASURED verify CPU / MODEL vB (cost_model.csv) |
+# written benchmarks/results/halo2_spam.csv

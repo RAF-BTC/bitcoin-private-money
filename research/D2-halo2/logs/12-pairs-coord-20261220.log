@@ -1,0 +1,72 @@
+=== pair 1 18:04:36 CPU usage: 5.45% user, 3.87% sys, 90.66% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.126 ms p95 1.925 ms | cpu median 1.126 ms p95 1.925 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.181 ms p95 1.782 ms | cpu median 1.181 ms p95 1.781 ms
+verify valid x20: wall median 10.941 ms p95 11.100 ms | cpu median 10.939 ms p95 11.100 ms
+verify invalid (cm_0 + 1) x20: wall median 10.899 ms p95 11.223 ms | cpu median 10.899 ms p95 11.223 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.555 ms p95 6.833 ms | cpu median 6.553 ms p95 6.835 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.521 ms p95 6.769 ms | cpu median 6.522 ms p95 6.757 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.189 ms p95 1.295 ms | cpu median 1.189 ms p95 1.295 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.236 ms p95 1.364 ms | cpu median 1.236 ms p95 1.364 ms
+=== pair 2 18:04:43 CPU usage: 3.86% user, 4.13% sys, 92.0% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.149 ms p95 1.242 ms | cpu median 1.146 ms p95 1.240 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.204 ms p95 1.239 ms | cpu median 1.204 ms p95 1.240 ms
+verify valid x20: wall median 11.129 ms p95 11.211 ms | cpu median 11.127 ms p95 11.207 ms
+verify invalid (cm_0 + 1) x20: wall median 11.053 ms p95 11.387 ms | cpu median 11.052 ms p95 11.387 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.485 ms p95 6.703 ms | cpu median 6.484 ms p95 6.703 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.537 ms p95 6.667 ms | cpu median 6.531 ms p95 6.656 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.183 ms p95 1.248 ms | cpu median 1.184 ms p95 1.245 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.233 ms p95 1.276 ms | cpu median 1.232 ms p95 1.274 ms
+=== pair 3 18:04:49 CPU usage: 3.86% user, 3.42% sys, 92.70% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.152 ms p95 1.201 ms | cpu median 1.152 ms p95 1.201 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.202 ms p95 1.270 ms | cpu median 1.202 ms p95 1.270 ms
+verify valid x20: wall median 11.068 ms p95 11.418 ms | cpu median 11.068 ms p95 11.418 ms
+verify invalid (cm_0 + 1) x20: wall median 11.134 ms p95 11.480 ms | cpu median 11.131 ms p95 11.484 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.532 ms p95 6.682 ms | cpu median 6.532 ms p95 6.677 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.555 ms p95 6.670 ms | cpu median 6.555 ms p95 6.671 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.191 ms p95 1.260 ms | cpu median 1.191 ms p95 1.260 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.239 ms p95 1.275 ms | cpu median 1.240 ms p95 1.276 ms
+=== pair 4 18:04:55 CPU usage: 4.33% user, 4.42% sys, 91.23% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.157 ms p95 1.274 ms | cpu median 1.158 ms p95 1.274 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.208 ms p95 1.256 ms | cpu median 1.209 ms p95 1.255 ms
+verify valid x20: wall median 11.403 ms p95 11.604 ms | cpu median 11.403 ms p95 11.604 ms
+verify invalid (cm_0 + 1) x20: wall median 11.358 ms p95 11.577 ms | cpu median 11.358 ms p95 11.577 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.532 ms p95 6.752 ms | cpu median 6.530 ms p95 6.752 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.569 ms p95 6.781 ms | cpu median 6.555 ms p95 6.781 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.197 ms p95 1.239 ms | cpu median 1.197 ms p95 1.239 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.240 ms p95 1.283 ms | cpu median 1.240 ms p95 1.283 ms
+=== pair 5 18:05:01 CPU usage: 4.19% user, 4.28% sys, 91.52% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.179 ms p95 1.479 ms | cpu median 1.179 ms p95 1.459 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.225 ms p95 1.913 ms | cpu median 1.225 ms p95 1.857 ms
+verify valid x20: wall median 11.339 ms p95 12.232 ms | cpu median 11.339 ms p95 12.199 ms
+verify invalid (cm_0 + 1) x20: wall median 11.387 ms p95 11.905 ms | cpu median 11.387 ms p95 11.904 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.627 ms p95 6.755 ms | cpu median 6.627 ms p95 6.752 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.629 ms p95 6.730 ms | cpu median 6.626 ms p95 6.731 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.209 ms p95 1.255 ms | cpu median 1.208 ms p95 1.254 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.260 ms p95 1.291 ms | cpu median 1.260 ms p95 1.291 ms
+=== pair 6 18:05:07 CPU usage: 6.51% user, 5.98% sys, 87.50% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.187 ms p95 1.266 ms | cpu median 1.188 ms p95 1.266 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.239 ms p95 1.277 ms | cpu median 1.238 ms p95 1.277 ms
+verify valid x20: wall median 11.436 ms p95 11.623 ms | cpu median 11.433 ms p95 11.622 ms
+verify invalid (cm_0 + 1) x20: wall median 11.297 ms p95 11.516 ms | cpu median 11.297 ms p95 11.515 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.772 ms p95 6.993 ms | cpu median 6.753 ms p95 6.970 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.774 ms p95 7.067 ms | cpu median 6.773 ms p95 6.994 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.225 ms p95 1.359 ms | cpu median 1.225 ms p95 1.341 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.282 ms p95 1.386 ms | cpu median 1.282 ms p95 1.352 ms
+=== pair 7 18:05:13 CPU usage: 3.80% user, 3.89% sys, 92.29% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.180 ms p95 1.259 ms | cpu median 1.181 ms p95 1.259 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.227 ms p95 1.257 ms | cpu median 1.227 ms p95 1.255 ms
+verify valid x20: wall median 11.385 ms p95 11.601 ms | cpu median 11.386 ms p95 11.600 ms
+verify invalid (cm_0 + 1) x20: wall median 11.274 ms p95 11.586 ms | cpu median 11.272 ms p95 11.585 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.624 ms p95 6.803 ms | cpu median 6.624 ms p95 6.750 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.642 ms p95 6.733 ms | cpu median 6.642 ms p95 6.733 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.191 ms p95 1.254 ms | cpu median 1.191 ms p95 1.254 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.249 ms p95 1.312 ms | cpu median 1.249 ms p95 1.312 ms
+=== pair 8 18:05:19 CPU usage: 6.72% user, 4.51% sys, 88.76% idle 
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.157 ms p95 1.242 ms | cpu median 1.157 ms p95 1.239 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.211 ms p95 1.261 ms | cpu median 1.210 ms p95 1.261 ms
+verify valid x20: wall median 11.403 ms p95 11.743 ms | cpu median 11.403 ms p95 11.743 ms
+verify invalid (cm_0 + 1) x20: wall median 11.356 ms p95 11.630 ms | cpu median 11.357 ms p95 11.631 ms
+[2-lane k=11, threads 1] verify valid x20: wall median 6.641 ms p95 6.887 ms | cpu median 6.641 ms p95 6.886 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x20: wall median 6.613 ms p95 6.796 ms | cpu median 6.612 ms p95 6.786 ms
+groth16 verify valid (prepared vk) x60 [threads 1]: wall median 1.187 ms p95 1.238 ms | cpu median 1.187 ms p95 1.238 ms
+groth16 verify invalid (x3+1) x60 [threads 1]: wall median 1.244 ms p95 1.284 ms | cpu median 1.243 ms p95 1.282 ms
