@@ -73,3 +73,14 @@ ord 0.29.2 non riconosce l'envelope generico `PBIT` (non contiene il protocol id
 | T36 | due lettori concordano a ogni altezza, reorg inclusa | — | digest uguali | digest uguali | Python (snarkjs) e Rust (arkworks) uguali su 34 altezze della catena di test (tutti i casi L01–L24 più reorg con stato) e su 17–19 altezze per corsa dello scenario con prove reali | L23, cross, scenario | eseguito |
 
 Prova sufficiente per ogni test: hex della tx (`results/live/live-results.json` contiene esiti, block hash e reveal), log del lettore (`results/live/reader-log.jsonl`) e digest per altezza (`results/live/digests-*.txt`).
+
+
+## Fase 11 (2026-12-20, spec 0.10, codice `e51aaeb`)
+
+Rieseguiti tutti: T14, T15, T19, T21, T23, T27, T34 eseguiti; T09a non applicabile. Esiti e difetti in `acceptance/README.md` (Stato) e in `research/F-adversary/REVIEW-wave3.md`. Nuovi casi:
+- L25 (input P2WSH);
+- L26–L28 (batch per envelope);
+- `cancel` (`results/extra/ext-self/cancel.json`);
+- `accept_unpaid` (`ext-relayer/t14.json` caso h);
+- PK sovvertita (`run_extra pkevil`);
+- manifest limite (`tests/manifest_probe.py`).

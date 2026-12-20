@@ -79,9 +79,12 @@ class TestCrypto(unittest.TestCase):
             self.assertEqual(ivk, int(k["ivk_enc_be"], 16))
             pk = secp.point_mul(secp.G, ivk)
             self.assertEqual(bytes([2 + (pk[1] & 1)]) + pk[0].to_bytes(32, "big"), bytes.fromhex(k["pk_enc"]))
-            for i in (0, 1):
-                ck = int.from_bytes(kdf(b"commit/" + i.to_bytes(4, "little"))[:32], "big") % secp.N
-                self.assertEqual(ck, int(k["commit_key_%d_be" % i], 16))
+            # spec 0.9 §3.2 Δ9: commit key derived from the envelope payload
+            c = k["commit_key_for_payload"]
+            pl = bytes.fromhex(c["payload_hex"])
+            self.assertEqual(hashlib.sha256(pl).hexdigest(), c["payload_sha256"])
+            ck = int.from_bytes(kdf(b"commit/" + hashlib.sha256(pl).digest())[:32], "big") % secp.N
+            self.assertEqual(ck, int(c["key_be"], 16))
         n = load("crypto", "notes.json")
         mid = bytes.fromhex(n["manifest_id"])
         asset_id = int.from_bytes(hashlib.sha256(b"PBIT/v0/asset" + mid).digest(), "little") % R
@@ -138,14 +141,7 @@ class TestEnvelopeInputs(unittest.TestCase):
                 got = rec.parse_envelope(bytes.fromhex(v["tapscript_hex"])).hex()
             except rec.Reject:
                 got = None
-            want = v["expected_payload_hex"]
-            if want == "" and got is None:
-                # known difference (F URGENT 15): A returns an empty payload for a leaf with zero chunks, F
-                # rejects the leaf. Same ledger outcome: an empty payload fails §7.1 framing, so no record.
-                with self.assertRaises(rec.Reject):
-                    rec.decode_payload(b"")
-                continue
-            self.assertEqual(got, want, v["name"])
+            self.assertEqual(got, v["expected_payload_hex"], v["name"])  # 19/19 since spec 0.10 (URGENT 15 closed)
 
 
 class TestRecords(unittest.TestCase):

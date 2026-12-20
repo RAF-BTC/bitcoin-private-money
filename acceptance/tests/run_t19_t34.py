@@ -59,7 +59,8 @@ class Run:
                     "load_avg_at_start": os.getloadavg(), "t19": {}, "t34": {}}
 
     def b_sync(self, state, first=False):
-        args = [BIN, "sync", "--rpc-url", "http://127.0.0.1:18506", "--cookie", COOKIE, "--state", state, "--verbose"]
+        args = [BIN, "sync", "--rpc-url", "http://127.0.0.1:18506", "--cookie", COOKIE, "--state", state, "--verbose",
+                "--manifest-sha256", self.H.manifest_sha256]
         if first:
             args += ["--manifest", os.path.join(OUT, "manifest.json"), "--manifest-id", self.mid_hex,
                      "--vk", os.path.join(OUT, "vk-test-trapdoor.bin")]
@@ -74,7 +75,7 @@ class Run:
                 d[int(p[0])] = p[-1]
         return d
 
-    def time_block(self, label, mine):
+    def time_block(self, label, mine, f_sync=True):
         """Snapshot B state, mine one block (mine() returns info), time B on that block reps times."""
         self.b_sync(self.state)
         snap = self.state + ".snap"
@@ -89,10 +90,12 @@ class Run:
             os.remove(tmp)
         self.b_sync(self.state)
         t0 = time.time()
-        self.H.sync()
-        f_wall = time.time() - t0
         h = self.rpc.call("getblockcount")
-        f_res = [x[4] for x in self.H.L.log if x[0] == h]
+        f_res = []
+        if f_sync:  # F's Python reader: informative only (snarkjs through Node)
+            self.H.sync()
+            f_res = [x[4] for x in self.H.L.log if x[0] == h]
+        f_wall = time.time() - t0
         os.remove(snap)
         res = {"height": h, "b_cpu_s": cpus, "b_cpu_median_s": statistics.median(cpus), "b_wall_s": walls,
                "b_verbose_last_line": lines[0], "f_python_wall_s": round(f_wall, 2),

@@ -84,7 +84,7 @@ class Extra(base.Scenario):
     def start_ord(self):
         g = [ORD, "--chain", "regtest", "--bitcoin-rpc-url", "http://127.0.0.1:%d" % self.a.rpcport,
              "--cookie-file", os.path.join(self.datadir, "regtest", ".cookie"), "--datadir", os.path.join(self.dir, "ord-data"),
-             "server", "--http-port", str(self.a.ordport), "--polling-interval", "100ms"]
+             "server", "--address", "127.0.0.1", "--http-port", str(self.a.ordport), "--polling-interval", "100ms"]
         self.ord_log = open(os.path.join(self.dir, "ord-server.log"), "w")
         self.ord_proc = subprocess.Popen(g, stdout=self.ord_log, stderr=subprocess.STDOUT)
         for _ in range(120):
@@ -131,10 +131,13 @@ class Extra(base.Scenario):
         super().stop()
 
     # ------------------------------------------------------------------ deployment
-    def deploy(self, use_ord):
+    def deploy(self, use_ord, pk_override=None):
         dep = os.path.join(self.dir, "deploy")
         vk_id = self.sh([base.DEPLOY, base.SEED, dep]).strip()
         self.vk_path, self.pk_path = os.path.join(dep, "vk.bin"), os.path.join(dep, "pk.bin")
+        if pk_override:   # pin whatever PK file is given (attack test): pk_sha256 = SHA256 of its bytes
+            shutil.copyfile(pk_override, self.pk_path)
+            open(os.path.join(dep, "pk_sha256.txt"), "w").write(hashlib.sha256(open(self.pk_path, "rb").read()).hexdigest())
         self.params_path = base.PARAMS
         spec_path = os.path.join(dep, "PBIT-v0.md")
         shutil.copyfile(os.path.join(ROOT, "spec", "PBIT-v0.md"), spec_path)   # the exact bytes pinned below
@@ -163,9 +166,12 @@ class Extra(base.Scenario):
                               "name": "PBIT-TEST", "supply_cap": 21000000},
                     "network": "regtest", "poseidon_params_sha256": hashlib.sha256(open(params_copy, "rb").read()).hexdigest(),
                     "protocol": "PBIT", "spec_sha256": hashlib.sha256(open(spec_path, "rb").read()).hexdigest(), "version": 0,
+                    # spec 0.10 §9: every artifact reachable from the manifest (synthetic ids when ord is not used)
+                    "poseidon_params_inscription": ids.get("params", hashlib.sha256(b"F synthetic params").hexdigest() + "i0"),
+                    "spec_inscription": ids.get("spec", hashlib.sha256(b"F synthetic spec").hexdigest() + "i0"),
                     "vks": [{"index": 0, "pk_sha256": open(os.path.join(dep, "pk_sha256.txt")).read().strip(),
                              "system": "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1 (INSECURE single-party setup)",
-                             "vk_inscription": ids.get("vk", ""), "vk_sha256": vk_id}]}
+                             "vk_inscription": ids.get("vk", hashlib.sha256(b"F synthetic vk").hexdigest() + "i0"), "vk_sha256": vk_id}]}
         text = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
         mpath = os.path.join(dep, "manifest.json")
         open(mpath, "w").write(text)
@@ -174,17 +180,19 @@ class Extra(base.Scenario):
             t, i = ids["manifest"].split("i")
             self.mid_hex = (bytes.fromhex(t)[::-1] + struct.pack("<I", int(i))).hex()
             assert int(self.cli("getblockcount")) + 1 == act
+            self.manifest_sha256 = hashlib.sha256(text.encode()).hexdigest()
             self.t21(ids, {"vk": self.vk_path, "params": params_copy, "spec": spec_path, "manifest": mpath})
         else:
             self.mid_hex = (hashlib.sha256(text.encode()).digest() + struct.pack("<I", 0)).hex()
             self.manifest_path = mpath
+            self.manifest_sha256 = hashlib.sha256(text.encode()).hexdigest()
         self.manifest = json.loads(open(self.manifest_path).read())
         self.ids = ids
         self.deployments = {}
         for w in list(USERS) + ["issuer"]:
             p = os.path.join(dep, "deployment-%s.json" % w)
             json.dump({"network": "regtest", "manifest_path": self.manifest_path, "manifest_id": self.mid_hex,
-                       "vk_path": self.vk_path, "pk_path": self.pk_path, "rpc_url": "http://127.0.0.1:%d" % self.a.rpcport,
+                       "manifest_sha256": self.manifest_sha256, "vk_path": self.vk_path, "pk_path": self.pk_path, "rpc_url": "http://127.0.0.1:%d" % self.a.rpcport,
                        "cookie_file": os.path.join(self.datadir, "regtest", ".cookie"), "core_wallet": "%s-btc" % w,
                        "feerate_sat_vb": 2.0}, open(p, "w"), indent=1)
             self.deployments[w] = p
@@ -195,10 +203,17 @@ class Extra(base.Scenario):
         self.b_state = os.path.join(self.dir, "pbit-ledger.state")
 
     def t21(self, ids, local):
-        """Rebuild manifest, VK, params and spec from the chain with F's own ord parser; check every pin."""
+        """spec 0.10: starting from the manifest id and its SHA256 ALONE, reach VK, params and spec on the chain
+        (reader/bootstrap.py, F's own ord parser, node RPC only) and check every pin. Then cross-check each
+        artifact against the local file and ord's /content."""
+        from acceptance.reader.bootstrap import bootstrap
         out = {"inscriptions": ids, "checks": []}
         chain_dir = os.path.join(self.dir, "from-chain")
         os.makedirs(chain_dir)
+        m0, text0, vks0, params0, spec0, report = bootstrap(self.rpc, ids["manifest"], self.manifest_sha256)
+        out["bootstrap_from_manifest_id_only"] = report
+        self.step("T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
+                  all(r["ok"] for r in report) and len(report) == 4, json.dumps([(r["artifact"], r["bytes"]) for r in report]))
         got = {}
         for k, iid in ids.items():
             ct, body = ordenv.inscription_from_tx(self.rpc, iid)
@@ -223,15 +238,18 @@ class Extra(base.Scenario):
                   m["poseidon_params_sha256"] == hashlib.sha256(open(got["params"], "rb").read()).hexdigest())
         self.step("T21 pin spec_sha256 = SHA256 della spec inscritta",
                   m["spec_sha256"] == hashlib.sha256(open(got["spec"], "rb").read()).hexdigest())
-        out["manifest_fields_locating_artifacts"] = ["vks[%d].vk_inscription" % v["index"] for v in m["vks"]]
-        out["gap"] = ("the manifest (spec §9) carries vk_inscription but no inscription id for the Poseidon params or "
-                      "the spec: from the manifest id alone a clean client finds the VK, not params and spec")
+        self.step("T21 poseidon_params_inscription e spec_inscription del manifest = id reali",
+                  m["poseidon_params_inscription"] == ids["params"] and m["spec_inscription"] == ids["spec"])
+        out["manifest_fields_locating_artifacts"] = ["vks[%d].vk_inscription" % v["index"] for v in m["vks"]] + \
+            ["poseidon_params_inscription", "spec_inscription"]
+        out["not_on_chain"] = "proving key (off-chain artifact pinned by pk_sha256, spec 0.10 §9)"
         json.dump(out, open(os.path.join(self.dir, "t21.json"), "w"), indent=1)
         # from here on wallets and readers use only the chain-extracted artifacts
         self.manifest_path, self.vk_path, self.params_path = got["manifest"], got["vk"], got["params"]
 
     def py_ledger(self):
-        cfg = Config(self.manifest, self.mid_hex, {0: open(self.vk_path, "rb").read()}, params_file=self.params_path)
+        cfg = Config(self.manifest, self.mid_hex, {0: open(self.vk_path, "rb").read()}, params_file=self.params_path,
+                     manifest_sha256=self.manifest_sha256)
         L = Ledger(cfg)
         sync_once(L, self.rpc, open(os.devnull, "w"), open(os.devnull, "w"), max(0, cfg.activation - cfg.window))
         return L
@@ -263,7 +281,7 @@ class Extra(base.Scenario):
         self.carriers, self.last_mark = [], 0
         try:
             self.start_node("ext-" + mode)
-            for w in list(USERS) + ["issuer", "relayer", "relayer2"]:
+            for w in list(USERS) + ["issuer", "relayer", "relayer2", "relayer3"]:
                 self.btc_wallet(w + "-btc")
             self.mine(1)
             self.deploy(use_ord=True)
@@ -293,6 +311,7 @@ class Extra(base.Scenario):
                 self.mark("Bob -> Carla 12 (autopubblicato)")
                 # T14 (self variant): the wallet republishes the same record after 1 confirmation
                 self.wallet_republish("Bob ripubblica lo stesso record dal wallet dopo 1 conferma", (63, 25, 12), pid)
+                self.cancel_test(a)
             else:
                 self.t14(a)
             json.dump(self.carriers, open(os.path.join(self.dir, "carriers.json"), "w"), indent=1)
@@ -304,11 +323,12 @@ class Extra(base.Scenario):
         finally:
             self.stop()
 
-    def relayer(self, name, wallet):
+    def relayer(self, name, wallet, extra=()):
         st = os.path.join(self.dir, name + "-state")
         self.sh([base.RELAYER, "init", "--state", st, "--rpc-url", "http://127.0.0.1:%d" % self.a.rpcport,
                  "--cookie", os.path.join(self.datadir, "regtest", ".cookie"), "--wallet", wallet,
-                 "--manifest", self.manifest_path, "--manifest-id", self.mid_hex, "--vk", self.vk_path, "--min-fee", "0"] + self.manifest_sha_arg())
+                 "--manifest", self.manifest_path, "--manifest-id", self.mid_hex, "--vk", self.vk_path, "--min-fee", "0"]
+                + self.manifest_sha_arg() + list(extra))
         return st
 
     def bob_payment(self, amount, raddr, tag):
@@ -321,16 +341,19 @@ class Extra(base.Scenario):
 
     def t14(self, a):
         r1 = self.relayer("relayer1", "relayer-btc")
-        r2 = self.relayer("relayer2", "relayer2-btc")
+        r2 = self.relayer("relayer2", "relayer2-btc", ["--accept-unpaid"])
         raddr = self.sh([base.RELAYER, "address", "--state", r1]).strip()
         t14 = []
         # (a) relayer 1 accepts the record and then is unavailable (never publishes)
         fx, idx = self.bob_payment(12, raddr, "X")
         q = self.sh([base.RELAYER, "submit", "--state", r1, fx])
-        self.mine(3)
+        self.mine(7)
+        msg = self.pbit("bob", "sync")
         b = self.balances()
-        t14.append({"case": "a: relayer 1 in coda e poi indisponibile, 3 blocchi", "submit": q.strip(), "balances": b})
-        self.step("T14a relayer indisponibile: nessun effetto (63/25*/0)", b[0] == 63 and b[2] == 0, str(b))
+        t14.append({"case": "a: relayer 1 in coda e poi indisponibile, 7 blocchi", "submit": q.strip(), "balances": b,
+                    "wallet_sync_message": msg.strip().splitlines()[:6]})
+        self.step("T14a relayer indisponibile: nessun effetto (63/25*/0) e il wallet lo segnala",
+                  b[0] == 63 and b[2] == 0 and "relayer" in msg.lower(), str(b))
         # (b) Bob republishes the same record himself
         out = self.pbit("bob", "publish", "--id", str(idx))
         self.mine(CONF)
@@ -347,23 +370,25 @@ class Extra(base.Scenario):
         b = self.balances()
         t14.append({"case": "c: relayer 1 torna", "publish": out.strip(), "rejected_jsonl": rej.strip(), "balances": b})
         self.step("T14c il relayer 1 scarta il record già speso", '"published":0' in out.replace(" ", "") and b == (63, 25, 12), out.strip())
-        # (d) relayer 1 accepted Y and is down again; a second relayer is asked to republish Y
+        # (d) relayer 1 accepted Y and is down again. A relayer with the default policy refuses Y (fee note
+        # addressed to relayer 1); relayer 2, run with --accept-unpaid (spec 0.10 §10), publishes it.
         fy, idy = self.bob_payment(5, raddr, "Y")
         self.sh([base.RELAYER, "submit", "--state", r1, fy])
-        r = subprocess.run([base.RELAYER, "submit", "--state", r2, fy], capture_output=True, text=True)
-        self.cmdlog.write("$ pbit-relayer submit --state relayer2 bob-Y\n[rc=%d]\n%s%s\n" % (r.returncode, r.stdout, r.stderr))
-        t14.append({"case": "d: un secondo relayer riceve Y (fee note intestata al relayer 1)", "rc": r.returncode,
+        rdef = self.relayer("relayer-default", "relayer3-btc")
+        r = subprocess.run([base.RELAYER, "submit", "--state", rdef, fy], capture_output=True, text=True)
+        t14.append({"case": "d: relayer con politica di default riceve Y (fee note del relayer 1)", "rc": r.returncode,
                     "out": (r.stdout + r.stderr).strip()})
-        self.step("T14d il secondo relayer rifiuta un record con fee note di un altro relayer (A: FeeNoteUnreadable)",
-                  r.returncode != 0, (r.stdout + r.stderr).strip()[-120:])
-        out = self.pbit("bob", "publish", "--id", str(idy))
+        self.step("T14d relayer con politica di default rifiuta (FeeNoteUnreadable)", r.returncode != 0, (r.stdout + r.stderr).strip()[-80:])
+        q2 = self.sh([base.RELAYER, "submit", "--state", r2, fy])
+        out = self.sh([base.RELAYER, "publish", "--state", r2, "--max-batch", "8"])
         self.mine(CONF)
-        self.mark("T14d Bob ripubblica da sé Y (relayer 1 indisponibile, relayer 2 rifiuta)")
+        self.mark("T14d relayer 2 (accept_unpaid) pubblica Y gratis")
         b = self.balances()
-        self.step("T14d autopubblicazione di Y: 63/20/17", b == (63, 20, 17), str(b))
+        t14.append({"case": "d: relayer 2 con --accept-unpaid", "submit": q2.strip(), "publish": out.strip(), "balances": b})
+        self.step("T14d ripiego su un secondo relayer (accept_unpaid): 63/20/17", b == (63, 20, 17) and '"unpaid":true' in q2.replace(" ", ""), str(b))
         self.readers_agree("dopo T14d")
         out = self.sh([base.RELAYER, "publish", "--state", r1, "--max-batch", "8"])
-        t14.append({"case": "d2: relayer 1 torna dopo l'autopubblicazione di Y", "publish": out.strip()})
+        t14.append({"case": "d2: relayer 1 torna dopo la pubblicazione di Y", "publish": out.strip()})
         # (e) the same record Z from relayer 1 and from Bob himself, both before the next block
         fz, idz = self.bob_payment(3, raddr, "Z")
         self.sh([base.RELAYER, "submit", "--state", r1, fz])
@@ -383,12 +408,15 @@ class Extra(base.Scenario):
         fw, idw = self.bob_payment(1, raddr2, "W")
         q = self.sh([base.RELAYER, "submit", "--state", r2, fw])
         out = self.sh([base.RELAYER, "publish", "--state", r2, "--max-batch", "8"])
-        self.mine(CONF)
+        self.mine(1)
         self.mark("Bob -> Carla 1 pubblicato dal relayer 2")
+        # URGENT 18: the record is mined (by the relayer); the wallet must refuse to self-publish it again
+        self.wallet_republish("T14g Bob prova ad autopubblicare W già minato dal relayer", (63, 16, 21), idw)
         b = self.balances()
         t14.append({"case": "g: pagamento pubblicato davvero dal relayer 2 (per T15)", "submit": q.strip(), "publish": out.strip(), "balances": b})
         self.step("pagamento tramite relayer 2: 63/16/21", b == (63, 16, 21), str(b))
         self.readers_agree("dopo il pagamento tramite relayer 2")
+        t14.append({"case": "h: accept_unpaid come lavoro gratuito", "result": self.unpaid_spam(r2)})
         json.dump(t14, open(os.path.join(self.dir, "t14.json"), "w"), indent=1)
 
     def wallet_republish(self, label, expect, pid=None):
@@ -405,8 +433,108 @@ class Extra(base.Scenario):
         self.cur.setdefault("wallet_republish", []).append({"label": label, "history_before": hist.strip().splitlines()[-6:],
                                                             "rc": r.returncode, "stdout": r.stdout.strip()[-400:],
                                                             "stderr": r.stderr.strip()[-400:], "f_results": res, "balances": b})
-        self.step(label + ": saldi invariati", b == expect, "rc=%d esiti=%s saldi=%s" % (r.returncode, res, b))
+        self.step(label + ": saldi invariati", b == expect, str(b))
+        self.finding(label + ": rifiutata dal wallet, nessuna portante duplicata",
+                     r.returncode != 0 and not res, "rc=%d esiti=%s" % (r.returncode, res))
         self.readers_agree("dopo " + label)
+
+    def finding(self, name, ok, detail=""):
+        """Adversarial check: a failure is recorded as a defect (DIFETTO) and the run continues."""
+        self.cur["steps"].append({"step": name, "result": "ok" if ok else "DIFETTO", "detail": detail})
+        print("[%s] %s %s" % ("ok" if ok else "DIFETTO", name, detail), flush=True)
+        self.cur.setdefault("defects", []) if ok else self.cur.setdefault("defects", []).append(name)
+
+    def btc_balance(self, wallet):
+        return float(self.cli("getbalance", wallet=wallet))
+
+    def unpaid_spam(self, r2):
+        """Alice pays herself 3 times through relayer 2 (accept_unpaid), with the fee note addressed to her own
+        address: unreadable for the relayer, so the record is unpaid, and the 'fee' returns to Alice."""
+        a = self.addr["alice"]
+        before = {w: self.btc_balance(w) for w in ("alice-btc", "relayer2-btc")}
+        pbit_before = self.balance("alice")
+        subs = []
+        for k in range(3):
+            self.pbit("alice", "sync")
+            self.pbit("alice", "send", "1", a, "--relayer-fee", "1", "--relayer-address", a)
+            f = os.path.join(self.dir, "alice-unpaid-%d.pbit" % k)
+            self.pbit("alice", "export-record", "--out", f)
+            subs.append(self.sh([base.RELAYER, "submit", "--state", r2, f]).strip())
+            self.sh([base.RELAYER, "publish", "--state", r2, "--max-batch", "8"])
+            self.mine(CONF)
+        self.mark("Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)")
+        after = {w: self.btc_balance(w) for w in ("alice-btc", "relayer2-btc")}
+        pbit_after = self.balance("alice")
+        res = {"submits": subs, "btc_before": before, "btc_after": after,
+               "relayer_btc_spent_sat": round((before["relayer2-btc"] - after["relayer2-btc"]) * 1e8),
+               "alice_btc_spent_sat": round((before["alice-btc"] - after["alice-btc"]) * 1e8),
+               "alice_pbit_before_after": [pbit_before, pbit_after]}
+        self.step("accept_unpaid: 3 record pubblicati a spese del relayer, Alice non spende BTC né PBIT",
+                  res["relayer_btc_spent_sat"] > 0 and res["alice_btc_spent_sat"] == 0 and pbit_before == pbit_after,
+                  "relayer -%d sat, Alice -%d sat, PBIT %s" % (res["relayer_btc_spent_sat"], res["alice_btc_spent_sat"], res["alice_pbit_before_after"]))
+        self.readers_agree("dopo lo spam gratuito")
+        return res
+
+    def restart_node(self):
+        """Restart Core without the saved mempool: the node forgets unconfirmed transactions."""
+        self.cli("stop")
+        for _ in range(60):
+            with socket.socket() as so:
+                if so.connect_ex(("127.0.0.1", self.a.rpcport)) != 0:
+                    break
+            time.sleep(0.5)
+        time.sleep(1)
+        env = dict(os.environ, RPCPORT=str(self.a.rpcport), P2PPORT=str(self.a.p2pport), DATADIR=self.datadir)
+        subprocess.run([os.path.join(ROOT, "infra", "regtest.sh"), "start", "extra-restart", "-persistmempool=0"],
+                       env=env, check=True, stdout=subprocess.DEVNULL)
+        self.rpc = RPC(self.a.rpcport, self.datadir)   # new cookie after the restart
+        for w in ["scenario"] + self.btc_wallets + (["ord"] if self.ord_proc else []):
+            self.cli("loadwallet", w)
+
+    def cancel_test(self, a):
+        """Outbox and `pbit cancel` (spec 0.9 §3.2): can a cancelled payment still be executed by a third party?"""
+        res = {}
+        self.pbit("bob", "sync")
+        out = self.pbit("bob", "send", "5", a["carla"], "--self-publish")
+        pid = int(re.search(r"payment #(\d+)", out).group(1))
+        reveal = re.search(r"reveal ([0-9a-f]{64})", out).group(1)
+        seen = self.cli("getrawtransaction", reveal)          # a third party that watched the mempool
+        r = subprocess.run([base.PBIT, "--home", self.homes["bob"], "cancel", str(pid)], capture_output=True, text=True)
+        res["cancel_with_reveal_in_mempool"] = {"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[-300:]}
+        self.step("cancel rifiutato mentre la reveal è nel mempool", r.returncode != 0, res["cancel_with_reveal_in_mempool"]["out"][-90:])
+        self.restart_node()
+        self.step("dopo il riavvio il nodo non ha più la reveal", reveal not in json.loads(self.cli("getrawmempool")))
+        r = subprocess.run([base.PBIT, "--home", self.homes["bob"], "cancel", str(pid)], capture_output=True, text=True)
+        res["cancel_after_mempool_loss"] = {"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[-400:]}
+        self.step("cancel eseguito (commit spesa per key path)", r.returncode == 0, res["cancel_after_mempool_loss"]["out"][-90:])
+        self.mine(1)
+        rr = subprocess.run(["bitcoin-cli", "-regtest", "-datadir=" + self.datadir, "-rpcport=%d" % self.a.rpcport,
+                             "sendrawtransaction", seen], capture_output=True, text=True)
+        res["third_party_rebroadcast_of_reveal"] = (rr.stdout + rr.stderr).strip()[-200:]
+        r = subprocess.run([base.PBIT, "--home", self.homes["bob"], "publish", "--id", str(pid)], capture_output=True, text=True)
+        res["republish_after_cancel"] = {"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[-300:]}
+        self.step("il wallet rifiuta di ripubblicare un record annullato", r.returncode != 0)
+        bal = self.pbit("bob", "balance")
+        res["bob_balance_after_cancel"] = bal.strip().splitlines()[:4]
+        # the record bytes are in the reveal witness the third party saw: it publishes them in its own envelope
+        from acceptance.reader import record as rec
+        from acceptance.tools import btc
+        tx = json.loads(self.cli("decoderawtransaction", seen))
+        payload = rec.parse_envelope(bytes.fromhex(tx["vin"][0]["txinwitness"][-2]))
+        third = btc.Publisher(RPC(self.a.rpcport, self.datadir, wallet="scenario"),
+                              int.from_bytes(hashlib.sha256(b"F third party").digest(), "big") % secp.N)
+        c = third.commit(payload)
+        hexr, txid, _, _ = third.reveal(c, feerate=2.0)
+        third.rpc.call("sendrawtransaction", hexr)
+        self.mine(CONF)
+        L = self.mark("cancel: un terzo ripubblica il record annullato")
+        got = [x[4] for x in L.log if x[1] == txid]
+        b = self.balances()
+        res.update({"third_party_carrier": txid, "f_results": got, "balances": b})
+        self.step("il pagamento annullato viene eseguito da un terzo che ha visto la reveal (63/20/17)",
+                  got == ["ACCEPTED"] and b == (63, 20, 17), "esiti %s saldi %s" % (got, b))
+        self.readers_agree("dopo la ripubblicazione del terzo")
+        json.dump(res, open(os.path.join(self.dir, "cancel.json"), "w"), indent=1)
 
     # ------------------------------------------------------------------ T15
     def owner(self, spk_hex, addr):
@@ -503,6 +631,7 @@ class Extra(base.Scenario):
             for _ in range(4):
                 self.mine(250)
             tip1 = int(self.cli("getblockcount"))
+            self.pbit("alice", "sync")   # Alice keeps up with the chain before the pruning
             for h in range(tip0 + 1, tip1 + 1):
                 blk = self.rpc.call("getblock", self.rpc.call("getblockhash", h), 1)
                 sizes[h] = {"size": blk["size"], "weight": blk["weight"], "ntx": blk["nTx"]}
@@ -525,12 +654,12 @@ class Extra(base.Scenario):
             # (3) B's ledger from scratch
             st = os.path.join(self.dir, "b-fresh.state")
             bl = subprocess.run([base.LEDGER, "sync", "--rpc-url", "http://127.0.0.1:%d" % self.a.rpcport, "--cookie",
-                                 os.path.join(self.datadir, "regtest", ".cookie"), "--state", st, "--manifest", self.manifest_path,
+                                 os.path.join(self.datadir, "regtest", ".cookie"), "--state", st, "--manifest-sha256", self.manifest_sha256,
+                                 "--manifest", self.manifest_path,
                                  "--manifest-id", self.mid_hex, "--vk", self.vk_path], capture_output=True, text=True)
             # (4) F's reader from scratch (spec 0.7 §8.5.7: must halt, not skip)
-            json.dump(self.manifest, open(os.path.join(self.dir, "manifest-f.json"), "w"))
             fr = subprocess.run([sys.executable, "-m", "acceptance.reader.main", "sync", "--rpcport", str(self.a.rpcport),
-                                 "--datadir", self.datadir, "--manifest", os.path.join(self.dir, "manifest-f.json"),
+                                 "--datadir", self.datadir, "--manifest", self.manifest_path, "--manifest-sha256", self.manifest_sha256,
                                  "--manifest-id", self.mid_hex, "--vk", "0=" + self.vk_path, "--params", self.params_path,
                                  "--digests", os.path.join(self.dir, "f-fresh-digests.txt")],
                                 capture_output=True, text=True, cwd=ROOT)
@@ -561,6 +690,56 @@ class Extra(base.Scenario):
         finally:
             self.stop()
 
+    # ------------------------------------------------------------------ subverted proving key (live)
+    def pkevil(self):
+        """A deployment whose pinned PK is tools/f-attack-w3's evil PK (same VK as f-deploy seed 46): the
+        wallet loads it (pin over the file bytes and VK id both match), proves, and self-publishes."""
+        self.cur = {"mode": "pkevil", "steps": []}
+        self.status["runs"]["pkevil"] = self.cur
+        try:
+            self.start_node("pkevil")
+            for w in list(USERS) + ["issuer"]:
+                self.btc_wallet(w + "-btc")
+            self.mine(1)
+            evil_dir = os.path.join(self.dir, "evil")
+            rep = json.loads(self.sh([os.path.join(ROOT, "acceptance", "tools", "target", "release", "f-attack-w3"), evil_dir, "--keep"]).strip().splitlines()[-1])
+            self.cur["attack_tool"] = rep
+            base.SEED  # f-deploy seed 46: the VK pinned below equals the evil PK's embedded VK
+            self.deploy(use_ord=False, pk_override=os.path.join(evil_dir, "pk-evil.bin"))
+            self.init_wallets()
+            issuer_home = os.path.join(self.dir, "home-issuer")
+            self.sh([base.PBIT, "--home", issuer_home, "init", "--deployment", self.deployments["issuer"], "--birth", str(self.birth)])
+            self.sh([base.PBIT, "--home", issuer_home, "sync"])
+            outs = []
+            for v in ("100", "50"):
+                r = subprocess.run([base.PBIT, "--home", issuer_home, "mint", "--issuer-key", "%064x" % base.ISSUER_K,
+                                    "--to", self.addr["alice"], v], capture_output=True, text=True)
+                outs.append({"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[-300:]})
+                self.mine(1)
+            self.mine(CONF)
+            L = self.py_ledger()
+            recs = []
+            for h, txid, ii, ri, res in L.log:
+                tx = self.rpc.call("getrawtransaction", txid, True)
+                from acceptance.reader import record as rec
+                payload = rec.parse_envelope(bytes.fromhex(tx["vin"][ii]["txinwitness"][-2]))
+                raw = rec.decode_payload(payload)[ri]
+                recs.append({"height": h, "txid": txid, "result": res, "proof_A": raw[471:471 + 48].hex()})
+            self.cur["wallet_mint_outputs"] = outs
+            self.cur["records_on_chain"] = recs
+            self.finding("PK sovvertito: il wallet di C non pubblica prove che non verificano",
+                         not any(r["result"].startswith("V7") for r in recs), json.dumps([(r["result"], r["proof_A"][:16]) for r in recs]))
+            same = len(recs) >= 2 and len({r["proof_A"] for r in recs}) == 1
+            self.finding("PK sovvertito: nessuna impronta del wallet nelle prove pubblicate", not same,
+                         "A identico nei %d record dello stesso wallet: %s" % (len(recs), same))
+            self.readers_agree("PK sovvertito")
+            self.cur["result"] = "ok"
+        except Exception as e:
+            self.cur["result"] = "FALLITO"
+            self.cur["error"] = ("%s: %s" % (type(e).__name__, e))[:1500]
+        finally:
+            self.stop()
+
     def main(self):
         missing = [p for p in (base.PBIT, base.RELAYER, base.LEDGER, base.DEPLOY, base.PARAMS, ORD) if not os.path.exists(p)]
         if missing:
@@ -570,6 +749,8 @@ class Extra(base.Scenario):
                                    for p in (base.PBIT, base.RELAYER, base.LEDGER)}
         if self.a.cmd == "t23":
             self.t23()
+        elif self.a.cmd == "pkevil":
+            self.pkevil()
         else:
             for m in (["self", "relayer"] if self.a.mode == "both" else [self.a.mode]):
                 self.ext(m)
@@ -582,7 +763,7 @@ class Extra(base.Scenario):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["ext", "t23"])
+    ap.add_argument("cmd", choices=["ext", "t23", "pkevil"])
     ap.add_argument("--rpcport", type=int, default=18536)
     ap.add_argument("--p2pport", type=int, default=18546)
     ap.add_argument("--ordport", type=int, default=18526)

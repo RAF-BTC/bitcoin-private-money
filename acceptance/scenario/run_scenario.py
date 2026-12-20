@@ -115,9 +115,12 @@ class Scenario:
                               "name": "PBIT-TEST", "supply_cap": 21000000},
                     "network": "regtest", "poseidon_params_sha256": hashlib.sha256(open(PARAMS, "rb").read()).hexdigest(),
                     "protocol": "PBIT", "spec_sha256": hashlib.sha256(open(os.path.join(ROOT, "spec", "PBIT-v0.md"), "rb").read()).hexdigest(),
+                    # spec 0.10: ord ids of params and spec; synthetic here (not inscribed), real in run_extra ext (T21)
+                    "poseidon_params_inscription": hashlib.sha256(b"F synthetic params inscription").hexdigest() + "i0",
+                    "spec_inscription": hashlib.sha256(b"F synthetic spec inscription").hexdigest() + "i0",
                     "version": 0,
                     "vks": [{"index": 0, "system": "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1 (INSECURE single-party setup)",
-                             "vk_inscription": "", "vk_sha256": vk_id,
+                             "vk_inscription": hashlib.sha256(b"F synthetic vk inscription").hexdigest() + "i0", "vk_sha256": vk_id,
                              "pk_sha256": open(os.path.join(dep, "pk_sha256.txt")).read().strip()}]}
         text = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
         self.manifest_path = os.path.join(dep, "manifest.json")
@@ -126,7 +129,9 @@ class Scenario:
         self.mid_hex = mid.hex()
         self.manifest = manifest
         self.deployment = os.path.join(dep, "deployment.json")
+        self.manifest_sha256 = hashlib.sha256(text.encode()).hexdigest()
         json.dump({"network": "regtest", "manifest_path": self.manifest_path, "manifest_id": self.mid_hex,
+                   "manifest_sha256": self.manifest_sha256,
                    "vk_path": self.vk_path, "pk_path": self.pk_path, "rpc_url": "http://127.0.0.1:%d" % self.a.rpcport,
                    "cookie_file": os.path.join(self.datadir, "regtest", ".cookie"), "core_wallet": "scenario",
                    "feerate_sat_vb": 2.0}, open(self.deployment, "w"), indent=1)
@@ -156,14 +161,16 @@ class Scenario:
 
     # ------------------------------------------------------------------ readers
     def py_ledger(self):
-        cfg = Config(self.manifest, self.mid_hex, {0: open(self.vk_path, "rb").read()}, params_file=PARAMS)
+        cfg = Config(self.manifest, self.mid_hex, {0: open(self.vk_path, "rb").read()}, params_file=PARAMS,
+                     manifest_sha256=hashlib.sha256(open(self.manifest_path, "rb").read()).hexdigest())
         L = Ledger(cfg)
         sync_once(L, self.rpc, open(os.devnull, "w"), open(os.devnull, "w"), max(0, cfg.activation - cfg.window))
         return L
 
     def b_digests(self):
         args = [LEDGER, "sync", "--rpc-url", "http://127.0.0.1:%d" % self.a.rpcport,
-                "--cookie", os.path.join(self.datadir, "regtest", ".cookie"), "--state", self.b_state]
+                "--cookie", os.path.join(self.datadir, "regtest", ".cookie"), "--state", self.b_state,
+                "--manifest-sha256", hashlib.sha256(open(self.manifest_path, "rb").read()).hexdigest()]
         if not os.path.exists(self.b_state):
             args += ["--manifest", self.manifest_path, "--manifest-id", self.mid_hex, "--vk", self.vk_path]
         self.sh(args)

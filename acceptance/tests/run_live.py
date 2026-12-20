@@ -48,12 +48,17 @@ class Harness:
         self.manifest = {"activation_height": tip + 1, "anchor_window": 2016, "min_carrier_feerate": 1,
                          "asset": {"decimals": 0, "issuer_xonly": self.issuer_x.hex(), "name": "PBIT-TEST",
                                    "supply_cap": 21000000},
-                         "network": "regtest", "poseidon_params_sha256": PARAMS_SHA, "protocol": "PBIT", "spec_sha256": "",
+                         "network": "regtest", "poseidon_params_sha256": PARAMS_SHA, "protocol": "PBIT",
+                         "poseidon_params_inscription": h256("F synthetic params inscription").hex() + "i0",  # not inscribed here (T21 in run_extra)
+                         "spec_inscription": h256("F synthetic spec inscription").hex() + "i0",
+                         "spec_sha256": hashlib.sha256(open(os.path.join(ROOT, "spec", "PBIT-v0.md"), "rb").read()).hexdigest(),
                          "version": 0,
                          "vks": [{"index": 0, "system": "TEST-ONLY trapdoor VK (F)", "vk_sha256": self.vk_id.hex(),
-                                  "vk_inscription": "", "pk_sha256": hashlib.sha256(b"").hexdigest()}]}  # no PK exists for the trapdoor VK
+                                  "vk_inscription": h256("F synthetic vk inscription").hex() + "i0",
+                                  "pk_sha256": hashlib.sha256(b"").hexdigest()}]}  # no PK exists for the trapdoor VK
         self.manifest_id = h256("F test manifest").hex() + "i0"
         json.dump(self.manifest, open(os.path.join(OUT, "manifest.json"), "w"), sort_keys=True, separators=(",", ":"))
+        self.manifest_sha256 = hashlib.sha256(open(os.path.join(OUT, "manifest.json"), "rb").read()).hexdigest()
         open(os.path.join(OUT, "vk-test-trapdoor.bin"), "wb").write(self.vkb)
         self.cfg = Config(self.manifest, self.manifest_id, {0: self.vkb}, params_file=PARAMS)
         self.L = Ledger(self.cfg)

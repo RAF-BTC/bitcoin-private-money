@@ -45,7 +45,8 @@ class Cross(run_live.Harness):
 
 def b_sync(state, mid_hex, first=False):
     args = [BIN, "sync", "--rpc-url", "http://127.0.0.1:18506", "--cookie", os.path.join(ROOT, "acceptance", ".regtest-F", "regtest", ".cookie"),
-            "--state", state, "--verbose"]
+            "--state", state, "--verbose",
+            "--manifest-sha256", run_live.hashlib.sha256(open(os.path.join(OUT, "manifest.json"), "rb").read()).hexdigest()]
     if first:
         args += ["--manifest", os.path.join(OUT, "manifest.json"), "--manifest-id", mid_hex, "--vk", os.path.join(OUT, "vk-test-trapdoor.bin")]
     r = subprocess.run(args, capture_output=True, text=True, check=True)

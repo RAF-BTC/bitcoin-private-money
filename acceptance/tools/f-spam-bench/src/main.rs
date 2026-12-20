@@ -32,6 +32,8 @@ fn main() {
         let r = match mode {
             "ind" => items.iter().filter(|(p, pr)| !pbit_circuit::verify(&vk, p, pr)).count(),
             "bat" => if pbit_circuit::batch_verify(&vk, &[7u8; 32], &items) { 0 } else { k },
+            // k batches of ONE proof each: what a reader does on k one-record envelopes (spam layout)
+            "bat1" => items.iter().filter(|it| !pbit_circuit::batch_verify(&vk, &[7u8; 32], std::slice::from_ref(*it))).count(),
             _ => 0,
         };
         println!("{{\"mode\":\"{}\",\"k\":{},\"rejected\":{}}}", mode, k, r);

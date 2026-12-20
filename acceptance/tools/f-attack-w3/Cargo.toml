@@ -1,0 +1,21 @@
+[package]
+name = "f-attack-w3"
+version = "0.0.0"
+edition = "2021"
+publish = false
+# F, phase 11 (REVIEW-wave3 §4): a proving-key file that matches its pin and the VK id, but turns the
+# proof element A into a per-wallet fingerprint. Uses D's pbit-circuit and pbit-core read-only.
+
+[workspace]
+
+[dependencies]
+pbit-circuit = { path = "../../../crates/pbit-circuit" }
+pbit-core = { path = "../../../crates/pbit-core" }
+ark-bls12-381 = { version = "=0.6.0", features = ["curve"] }
+ark-ec = "=0.6.0"
+ark-ff = "=0.6.0"
+ark-serialize = "=0.6.0"
+ark-std = "=0.6.0"
+rand = "0.8"
+sha2 = "0.10"
+hex = "0.4"
