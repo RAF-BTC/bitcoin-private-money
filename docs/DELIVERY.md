@@ -22,7 +22,7 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 
 | Materiale | Stato | Dove |
 |---|---|---|
-| README con comandi ripetibili da ambiente pulito | da rieseguire da un clone pulito dopo la verifica finale (vedi in fondo) | `README.md`, `acceptance/README.md` |
+| README con comandi ripetibili da ambiente pulito | eseguito per build e test Rust (vedi in fondo); scenario regtest rieseguito da F | `README.md`, `acceptance/README.md` |
 | projects.csv | eseguito | `projects.csv`, più uno per ogni ruolo in `research/*/projects.csv` |
 | Fonti e query | eseguito | `research/*/sources.md`, `research/*/queries.md` |
 | decision.md | eseguito | `decision.md` |
@@ -30,7 +30,7 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 | Diagrammi | eseguito | `docs/ARCHITECTURE.md` |
 | Modello delle minacce | eseguito | `research/F-adversary/threat-model.md` |
 | Codice | eseguito | `crates/`, `acceptance/`, `transport/` |
-| Test | eseguito | `cargo test` (138 test unitari), test regtest di A, piano di accettazione di F |
+| Test | eseguito | `cargo test` (140 test unitari), test regtest di A, piano di accettazione di F |
 | Log | eseguito | `research/*/logs/`, `acceptance/logs/`, `infra/logs/` |
 | Vettori | eseguito | `vectors/`, `transport/vectors/` |
 | Misure CSV | eseguito; alcune voci sono modelli e lo dichiarano nella colonna `kind` | `benchmarks/results/` |
@@ -51,4 +51,13 @@ Aggiornato al 2026-12-20, spec DRAFT 0.11. "Un test superato non equivale a un a
 
 ## Rieseguire i comandi documentati
 
-Da completare dopo la verifica finale di F: clone pulito del repository, comandi del README, esito.
+Eseguito il 2026-12-20 alle 14:55 UTC dal coordinatore, su un clone nuovo del repository pubblico (commit `823d2eb`) con una directory di build vuota (macOS arm64, rustc 1.100.1). Log: `infra/logs/coordinator-clean-clone-20261220T1455Z.log`.
+
+| Comando del README | Esito |
+|---|---|
+| `cargo build --locked --release` | eseguito, nessun errore |
+| `cargo test --locked --release -p pbit-core -p pbit-circuit -p pbit-ledger -p pbit-btc -p pbit-relayer --lib` | eseguito: 7 + 25 + 35 + 29 + 14 test superati |
+| `cargo test --locked --release -p pbit-wallet --bins` | eseguito: 30 test superati |
+| Scenario a tre wallet su regtest (`acceptance/README.md`) | eseguito da F sullo stesso codice (REVIEW-wave4): 22/22 in entrambe le modalità |
+
+Non rieseguito da un clone pulito: i test su regtest di A e lo scenario, perché richiedono Bitcoin Core e ord installati. Sono documentati in `acceptance/README.md` e nei log di A e F.

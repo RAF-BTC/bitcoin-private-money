@@ -4,6 +4,8 @@ Research and a regtest prototype for private payments whose data lives entirely 
 
 **Status:** experimental. Runs on regtest only. The Groth16 setup is single-party and therefore insecure by construction. The circuit has not been audited. Do not use with real funds.
 
+Final independent review: [`research/F-adversary/REVIEW-wave4.md`](research/F-adversary/REVIEW-wave4.md). Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Delivery checklist: [`docs/DELIVERY.md`](docs/DELIVERY.md). Plain-language summary (Italian): [`docs/PLAIN-LANGUAGE.md`](docs/PLAIN-LANGUAGE.md).
+
 ## What was found
 
 | Question | Answer with Bitcoin Core v32.1 |
@@ -71,10 +73,11 @@ Regtest integration tests and the three-wallet scenario (Alice 100 → Bob 37 �
 ## Known limits
 
 - **Setup and audit.** Single-party Groth16 setup. No audit.
-- **Spending files.** Spending needs a 6.3 MB proving key that is not inscribed. A full restore needs an archival node, because pruned nodes and BIP 158 filters do not keep the data.
+- **Spending files.** Spending needs a 6.3 MB proving key that is not inscribed. The wallet checks it against the pinned verifying key at load time and verifies every proof it builds before publishing. A full restore needs an archival node, because pruned nodes and BIP 158 filters do not keep the data.
 - **Privacy at the edges.** Deposits, withdrawals and the payer of a self-published record stay visible. In simulation, linkage drops to about 5–13% with 1,000 users and the recommended wallet rules. Below about 100 users it stays above 15%.
 - **Malicious senders.** A sender can still publish a note the recipient cannot decrypt. Encryption verified in the proof (E2) fixes this; it is reviewed and planned for v0.2 (`research/D-crypto/relation-draft.md` §12).
-- **Spam.** The cost of spam versus client CPU is close to the threshold set in the threat model.
+- **Spam.** In the worst case, checking spam costs a reader 7.1 µs of CPU per vB on one thread and 7.8–8.4 µs/vB on four, against a threshold of 10. That was measured on a single machine.
+- **Not measured.** Network-level and timing correlation, the real anonymity set, verification on slow hardware.
 
 ## License
 

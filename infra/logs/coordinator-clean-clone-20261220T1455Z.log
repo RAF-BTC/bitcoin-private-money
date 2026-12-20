@@ -1,0 +1,19 @@
+# Fresh clone of https://github.com/RAF-BTC/bitcoin-private-money at 823d2eb, new target directory, README commands.
+2026-12-20T14:55:45Z
+Darwin arm64
+rustc 1.100.1 (20ddd0171 2026-11-25)
+   Compiling pbit-wallet v0.0.1 (<clone>/crates/pbit-wallet)
+    Finished `release` profile [optimized] target(s) in 29.67s
+     Running unittests src/lib.rs (<target>/release/build/pbit-btc/952095838b3c01c4/out/pbit_btc-952095838b3c01c4)
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs (<target>/release/build/pbit-circuit/dabfddcb3eecb9af/out/pbit_circuit-dabfddcb3eecb9af)
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.02s
+     Running unittests src/lib.rs (<target>/release/build/pbit-core/4475bf931672869b/out/pbit_core-4475bf931672869b)
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+     Running unittests src/lib.rs (<target>/release/build/pbit-ledger/ed900d7c48e4edcb/out/pbit_ledger-ed900d7c48e4edcb)
+test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+     Running unittests src/lib.rs (<target>/release/build/pbit-relayer/bbc4ebdd68ce5b98/out/pbit_relayer-bbc4ebdd68ce5b98)
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.40s
+     Running unittests src/main.rs (<target>/release/build/pbit-wallet/1cc67a3dd764e202/out/pbit-1cc67a3dd764e202)
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.56s
+2026-12-20T14:56:43Z
