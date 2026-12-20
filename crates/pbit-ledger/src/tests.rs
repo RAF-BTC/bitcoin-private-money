@@ -13,14 +13,16 @@ use pbit_core::encryption::CT_LEN;
 use pbit_core::field::fr_from_u64;
 use pbit_core::manifest::{AssetInfo, VkEntry};
 use pbit_core::record::{encode_payload, EXPIRY_NONE, PROOF_LEN};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-const W: u32 = 6; // anchor window used by the tests
+const W: u32 = 2016; // anchor window fixed by v0 (spec §9)
 const CAP: u64 = 1000;
 
 #[derive(Clone, Default)]
 struct RegistryVerifier {
     valid: Arc<Mutex<HashSet<Vec<u8>>>>,
+    calls: Arc<AtomicUsize>,
 }
 
 fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
@@ -34,6 +36,7 @@ fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
 
 impl ProofVerifier for RegistryVerifier {
     fn batch_verify(&self, vk_index: u8, _txid: &[u8; 32], items: &[verify::Item]) -> bool {
+        self.calls.fetch_add(1, Ordering::Relaxed);
         let v = self.valid.lock().unwrap();
         items
             .iter()
@@ -1009,4 +1012,69 @@ fn burn_with_zero_public_value_is_rejected() {
     assert_eq!(rejected(&rep), vec![Reject::ZeroPublicValue]);
     assert_eq!(e.l.burned(), 0);
     assert!(!e.l.is_spent(&fr_from_u64(10)));
+}
+
+/// Spec §8.5.11: a verdict computed ahead of the sequential pass is reused only for the same batch.
+/// Here an earlier envelope spends a nullifier (the batch of the next envelope shrinks) and a MINT
+/// raises the supply for a later BURN (a batch appears that did not exist ahead).
+fn block_with_intra_block_dependencies(e: &mut Env) -> BlockReport {
+    let a = e.prev();
+    let first = e.record(Kind::Transfer, [10, 11], 0, a, true);
+    let conflict = e.record(Kind::Transfer, [10, 12], 0, a, false);
+    let honest = e.record(Kind::Transfer, [20, 21], 0, a, true);
+    let mint = e.record(Kind::Mint, [30, 31], 100, a, true);
+    let burn = e.record(Kind::Burn, [40, 41], 550, a, true);
+    e.mine(vec![
+        tx(1, &[&first]),
+        tx(2, &[&conflict, &honest]),
+        tx(3, &[&mint]),
+        tx(4, &[&burn]),
+    ])
+}
+
+#[test]
+fn verdicts_computed_ahead_are_reused_only_for_the_same_batch() {
+    let mut e = funded(); // supply 500
+    e.l.set_verify_threads(4);
+    let before = e.reg.calls.load(Ordering::Relaxed);
+    let rep = block_with_intra_block_dependencies(&mut e);
+    // the invalid proof of `conflict` voids the batch computed ahead for its envelope, not `honest`
+    assert_eq!(rejected(&rep), vec![Reject::NullifierSpent]);
+    assert_eq!(rep.accepted.len(), 4);
+    assert_eq!((e.l.minted(), e.l.burned()), (600, 550));
+    // ahead: first, {conflict, honest}, mint (the burn exceeds the supply before the block);
+    // sequential pass: {honest} and {burn}
+    assert_eq!(e.reg.calls.load(Ordering::Relaxed) - before, 5);
+}
+
+#[test]
+fn verification_threads_do_not_change_the_result() {
+    let mut e = funded();
+    let mut reports = vec![];
+    reports.push(block_with_intra_block_dependencies(&mut e));
+    let a = e.prev();
+    let recs: Vec<Record> = (0..9)
+        .map(|i| e.record(Kind::Transfer, [100 + 2 * i, 101 + 2 * i], 0, a, i % 3 != 1))
+        .collect();
+    let txs = (0..3u32)
+        .map(|t| {
+            let envs: Vec<Vec<Vec<u8>>> = (0..3)
+                .map(|k| vec![recs[(3 * t + k) as usize].encode()])
+                .collect();
+            carrier(t + 1, &envs, 1000, 500)
+        })
+        .collect();
+    reports.push(e.mine(txs));
+    for threads in [1, 2, 8] {
+        let mut l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(e.reg.clone())).unwrap();
+        l.set_verify_threads(threads);
+        let sync = l.sync_from(&e.chain).unwrap();
+        assert_eq!(
+            sync.blocks[sync.blocks.len() - 2..],
+            reports[..],
+            "{threads}"
+        );
+        assert_eq!(l.digests(), e.l.digests(), "{threads}");
+    }
+    assert_eq!(rejected(&reports[1]), vec![Reject::BatchProof; 3]);
 }

@@ -1,8 +1,12 @@
 //! pbit-ledger — deterministic PrivateBIT v0 ledger (spec/PBIT-v0.md §8). Owner: B.
 //!
 //! Rules: V-1 fee floor of the carrier transaction, then per record V0–V6 against a state staged per
-//! carrier transaction (a failing record is dropped alone), then V7 as one all-or-nothing batch per
-//! transaction, then V8 commit. Reorgs roll back to the fork point with a per-block undo log.
+//! envelope (a failing record is dropped alone), then V7 as one all-or-nothing batch per envelope,
+//! then V8 commit. Reorgs roll back to the fork point with a per-block undo log.
+//!
+//! Proofs (spec §8.5.11): the batches of a block are verified ahead of the sequential pass, in
+//! parallel across envelopes and on one thread per envelope; the sequential pass reuses a verdict
+//! only for the exact batch it was computed for.
 pub mod chain;
 pub mod verify;
 
@@ -22,6 +26,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// `(txid, input_index, record_index)` (spec §7.1). `index == u32::MAX` names a whole envelope whose
 /// payload framing could not be decoded.
@@ -62,11 +67,11 @@ pub enum Reject {
     MintCap,
     /// V5: v_pub_out > S = minted − burned.
     BurnExceedsSupply,
-    /// V7: the batch of this carrier transaction did not verify.
+    /// V7: the batch of this envelope did not verify.
     BatchProof,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct BlockReport {
     pub height: u32,
     pub accepted: Vec<RecordId>,
@@ -128,11 +133,35 @@ struct BlockMeta {
     undo: Undo,
 }
 
-/// A record that passed V0–V6, waiting for the batch proof check of its carrier transaction.
+/// A record that passed V0–V6, waiting for the batch proof check of its envelope.
 struct Checked {
     id: RecordId,
     record: Record,
     public: [Fr; 10],
+}
+
+/// The records of one envelope (one carrier input) after framing, in payload order.
+struct Envelope {
+    txid: Txid,
+    records: Vec<(RecordId, Vec<u8>)>,
+}
+
+/// A carrier transaction after framing, V-1 and V0: rejections in report order, then the envelopes
+/// that go on to V1–V8.
+#[derive(Default)]
+struct TxPlan {
+    rejected: Vec<(RecordId, Reject)>,
+    envelopes: Vec<Envelope>,
+}
+
+/// V7 batches of one envelope, one per vk_index in increasing order.
+type Batches = Vec<(u8, Vec<verify::Item>)>;
+
+/// Verdict computed ahead of the sequential pass for the batches the envelope would have if it were
+/// the first one of the block.
+struct Verdict {
+    batches: Batches,
+    ok: bool,
 }
 
 #[derive(Default)]
@@ -150,6 +179,7 @@ pub struct Ledger {
     vk_ids: Vec<[u8; 32]>,
     issuer: XOnlyPublicKey,
     verifier: Box<dyn ProofVerifier>,
+    verify_threads: usize,
     secp: Secp256k1<VerifyOnly>,
     tree: Tree,
     nullifiers: BTreeSet<[u8; 32]>,
@@ -260,12 +290,10 @@ impl Ledger {
         if manifest.protocol != "PBIT" || manifest.version != 0 {
             return Err(m("protocol PBIT version 0 expected"));
         }
+        // §9: formats and the fixed v0 parameters, including supply_cap <= 2^63 (§8.5.6)
         manifest
             .validate()
             .map_err(|e| LedgerError::Manifest(e.to_string()))?;
-        if manifest.asset.supply_cap > 1u64 << 63 {
-            return Err(m("supply_cap must be <= 2^63 (spec 0.7 §8.5.6)"));
-        }
         if manifest.vks.len() != verifier.num_vks() {
             return Err(m("number of verifying keys differs from the manifest"));
         }
@@ -293,6 +321,7 @@ impl Ledger {
             vk_ids,
             issuer,
             verifier,
+            verify_threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
             secp: Secp256k1::verification_only(),
             tree: Tree::new(),
             nullifiers: BTreeSet::new(),
@@ -301,6 +330,12 @@ impl Ledger {
             blocks: Vec::new(),
             records: Vec::new(),
         })
+    }
+
+    /// Number of threads that verify the proofs of a block, one envelope at a time each (spec
+    /// §8.5.11). Default: the available parallelism. The result does not depend on it.
+    pub fn set_verify_threads(&mut self, n: usize) {
+        self.verify_threads = n.max(1);
     }
 
     /// First height the ledger tracks: activation − 1, so that a record in the activation block can
@@ -460,8 +495,14 @@ impl Ledger {
         };
         let mut txs: Vec<&CarrierTx> = b.txs.iter().collect();
         txs.sort_by_key(|t| t.index_in_block);
-        for ctx in txs {
-            self.apply_tx(b.height, ctx, &mut report, &mut undo);
+        let plans: Vec<TxPlan> = txs.iter().map(|t| self.frame_tx(b.height, t)).collect();
+        let mut verdicts = self.preverify(b.height, &plans).into_iter();
+        for plan in plans {
+            report.rejected.extend(plan.rejected);
+            for env in plan.envelopes {
+                let pre = verdicts.next().expect("one verdict slot per envelope");
+                self.apply_envelope(b.height, env, pre, &mut report, &mut undo);
+            }
         }
         let inserted = undo.nfs_added.iter().map(|x| hex32(x)).collect();
         let nf_acc = self.next_nf_acc(b.height, inserted);
@@ -481,129 +522,183 @@ impl Ledger {
         Ok(report)
     }
 
-    fn apply_tx(
+    /// §7.1 framing per envelope (a framing error voids only that envelope, §8.5.2), then V-1 and V0
+    /// for the whole carrier transaction. Reads no ledger state besides the manifest.
+    fn frame_tx(&self, height: u32, ctx: &CarrierTx) -> TxPlan {
+        let mut plan = TxPlan::default();
+        let txid = ctx.tx.compute_txid();
+        // spec 0.7 §7.1: taproot script-path inputs only
+        for (input, payload) in extract_envelopes(&ctx.tx, &ctx.prevouts) {
+            let id = |index| RecordId { txid, input, index };
+            match decode_payload(&payload) {
+                Ok(recs) => plan.envelopes.push(Envelope {
+                    txid,
+                    records: recs
+                        .into_iter()
+                        .enumerate()
+                        .map(|(k, r)| (id(k as u32), r))
+                        .collect(),
+                }),
+                Err(e) => plan
+                    .rejected
+                    .push((id(u32::MAX), Reject::Framing(e.to_string()))),
+            }
+        }
+        // V-1: fee floor of the carrier, before decoding any record; then V0
+        let reject = if (ctx.fee_sat as u128)
+            < self.manifest.min_carrier_feerate as u128 * ctx.vsize as u128
+        {
+            Some(Reject::FeeFloor)
+        } else {
+            self.check_active(height).err()
+        };
+        if let Some(r) = reject {
+            let ids = plan.envelopes.drain(..).flat_map(|e| e.records);
+            plan.rejected.extend(ids.map(|(id, _)| (id, r.clone())));
+        }
+        plan
+    }
+
+    /// V1–V6 for the records of one envelope, each on top of the state plus the records of the same
+    /// envelope that passed before it.
+    fn stage(
+        &self,
+        height: u32,
+        records: &[(RecordId, Vec<u8>)],
+    ) -> (Staged, Vec<(RecordId, Reject)>) {
+        let mut staged = Staged::default();
+        let mut rejected = Vec::new();
+        for (id, bytes) in records {
+            match self.check_cheap(height, bytes, &staged) {
+                Ok((record, public)) => {
+                    staged.nfs.insert(fr_to_le(&record.nf[0]));
+                    staged.nfs.insert(fr_to_le(&record.nf[1]));
+                    staged.minted += record.v_pub_in as u128;
+                    staged.burned += record.v_pub_out as u128;
+                    staged.items.push(Checked {
+                        id: *id,
+                        record,
+                        public,
+                    });
+                }
+                Err(rej) => rejected.push((*id, rej)),
+            }
+        }
+        (staged, rejected)
+    }
+
+    fn batches(staged: &Staged) -> Batches {
+        let mut vk_indices: Vec<u8> = staged.items.iter().map(|c| c.record.vk_index).collect();
+        vk_indices.sort_unstable();
+        vk_indices.dedup();
+        vk_indices
+            .into_iter()
+            .map(|vi| {
+                let items = staged.items.iter().filter(|c| c.record.vk_index == vi);
+                (vi, items.map(|c| (c.public, c.record.proof)).collect())
+            })
+            .collect()
+    }
+
+    /// V7 (deterministic batch weights seeded by the carrier txid).
+    fn verify_batches(&self, txid: &Txid, batches: &Batches) -> bool {
+        let txid = txid.to_byte_array();
+        batches
+            .iter()
+            .all(|(vi, items)| self.verifier.batch_verify(*vi, &txid, items))
+    }
+
+    /// Verdicts for every envelope of the block, in order, computed against the state before the
+    /// block. Workers take whole envelopes, so the proofs of one envelope stay on one thread.
+    fn preverify(&self, height: u32, plans: &[TxPlan]) -> Vec<Option<Verdict>> {
+        let envs: Vec<&Envelope> = plans.iter().flat_map(|p| &p.envelopes).collect();
+        let job = |e: &Envelope| {
+            let batches = Self::batches(&self.stage(height, &e.records).0);
+            (!batches.is_empty()).then(|| Verdict {
+                ok: self.verify_batches(&e.txid, &batches),
+                batches,
+            })
+        };
+        let threads = self.verify_threads.min(envs.len());
+        if threads <= 1 {
+            return envs.into_iter().map(job).collect();
+        }
+        let next = AtomicUsize::new(0);
+        let mut out: Vec<Option<Verdict>> = envs.iter().map(|_| None).collect();
+        std::thread::scope(|s| {
+            let workers: Vec<_> = (0..threads)
+                .map(|_| {
+                    s.spawn(|| {
+                        let mut done = Vec::new();
+                        loop {
+                            let i = next.fetch_add(1, Ordering::Relaxed);
+                            let Some(e) = envs.get(i) else { break done };
+                            done.push((i, job(e)));
+                        }
+                    })
+                })
+                .collect();
+            for w in workers {
+                for (i, v) in w.join().expect("verification thread panicked") {
+                    out[i] = v;
+                }
+            }
+        });
+        out
+    }
+
+    /// V1–V8 for one envelope against the live state (spec §8.2.3: the all-or-nothing unit is the
+    /// envelope; it is staged on top of the envelopes already committed in this block).
+    fn apply_envelope(
         &mut self,
         height: u32,
-        ctx: &CarrierTx,
+        env: Envelope,
+        pre: Option<Verdict>,
         report: &mut BlockReport,
         undo: &mut Undo,
     ) {
-        let envelopes = extract_envelopes(&ctx.tx, &ctx.prevouts); // spec 0.7 §7.1: taproot script-path inputs only
-        if envelopes.is_empty() {
+        let (staged, rejected) = self.stage(height, &env.records);
+        report.rejected.extend(rejected);
+        if staged.items.is_empty() {
             return;
         }
-        let txid = ctx.tx.compute_txid();
-        // §7.1 framing per envelope; a framing error voids only that envelope (§8.5.2)
-        let mut envs: Vec<Vec<(RecordId, Vec<u8>)>> = Vec::new();
-        for (input, payload) in envelopes {
-            match decode_payload(&payload) {
-                Ok(recs) => envs.push(
-                    recs.into_iter()
-                        .enumerate()
-                        .map(|(k, r)| {
-                            (
-                                RecordId {
-                                    txid,
-                                    input,
-                                    index: k as u32,
-                                },
-                                r,
-                            )
-                        })
-                        .collect(),
-                ),
-                Err(e) => report.rejected.push((
-                    RecordId {
-                        txid,
-                        input,
-                        index: u32::MAX,
-                    },
-                    Reject::Framing(e.to_string()),
-                )),
-            }
-        }
-        // V-1: fee floor of the carrier, before decoding any record
-        if (ctx.fee_sat as u128) < self.manifest.min_carrier_feerate as u128 * ctx.vsize as u128 {
-            report.rejected.extend(
-                envs.into_iter()
-                    .flatten()
-                    .map(|(id, _)| (id, Reject::FeeFloor)),
-            );
+        let batches = Self::batches(&staged);
+        // an earlier envelope of the block can change which records pass V4/V5; the verdict computed
+        // ahead holds only for the same batches
+        let ok = match pre {
+            Some(v) if v.batches == batches => v.ok,
+            _ => self.verify_batches(&env.txid, &batches),
+        };
+        if !ok {
+            report
+                .rejected
+                .extend(staged.items.into_iter().map(|c| (c.id, Reject::BatchProof)));
             return;
         }
-        // V0
-        if self.check_active(height).is_err() {
-            report.rejected.extend(
-                envs.into_iter()
-                    .flatten()
-                    .map(|(id, _)| (id, Reject::NotActive)),
-            );
-            return;
-        }
-        // Spec 0.7 §8.2.3: the all-or-nothing unit is the envelope (one input). Each envelope is staged
-        // on top of the state that already contains the committed envelopes of this transaction.
-        for items in envs {
-            let mut staged = Staged::default();
-            for (id, bytes) in items {
-                match self.check_cheap(height, &bytes, &staged) {
-                    Ok((record, public)) => {
-                        staged.nfs.insert(fr_to_le(&record.nf[0]));
-                        staged.nfs.insert(fr_to_le(&record.nf[1]));
-                        staged.minted += record.v_pub_in as u128;
-                        staged.burned += record.v_pub_out as u128;
-                        staged.items.push(Checked { id, record, public });
-                    }
-                    Err(rej) => report.rejected.push((id, rej)),
-                }
+        // V8: commit this envelope
+        for c in staged.items {
+            for nf in &c.record.nf {
+                let k = fr_to_le(nf);
+                self.nullifiers.insert(k);
+                undo.nfs_added.push(hex::encode(k));
             }
-            if staged.items.is_empty() {
-                continue;
-            }
-            // V7: one batch per envelope (deterministic weights seeded by the carrier txid)
-            let mut vk_indices: Vec<u8> = staged.items.iter().map(|c| c.record.vk_index).collect();
-            vk_indices.sort_unstable();
-            vk_indices.dedup();
-            let ok = vk_indices.into_iter().all(|vi| {
-                let batch: Vec<verify::Item> = staged
-                    .items
-                    .iter()
-                    .filter(|c| c.record.vk_index == vi)
-                    .map(|c| (c.public, c.record.proof))
-                    .collect();
-                self.verifier
-                    .batch_verify(vi, &txid.to_byte_array(), &batch)
+            let cm_positions = [
+                self.tree.append(c.record.cm[0]),
+                self.tree.append(c.record.cm[1]),
+                self.tree.append(c.record.cm[2]),
+            ];
+            // bounded by supply_cap <= 2^63 (checked in V5), so no u64 overflow
+            self.minted += c.record.v_pub_in;
+            self.burned += c.record.v_pub_out;
+            report.accepted.push(c.id);
+            self.records.push(AppliedRecord {
+                height,
+                txid: c.id.txid,
+                input: c.id.input,
+                index: c.id.index,
+                record: c.record,
+                cm_positions,
             });
-            if !ok {
-                report
-                    .rejected
-                    .extend(staged.items.into_iter().map(|c| (c.id, Reject::BatchProof)));
-                continue;
-            }
-            // V8: commit this envelope
-            for c in staged.items {
-                for nf in &c.record.nf {
-                    let k = fr_to_le(nf);
-                    self.nullifiers.insert(k);
-                    undo.nfs_added.push(hex::encode(k));
-                }
-                let cm_positions = [
-                    self.tree.append(c.record.cm[0]),
-                    self.tree.append(c.record.cm[1]),
-                    self.tree.append(c.record.cm[2]),
-                ];
-                // bounded by supply_cap <= 2^63 (checked in V5), so no u64 overflow
-                self.minted += c.record.v_pub_in;
-                self.burned += c.record.v_pub_out;
-                report.accepted.push(c.id);
-                self.records.push(AppliedRecord {
-                    height,
-                    txid: c.id.txid,
-                    input: c.id.input,
-                    index: c.id.index,
-                    record: c.record,
-                    cm_positions,
-                });
-            }
         }
     }
 
@@ -628,7 +723,7 @@ impl Ledger {
             .map(|(_, public)| public)
     }
 
-    /// V1–V6 for one record. `staged` holds the records of the same carrier transaction that passed.
+    /// V1–V6 for one record. `staged` holds the records of the same envelope that passed.
     fn check_cheap(
         &self,
         height: u32,

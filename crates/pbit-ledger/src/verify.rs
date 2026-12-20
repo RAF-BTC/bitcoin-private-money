@@ -5,7 +5,8 @@ use pbit_circuit::VerifyingKey;
 /// One proof to check: public inputs in circuit order and the 192 proof bytes.
 pub type Item = ([Fr; 10], [u8; 192]);
 
-pub trait ProofVerifier {
+/// `Send + Sync`: the ledger verifies the envelopes of a block on several threads (spec §8.5.11).
+pub trait ProofVerifier: Send + Sync {
     /// True iff every item verifies under verifying key `vk_index`. Unknown index → false.
     /// `txid` is the carrier transaction id in internal byte order (it seeds the deterministic batch
     /// weights of `pbit_circuit::batch_verify`).

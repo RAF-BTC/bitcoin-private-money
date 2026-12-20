@@ -36,6 +36,10 @@ enum Cmd {
         /// Compressed verifying keys, in manifest index order (first run only).
         #[arg(long = "vk")]
         vks: Vec<PathBuf>,
+        /// Proof verification threads; each verifies whole envelopes (spec §8.5.11). Default: the
+        /// available parallelism.
+        #[arg(long)]
+        threads: Option<usize>,
         /// Print one line per applied block (height, hash, digest, accepted, rejected).
         #[arg(long)]
         verbose: bool,
@@ -64,6 +68,7 @@ fn main() -> Result<()> {
             manifest,
             manifest_id,
             vks,
+            threads,
             verbose,
         } => {
             let pin: [u8; 32] = hex::decode(manifest_sha256.trim())?
@@ -89,6 +94,9 @@ fn main() -> Result<()> {
                     .collect::<Result<Vec<_>>>()?;
                 Ledger::try_new_pinned(text, &pin, mid, vks)?
             };
+            if let Some(n) = threads {
+                l.set_verify_threads(n);
+            }
             let rep = l.sync(&rpc)?;
             l.save(&state)?;
             if verbose {
