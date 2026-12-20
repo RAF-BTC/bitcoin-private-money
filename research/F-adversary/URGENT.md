@@ -116,3 +116,22 @@ Stato delle voci 15–21:
 - **28 chiuso.** Messaggio e `crates/pbit-wallet/README.md`.
 
 29. **A (bassa): il relayer non controlla nel mempool i nullifier delle portanti altrui** [REPL T14e]. Bob pubblica Z e subito dopo il relayer 1 pubblica lo stesso record: la portante del relayer diventa `V4_NF_SPENT`, con una fee pagata per nulla. Il wallet di C fa già questo controllo (`mempool_carrier`).
+
+## Quinta ondata, fase 1: verificatore Halo 2 (2026-12-20, spec DRAFT 0.12; dettagli in `REPORT-wave5-verifier.md`)
+
+Nessuna scoperta bloccante. Due dubbi sulla spec.
+
+30. **Coordinatore (spec §8.5.4 e §9), D: il testo "pinned" non permette di riconoscere una chiave sbagliata** [REPL `acceptance/vectors/halo2/alt.json`, test `test_other_circuits_are_read_from_their_text`].
+    - La chiave del circuito senza il controllo di intervallo sugli output (mutante C6 di D2) ha un testo identico a quello vero per i primi 50.682 byte su 55.992: moduli, dominio, gate, query, permutazione, lookup. Differisce in 7 impegni su 38 (colonne fisse 13 e 14; permutazione 0, 1, 3, 4, 6).
+    - Con quella chiave la prova che trasforma 100 in 200 + (p − 100) è accettata, da Rust e dal verificatore Python; con la chiave vera è rifiutata da entrambi.
+    - Chi parte dalla sola catena verifica le prove, ma non può controllare che la chiave sia R_transfer: serve il sorgente del circuito, che non è né iscritto né fissato da un hash. Non è un peggioramento rispetto a Groth16.
+    - **Proposta:** precisare §8.5.4 e §9 ("No artifact stays off-chain"); fissare nel manifest l'hash del sorgente del circuito e del `Cargo.lock`, o iscriverli (già D2 R6).
+31. **B, coordinatore (spec V7): il numero di input pubblici non sta nella chiave** [REPL `alt.json` `instance_length`, test `test_number_of_public_inputs_is_not_in_the_key`].
+    - halo2 impegna la colonna dell'istanza come polinomio: la prova di tx1 con 11 input, l'undicesimo a 0, è accettata da `verify_proof`; con l'undicesimo a 1 è rifiutata.
+    - Il lettore Python rifiuta ogni lista che non abbia esattamente 10 elementi (`verify_transfer`).
+    - **B:** chiamare il verificatore sempre con 10 input. **Coordinatore:** scriverlo in V7.
+
+Esiti verificati [REPL]:
+- le costanti Poseidon rigenerate con il Grain LFSR sono uguali a quelle di `halo2_poseidon` 0.2.1 e a `params/poseidon-pallas-p128pow5t3-v0.json`: l'obbligo di §2.1 è chiuso;
+- test differenziale contro il verificatore Rust: 2.251 casi, 2.227 verdetti uguali; le 24 differenze sono i byte in coda (D2 URGENT 1);
+- i 26 casi di D in `vectors/halo2/proofs.json` danno i verdetti attesi.

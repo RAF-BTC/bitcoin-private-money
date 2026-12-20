@@ -1,0 +1,193 @@
+{
+ "differential": {
+  "agree": 2227,
+  "cases": 2251,
+  "disagree": {
+   "trailing: rust accept, python reject": 24
+  },
+  "rust_verdicts": {
+   "accept": 37,
+   "reject": 2214
+  },
+  "unexpected": {}
+ },
+ "groups": [
+  {
+   "cases": 3,
+   "expected": "accept",
+   "group": "valid proofs of the scenario (tx0, tx1, tx2)",
+   "passed": 3
+  },
+  {
+   "cases": 9,
+   "expected": "accept",
+   "group": "further valid proofs of the same statements",
+   "passed": 9
+  },
+  {
+   "cases": 1,
+   "expected": "accept",
+   "group": "other true statements proved by the real prover",
+   "passed": 1
+  },
+  {
+   "cases": 11,
+   "expected": "reject",
+   "group": "false statements proved by the real prover (one constraint broken)",
+   "passed": 11
+  },
+  {
+   "cases": 30,
+   "expected": "reject",
+   "group": "one public input + 1 (10 inputs x 3 proofs)",
+   "passed": 30
+  },
+  {
+   "cases": 27,
+   "expected": "reject",
+   "group": "one public input replaced (0, p-1, its neighbour)",
+   "passed": 27
+  },
+  {
+   "cases": 6,
+   "expected": "reject",
+   "group": "proof with the public inputs of another transaction",
+   "passed": 6
+  },
+  {
+   "cases": 528,
+   "expected": "reject",
+   "group": "one bit flipped (4 positions in each of the 132 items)",
+   "passed": 528
+  },
+  {
+   "cases": 100,
+   "expected": "reject",
+   "group": "2 to 8 bits flipped",
+   "passed": 100
+  },
+  {
+   "cases": 300,
+   "expected": "reject",
+   "group": "one byte replaced",
+   "passed": 300
+  },
+  {
+   "cases": 200,
+   "expected": "reject",
+   "group": "splice of two valid proofs",
+   "passed": 200
+  },
+  {
+   "cases": 24,
+   "expected": "reject (proof length)",
+   "group": "truncated proof",
+   "passed": 24
+  },
+  {
+   "cases": 24,
+   "expected": "reject (proof length)",
+   "group": "trailing bytes after a valid proof",
+   "passed": 24
+  },
+  {
+   "cases": 3,
+   "expected": "reject (proof length)",
+   "group": "trailing bytes after an invalid proof",
+   "passed": 3
+  },
+  {
+   "cases": 86,
+   "expected": "reject (scalar: non-canonical)",
+   "group": "scalar replaced by scalar + p",
+   "passed": 86
+  },
+  {
+   "cases": 86,
+   "expected": "reject (scalar: non-canonical)",
+   "group": "scalar replaced by scalar + q",
+   "passed": 86
+  },
+  {
+   "cases": 46,
+   "expected": "reject (point: non-canonical)",
+   "group": "point: x replaced by x + q",
+   "passed": 46
+  },
+  {
+   "cases": 46,
+   "expected": "reject (point: )",
+   "group": "point: x replaced by x + p",
+   "passed": 46
+  },
+  {
+   "cases": 46,
+   "expected": "reject (point at infinity)",
+   "group": "point replaced by the encoding of the point at infinity",
+   "passed": 46
+  },
+  {
+   "cases": 86,
+   "expected": "reject",
+   "group": "scalar replaced by zero",
+   "passed": 86
+  },
+  {
+   "cases": 132,
+   "expected": "reject",
+   "group": "item replaced by another item of the same proof",
+   "passed": 132
+  },
+  {
+   "cases": 132,
+   "expected": "reject",
+   "group": "item replaced by the same item of another proof",
+   "passed": 132
+  },
+  {
+   "cases": 190,
+   "expected": "reject",
+   "group": "item replaced by a boundary encoding (moduli, 2^255, all ones, ...)",
+   "passed": 190
+  },
+  {
+   "cases": 132,
+   "expected": "reject",
+   "group": "item replaced by a generator (G_0, W, U)",
+   "passed": 132
+  },
+  {
+   "cases": 3,
+   "expected": "reject",
+   "group": "proof made of one repeated byte",
+   "passed": 3
+  }
+ ],
+ "jobs": 10,
+ "mutants_wall_s": 52.2,
+ "params_load_s": 0.004,
+ "python": "3.9.6",
+ "python_reasons": {
+  "final check failed": 1312,
+  "ok": 13,
+  "point at infinity": 47,
+  "point: non-canonical x (>= q)": 122,
+  "point: x": 240,
+  "proof length": 51,
+  "scalar: non-canonical (>= p)": 466
+ },
+ "result": "PASS",
+ "timing_single_thread": {
+  "invalid_median_s": 0.2141,
+  "samples_invalid": 5,
+  "samples_valid": 15,
+  "valid_max_s": 0.2407,
+  "valid_median_s": 0.2197
+ },
+ "unit_tests": {
+  "errors": 0,
+  "failures": 0,
+  "run": 29
+ },
+ "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd"
+}

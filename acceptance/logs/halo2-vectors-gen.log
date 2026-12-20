@@ -1,0 +1,6 @@
+vk-pinned.txt: 55992 bytes, vk_id 7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
+tx0: proof 4224 bytes
+tx1: proof 4224 bytes
+tx2: proof 4224 bytes
+mutants.json: 2251 cases, rust accepts 37, panics 0
+poseidon.json, params-check.json, alt.json written

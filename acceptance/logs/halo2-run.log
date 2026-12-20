@@ -1,0 +1,37 @@
+.............................
+----------------------------------------------------------------------
+Ran 29 tests in 27.380s
+
+OK
+
+valid proofs of the scenario (tx0, tx1, tx2)                      3/3    accept
+further valid proofs of the same statements                       9/9    accept
+other true statements proved by the real prover                   1/1    accept
+false statements proved by the real prover (one constraint broken)   11/11   reject
+one public input + 1 (10 inputs x 3 proofs)                      30/30   reject
+one public input replaced (0, p-1, its neighbour)                27/27   reject
+proof with the public inputs of another transaction               6/6    reject
+one bit flipped (4 positions in each of the 132 items)          528/528  reject
+2 to 8 bits flipped                                             100/100  reject
+one byte replaced                                               300/300  reject
+splice of two valid proofs                                      200/200  reject
+truncated proof                                                  24/24   reject (proof length)
+trailing bytes after a valid proof                               24/24   reject (proof length)
+trailing bytes after an invalid proof                             3/3    reject (proof length)
+scalar replaced by scalar + p                                    86/86   reject (scalar: non-canonical)
+scalar replaced by scalar + q                                    86/86   reject (scalar: non-canonical)
+point: x replaced by x + q                                       46/46   reject (point: non-canonical)
+point: x replaced by x + p                                       46/46   reject (point: )
+point replaced by the encoding of the point at infinity          46/46   reject (point at infinity)
+scalar replaced by zero                                          86/86   reject
+item replaced by another item of the same proof                 132/132  reject
+item replaced by the same item of another proof                 132/132  reject
+item replaced by a boundary encoding (moduli, 2^255, all ones, ...)  190/190  reject
+item replaced by a generator (G_0, W, U)                        132/132  reject
+proof made of one repeated byte                                   3/3    reject
+
+differential: 2251 cases, 2227 equal verdicts, differences: {'trailing: rust accept, python reject': 24}
+unexpected differences: none
+timing (one thread): {'valid_median_s': 0.231, 'valid_max_s': 0.2559, 'invalid_median_s': 0.2253, 'samples_valid': 15, 'samples_invalid': 5}
+unit tests: {'run': 29, 'failures': 0, 'errors': 0}
+PASS

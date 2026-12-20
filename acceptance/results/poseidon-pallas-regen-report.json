@@ -1,0 +1,55 @@
+{
+  "F_constants_bytes": 6432,
+  "F_constants_sha256_le32": "a9a13cf048dcb1fdc90989307b50514fc8454fc53853f704d4a5b395b9b98812",
+  "algorithm_1": [
+    true,
+    0
+  ],
+  "algorithm_2": [
+    true,
+    null
+  ],
+  "algorithm_3": [
+    true,
+    null
+  ],
+  "charpoly_of_M^i_irreducible_i_1_to_2t": [
+    true,
+    true,
+    true,
+    true,
+    true,
+    true
+  ],
+  "comparison_with_D_export": {
+    "D_constants_sha256_le32": "a9a13cf048dcb1fdc90989307b50514fc8454fc53853f704d4a5b395b9b98812",
+    "mds_equal": true,
+    "modulus_equal": true,
+    "path": "params/poseidon-pallas-p128pow5t3-v0.json",
+    "round_constants_equal": true,
+    "sha256_file": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+    "shape_equal": true,
+    "tags_equal": true
+  },
+  "comparison_with_halo2_poseidon_0.2.1": {
+    "library_constants_sha256_le32": "a9a13cf048dcb1fdc90989307b50514fc8454fc53853f704d4a5b395b9b98812",
+    "mds_equal": true,
+    "round_constants_equal": true,
+    "rounds_equal": true,
+    "source": "acceptance/vectors/halo2/poseidon.json (Spec::constants() of P128Pow5T3, exported by tools/f-halo2-vectors)"
+  },
+  "generated_utc": "2026-12-20T19:12:25Z",
+  "instance": "P128Pow5T3, Pallas base field, t=3, R_F=8, R_P=56, alpha=5",
+  "mds_first_candidate_passes_reference_tests": true,
+  "reference_round_numbers_M128_with_margin": {
+    "R_F": 8,
+    "R_P": 56
+  },
+  "reference_script_sha256": "a451c8b8d8f1ba051c6825ace499591c29635241ef0da8e40a5e3de634ba8577",
+  "round_constants": 192,
+  "spec_round_numbers": {
+    "R_F": 8,
+    "R_P": 56
+  },
+  "spec_vs_reference_rounds": "equal"
+}

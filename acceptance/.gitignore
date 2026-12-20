@@ -22,3 +22,4 @@ results/extra/*/evil/
 results/extra/*/from-chain/
 results/scenario/*/from-chain/
 tools/ws11/
+reader/.cache/

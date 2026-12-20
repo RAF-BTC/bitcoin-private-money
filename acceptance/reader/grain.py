@@ -12,11 +12,17 @@ Contents:
                             algorithms 1-3 (infinitely-long subspace trails) all pass;
   * algorithm_1/2/3       - the three MDS security tests of the reference script, over F_p;
   * round_numbers         - the reference round-number search (with the eprint 2023/537 addition and
-                            the security margin), to compare with the R_F/R_P fixed by the spec.
+                            the security margin), to compare with the R_F/R_P fixed by the spec;
+  * p128pow5t3_pallas     - the instance of spec DRAFT 0.12 (Δ12): width 3 over the Pallas base field,
+                            the constants of Zcash Orchard and of halo2_poseidon 0.2.1.
+
+Every function takes the field modulus `p`; the default is the BLS12-381 scalar field of the drafts
+up to 0.11.
 """
 import math
 
 from .field import R
+from .pasta import P as PALLAS_P
 
 # --------------------------------------------------------------------------- Grain LFSR
 
@@ -442,3 +448,19 @@ def round_numbers(t, p=R, field_size=255, alpha=5, m_sec=128, security_margin=Tr
                 if cost < min_cost or (cost == min_cost and r_f_t < max_cost_rf):
                     best_rp, best_rf, min_cost, max_cost_rf = math.ceil(r_p_t), math.ceil(r_f_t), cost, r_f_t
     return int(best_rf), int(best_rp)
+
+# --------------------------------------------------------------------------- P128Pow5T3 over the Pallas base field
+
+
+def p128pow5t3_pallas():
+    """Round constants (64 rows of 3) and MDS matrix of P128Pow5T3 on the Pallas base field.
+
+    Grain LFSR seeded with (field = 1, sbox = 0, n = 255, t = 3, R_F = 8, R_P = 56); the constants
+    by rejection sampling, then the first Cauchy matrix from six draws reduced mod p."""
+    t, r_f, r_p, n = 3, 8, 56, 255
+    lfsr = GrainLFSR(field=1, sbox=0, n=n, t=t, r_f=r_f, r_p=r_p)
+    flat = round_constants(lfsr, n, t, r_f, r_p, PALLAS_P)
+    mds, xs, ys, checks = mds_first_candidate(lfsr, n, t, PALLAS_P)
+    if mds is None or not checks["distinct"]:
+        raise ArithmeticError("the first MDS candidate is not a Cauchy matrix")
+    return [flat[i * t:(i + 1) * t] for i in range(r_f + r_p)], mds

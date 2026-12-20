@@ -6,6 +6,47 @@ Owner: F (decisions/02-wave2-plan.md). Spec di riferimento: `spec/PBIT-v0.md` DR
 
 Il lettore è scritto dalla spec, non dal codice Rust. Verifica le prove con snarkjs, mai con arkworks.
 
+## Quinta ondata, fase 1: verificatore Halo 2 (spec DRAFT 0.12)
+
+Il secondo verificatore di `decisions/04-halo2-migration.md` (decisione 12) è scritto in Python puro, solo libreria standard, e non chiama codice Rust. Legge il circuito dal solo testo "pinned" della chiave di verifica (`vk_id` = SHA256 del testo). In questa fase i moduli sono aggiunti accanto al lettore Groth16: `ledger.py`, `record.py` e `verifier.py` non sono ancora collegati (fase 3). Rapporto: `research/F-adversary/REPORT-wave5-verifier.md`.
+
+| Percorso | Contenuto |
+|---|---|
+| `reader/pasta.py` | campi di Pallas e Vesta, curva Vesta, decodifica canonica di punti e scalari, hash-to-curve (SWU semplificato più isogenia), MSM |
+| `reader/halo2_params.py` | generatori IPA ricalcolati con hash-to-curve da "Halo2-Parameters"; cache in `reader/.cache/` (ignorata da git), usata solo se il suo SHA256 è quello fissato nel modulo |
+| `reader/halo2_vk.py` | parser stretto del testo "pinned", controllo dell'hash, resa canonica, controlli di coerenza, grandezze derivate (grado, fattori di blinding, forma della prova) |
+| `reader/halo2_verifier.py` | `Halo2.Verify`: transcript Blake2b, impegni dell'istanza, argomenti di annullamento, permutazione e lookup, apertura multipla, argomento del prodotto interno. `verify_transfer` applica V1/V7: 10 input pubblici, prova di 4.224 B esatti |
+| `reader/poseidon_pallas.py` | `H_tag` con P128Pow5T3 sul campo base di Pallas (§2.1, §8.5.8) |
+| `reader/grain.py`, `reader/regen_params_pallas.py` | rigenerazione delle costanti con il Grain LFSR, test MDS, confronto con `halo2_poseidon` 0.2.1 e con `params/poseidon-pallas-p128pow5t3-v0.json` |
+| `tools/f-halo2-vectors/` | strumento Rust che **genera soltanto vettori** dal prototipo di D2 (usato in sola lettura): testo "pinned", prove dello scenario, verdetto del verificatore Rust su prove mutate, vettori Poseidon |
+| `vectors/halo2/` | i vettori generati (le prove sono casuali: ogni generazione le cambia) |
+| `tests/test_halo2.py`, `tests/run_halo2.py`, `tests/halo2_vectors.py` | test unitari; esecuzione di accettazione con test differenziale e tempi |
+| `results/halo2/verifier-results.json`, `results/poseidon-pallas-regen-report.json` | esiti |
+
+```sh
+# Tutto: test unitari, gruppi negativi, test differenziale su 2.251 prove, tempi (circa 1,5 minuti su 10 core)
+python3 -I acceptance/tests/run_halo2.py
+# Solo i test unitari (circa 30 s)
+python3 -m unittest acceptance.tests.test_halo2
+# Costanti Poseidon: rigenerazione e confronti
+python3 -m acceptance.reader.regen_params_pallas
+# Rigenerare i vettori (solo se serve: riscrive le prove)
+(cd acceptance/tools/f-halo2-vectors && ~/.cargo/bin/cargo build --release --offline)
+acceptance/tools/f-halo2-vectors/target/release/f-halo2-vectors acceptance/vectors/halo2
+```
+
+Uso dal codice:
+
+```python
+from acceptance.reader import halo2_params, halo2_verifier, halo2_vk, pasta
+vk = halo2_vk.load(testo_pinned_bytes, vk_sha256_del_manifest)   # rifiuta un testo con hash diverso
+params = halo2_params.load(vk.k, 10)                              # generatori ricalcolati, mai importati
+x = [pasta.decode_scalar(b) for b in dieci_input_da_32_byte]      # rifiuta codifiche non canoniche
+ok = halo2_verifier.verify_transfer(vk, params, x, prova)
+```
+
+Stato dei test precedenti: `tests/test_unit.py` passa (13/13). `tests/test_vectors.py` confronta il lettore Groth16 con `vectors/crypto`, che D ha già riscritto sul campo di Pallas: fallisce finché il lettore non viene ricollegato in fase 3.
+
 ## Struttura
 
 | Percorso | Contenuto |

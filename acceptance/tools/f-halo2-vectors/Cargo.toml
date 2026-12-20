@@ -1,0 +1,23 @@
+[package]
+name = "f-halo2-vectors"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "F acceptance tool: Halo 2 test vectors (pinned VK text, scenario proofs, Rust verdicts on mutated proofs, Poseidon vectors) from D2's prototype crate, used read-only. It only generates vectors; the Python verifier never calls it."
+
+[workspace]
+
+[dependencies]
+r-transfer-halo2 = { path = "../../../research/D2-halo2/r-transfer-halo2" }
+halo2_proofs = { version = "=0.4.2" }
+halo2_poseidon = { version = "=0.2.1", default-features = false }
+pasta_curves = { version = "=0.6.4" }
+ff = { version = "=0.14.0" }
+group = { version = "=0.14.0" }
+rand = { version = "=0.10.5", default-features = false, features = ["std", "std_rng", "sys_rng"] }
+sha2 = { version = "=0.10.9" }
+hex = { version = "=0.4.3" }
+
+[profile.release]
+opt-level = 3
+debug = false
