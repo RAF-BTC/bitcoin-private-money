@@ -52,6 +52,22 @@ impl Rpc {
     }
 
     pub fn call(&self, method: &str, params: Value) -> Result<Value> {
+        self.call_inner(method, params)?
+            .map_err(|e| anyhow!("rpc {method} error: {e}"))
+    }
+
+    /// Like [`Rpc::call`], but `None` when the node answers RPC_INVALID_ADDRESS_OR_KEY (-5), its
+    /// "not found" error (for example a transaction that has just left the mempool).
+    pub fn call_opt(&self, method: &str, params: Value) -> Result<Option<Value>> {
+        match self.call_inner(method, params)? {
+            Ok(v) => Ok(Some(v)),
+            Err(e) if e["code"] == -5 => Ok(None),
+            Err(e) => bail!("rpc {method} error: {e}"),
+        }
+    }
+
+    /// The result, or the node's JSON error object.
+    fn call_inner(&self, method: &str, params: Value) -> Result<std::result::Result<Value, Value>> {
         let body = json!({"jsonrpc": "1.0", "id": "pbit", "method": method, "params": params});
         let resp = match self
             .agent
@@ -69,9 +85,9 @@ impl Rpc {
             .into_json()
             .map_err(|e| anyhow!("rpc {method}: HTTP {status}, body is not JSON ({e})"))?;
         if !v["error"].is_null() {
-            bail!("rpc {method} error: {}", v["error"]);
+            return Ok(Err(v["error"].clone()));
         }
-        Ok(v["result"].clone())
+        Ok(Ok(v["result"].clone()))
     }
 
     /// Refuses to continue unless the node reports `chain == "regtest"` (charter §5, plan rule 1).

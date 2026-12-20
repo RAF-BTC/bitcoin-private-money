@@ -19,6 +19,7 @@
 
 use anyhow::{anyhow, bail, Result};
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
+use bitcoin::Txid;
 use pbit_btc::publish::{
     fee_for, reveal_output_script, reveal_vsize, CommitInfo, MAX_STANDARD_TX_WEIGHT, P2TR_DUST_SAT,
 };
@@ -27,11 +28,11 @@ use pbit_core::field::fr_to_le;
 use pbit_core::note::{
     commit_key_for_payload, rcm_from_rseed, rho_out, Address, Note, SpendingKey,
 };
-use pbit_core::record::{encode_payload, Record};
+use pbit_core::record::{decode_payload, encode_payload, Record};
 use pbit_core::Fr;
 use pbit_ledger::{Ledger, Reject};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// What the relayer needs from a ledger synced to the chain tip.
 pub trait LedgerView {
@@ -412,6 +413,31 @@ pub fn plan_envelopes(
 /// mempool): such a record must not be published again (C REVIEW-of-A-code R-2).
 pub fn is_pending(record: &Record, pending: &HashSet<[u8; 32]>) -> bool {
     record.nf.iter().any(|n| pending.contains(&fr_to_le(n)))
+}
+
+/// Nullifiers (LE) spent by the records of `envelopes` (`pbit_btc::mempool_envelopes`), each with
+/// the txid of its carrier. A payload or record that does not decode carries nothing (§7.1, V1).
+pub fn carried_nullifiers(envelopes: &[(Txid, u32, Vec<u8>)]) -> HashMap<[u8; 32], Txid> {
+    let mut out = HashMap::new();
+    for (txid, _, payload) in envelopes {
+        for bytes in decode_payload(payload).unwrap_or_default() {
+            if let Ok(r) = Record::decode(&bytes) {
+                for nf in &r.nf {
+                    out.entry(fr_to_le(nf)).or_insert(*txid);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The mempool carrier that already spends a nullifier of `record`, if any (F URGENT 29): publishing
+/// `record` again would pay for a carrier that the ledger discards with `V4_NF_SPENT`.
+pub fn mempool_carrier(record: &Record, carried: &HashMap<[u8; 32], Txid>) -> Option<Txid> {
+    record
+        .nf
+        .iter()
+        .find_map(|n| carried.get(&fr_to_le(n)).copied())
 }
 
 /// Exact reveal weight (1 commit input, 1 OP_RETURN output) for a batch payload; key-independent.

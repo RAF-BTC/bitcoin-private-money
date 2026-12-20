@@ -12,7 +12,10 @@ use pbit_btc::publish::{
     anti_fee_sniping_locktime, build_signed_reveal, fee_for, fund_outputs, reveal_output_script,
     reveal_vsize, submit_pair, wallet_script, SubmitMode,
 };
-use pbit_btc::{fetch_block, publish, publish_with, recover_commit, CommitInfo, Rpc};
+use pbit_btc::{
+    fetch_block, mempool_envelopes, prepare_publish, publish, publish_with, recover_commit,
+    CommitInfo, Rpc,
+};
 use serde_json::json;
 use std::path::{Path, PathBuf};
 
@@ -313,4 +316,56 @@ fn fetch_block_coinbase_and_fee_consistency() {
     assert_eq!(b.prev, r.block_hash(h - 1).unwrap());
     assert!(b.txs[0].tx.is_coinbase() && b.txs[0].prevouts.is_empty() && b.txs[0].fee_sat == 0);
     assert!(b.txs[0].envelopes().is_empty());
+}
+
+#[test]
+#[ignore]
+fn mempool_envelopes_reads_unconfirmed_carriers() {
+    // F URGENT 29: envelopes still in the mempool, read with the block rule
+    let r = rpc();
+    mine(&r, 1); // start from an empty mempool
+    let w = r.wallet(&wallet_name());
+    w.call(
+        "sendtoaddress",
+        json!([w.call("getnewaddress", json!([])).unwrap(), 0.1]),
+    )
+    .unwrap(); // an ordinary transaction, skipped
+               // commit and reveal both unconfirmed: the reveal's prevout comes from the mempool parent
+    let p1 = pattern(300, 11);
+    let a = publish_with(
+        &r,
+        &wallet_name(),
+        &key(),
+        &p1,
+        2.0,
+        1.0,
+        SubmitMode::Sequential,
+    )
+    .unwrap();
+    // commit confirmed, reveal waiting: the prevout comes from the chain
+    let p2 = pattern(40, 12);
+    let b = prepare_publish(&r, &wallet_name(), &key(), &p2, 2.0, 1.0).unwrap();
+    let commit = b.commit.compute_txid();
+    r.call(
+        "sendrawtransaction",
+        json!([bitcoin::consensus::encode::serialize_hex(&b.commit)]),
+    )
+    .unwrap();
+    let addr = w.call("getnewaddress", json!([])).unwrap();
+    r.call("generateblock", json!([addr, [commit.to_string()]]))
+        .unwrap();
+    r.call(
+        "sendrawtransaction",
+        json!([bitcoin::consensus::encode::serialize_hex(&b.reveal)]),
+    )
+    .unwrap();
+    let found = mempool_envelopes(&r).unwrap();
+    assert!(found.contains(&(a.reveal_txid, 0, p1)), "{found:?}");
+    assert!(
+        found.contains(&(b.reveal.compute_txid(), 0, p2)),
+        "{found:?}"
+    );
+    assert_eq!(found.len(), 2, "only the two reveals carry envelopes");
+    mine(&r, 1);
+    assert!(mempool_envelopes(&r).unwrap().is_empty());
 }

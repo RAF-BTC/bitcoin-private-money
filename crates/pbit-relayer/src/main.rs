@@ -11,17 +11,17 @@ use anyhow::{anyhow, bail, Context, Result};
 use bitcoin::hashes::{sha256, Hash};
 use bitcoin::OutPoint;
 use clap::{Parser, Subcommand};
-use pbit_btc::{prepare_publish, recover_commit, Rpc, SubmitMode};
+use pbit_btc::{mempool_envelopes, prepare_publish, recover_commit, Rpc, SubmitMode};
 use pbit_core::address::{encode_address, HRP_REGTEST};
 use pbit_core::field::fr_to_le;
 use pbit_core::manifest::Manifest;
 use pbit_core::record::{encode_payload, Record};
 use pbit_ledger::Ledger;
 use pbit_relayer::{
-    anchor_depth, check_fee_note, check_feerate, check_record, is_pending, new_mnemonic,
-    parse_mnemonic, plan_envelopes, read_record_file, unpaid_allowance, unpaid_cost,
-    verifiers_from_vk_bytes, Checked, FeePolicy, RelayError, RelayerKeys, UnpaidBudget,
-    UnpaidSpend, DEFAULT_UNPAID_BUDGET, MIN_SHARED_ANCHOR_DEPTH,
+    anchor_depth, carried_nullifiers, check_fee_note, check_feerate, check_record, is_pending,
+    mempool_carrier, new_mnemonic, parse_mnemonic, plan_envelopes, read_record_file,
+    unpaid_allowance, unpaid_cost, verifiers_from_vk_bytes, Checked, FeePolicy, RelayError,
+    RelayerKeys, UnpaidBudget, UnpaidSpend, DEFAULT_UNPAID_BUDGET, MIN_SHARED_ANCHOR_DEPTH,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -560,6 +560,22 @@ fn main() -> Result<()> {
                     }
                 }
             }
+            // F URGENT 29: a record already spent by a carrier in the mempool stays queued but is
+            // not planned; if that carrier is mined, the next re-check drops the record
+            let carried = carried_nullifiers(
+                &mempool_envelopes(&ctx.rpc).context("mempool check failed, nothing published")?,
+            );
+            let mut in_mempool = Vec::new();
+            ok.retain(|(path, c)| match mempool_carrier(&c.record, &carried) {
+                Some(txid) => {
+                    in_mempool.push(
+                        json!({"file": path.file_name().map(|f| f.to_string_lossy().to_string()),
+                        "carrier": txid.to_string()}),
+                    );
+                    false
+                }
+                None => true,
+            });
             let queue: Vec<Checked> = ok.iter().map(|(_, c)| c.clone()).collect();
             let tip = ctx.ledger.tip().map(|t| t.0).unwrap_or(0);
             let now = std::time::SystemTime::now()
@@ -638,7 +654,8 @@ fn main() -> Result<()> {
             let in_plan: usize = plan.iter().map(|e| e.len()).sum();
             println!(
                 "{}",
-                json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan,
+                json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan + in_mempool.len(),
+                "in_mempool_carrier": in_mempool,
                 "unpaid_allowance": {"records": allowance.records, "sat": allowance.sat}, "rebroadcast": rebroadcast})
             );
         }

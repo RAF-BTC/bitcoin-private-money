@@ -538,6 +538,67 @@ fn unpaid_records_never_travel_alone() {
 }
 
 #[test]
+fn records_spent_by_a_mempool_carrier_are_found() {
+    use bitcoin::{
+        absolute::LockTime, transaction::Version, Amount, OutPoint, ScriptBuf, Sequence,
+        Transaction, TxIn, TxOut, Witness,
+    };
+    let (_, paid_rec) = paid_record();
+    let other = unpaid_copy(&paid_rec, 0);
+    // Bob's own carrier of `paid_rec`, read with the pbit-btc rule
+    let secp = Secp256k1::new();
+    let (x, _) = SecretKey::from_slice(&[3u8; 32])
+        .unwrap()
+        .x_only_public_key(&secp);
+    let carrier_input = |payload: &[u8]| {
+        let mut cb = vec![0xc0];
+        cb.extend_from_slice(&x.serialize());
+        TxIn {
+            previous_output: OutPoint::null(),
+            script_sig: ScriptBuf::new(),
+            sequence: Sequence::MAX,
+            witness: Witness::from_slice(&[
+                vec![0u8; 64],
+                pbit_btc::envelope_leaf(&x, payload).into_bytes(),
+                cb,
+            ]),
+        }
+    };
+    let p2tr = TxOut {
+        value: Amount::from_sat(1_000),
+        script_pubkey: ScriptBuf::from_bytes([&[0x51, 0x20][..], &[7u8; 32]].concat()),
+    };
+    let tx = Transaction {
+        version: Version::TWO,
+        lock_time: LockTime::ZERO,
+        input: vec![
+            carrier_input(&encode_payload(std::slice::from_ref(&paid_rec.bytes))),
+            carrier_input(b"not a payload"),
+        ],
+        output: vec![],
+    };
+    let txid = tx.compute_txid();
+    let envelopes: Vec<(Txid, u32, Vec<u8>)> =
+        pbit_btc::extract_envelopes(&tx, &[p2tr.clone(), p2tr])
+            .into_iter()
+            .map(|(i, p)| (txid, i, p))
+            .collect();
+    assert_eq!(envelopes.len(), 2);
+    let carried = carried_nullifiers(&envelopes);
+    assert_eq!(
+        carried.len(),
+        2,
+        "both nullifiers of the record, nothing from the bad payload"
+    );
+    assert_eq!(mempool_carrier(&paid_rec.record, &carried), Some(txid));
+    assert_eq!(mempool_carrier(&other.record, &carried), None);
+    // one shared nullifier is enough
+    let mut half = other.record.clone();
+    half.nf[1] = paid_rec.record.nf[1];
+    assert_eq!(mempool_carrier(&half, &carried), Some(txid));
+}
+
+#[test]
 fn pending_nullifiers_block_republication() {
     let r = relayer();
     let (_, bytes) = transfer(1, &r.address());

@@ -1117,7 +1117,7 @@ fn shallow_anchor_reorg_pending_and_recover() {
 /// Unpaid budget (spec DRAFT 0.11 §10, F URGENT 25) on the CLI relayer with `--accept-unpaid`: one
 /// unpaid record per block, a daily sat cap, a queue cap, and a shallow unpaid record that does not
 /// travel alone even with `--shallow-alone`. The fee notes go to Carol, so the relayer cannot read
-/// them.
+/// them. Then F URGENT 29: a queued record that its owner publishes first is not published again.
 #[test]
 #[ignore]
 fn unpaid_budget_per_block_per_day_and_never_alone() {
@@ -1314,5 +1314,45 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
     assert!(!l.is_spent(&u[2].nf[0]) && !l.is_spent(&shallow.nf[0]));
     let spent = std::fs::read_to_string(state.join("unpaid.jsonl")).unwrap();
     assert_eq!(spent.lines().count(), 2);
+    // F URGENT 29: Alice publishes U3 herself; the relayer finds its nullifiers in the mempool
+    // carrier, does not plan it, and drops it once that carrier is mined
+    let payload = encode_payload(&[u[2].encode()]);
+    let own = publish_with(
+        &r,
+        &wallet(),
+        &pbit_core::note::commit_key_for_payload(&[6; 64], &payload),
+        &payload,
+        2.0,
+        1.0,
+        SubmitMode::PackageThenSequential,
+    )
+    .unwrap();
+    let out = publish();
+    assert_eq!(
+        out["in_mempool_carrier"][0]["carrier"],
+        own.reveal_txid.to_string(),
+        "{out}"
+    );
+    assert_eq!(out["published"], 0, "{out}");
+    mine(&r);
+    l.sync(&r).unwrap();
+    assert!(l.is_spent(&u[2].nf[0]));
+    let out = publish();
+    assert!(
+        out["in_mempool_carrier"].as_array().unwrap().is_empty(),
+        "{out}"
+    );
+    assert_eq!(
+        out["left_in_queue"], 1,
+        "only the shallow record is left: {out}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(state.join("unpaid.jsonl"))
+            .unwrap()
+            .lines()
+            .count(),
+        2,
+        "nothing paid for U3"
+    );
     println!("unpaid budget on regtest: {cost} sat per unpaid record alone; 2 published in 2 blocks, the third held by the daily cap of {day_cap} sat; shallow unpaid record waited");
 }

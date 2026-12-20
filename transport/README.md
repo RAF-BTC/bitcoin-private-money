@@ -216,6 +216,11 @@ rejected logs. Commands:
     anti-fee-sniping nLockTime is non-final at the old tip's height, so Core drops them;
   - re-checks the whole queue at the new tip;
   - refuses records whose nullifiers are in a reveal of its own still in the mempool (R-2);
+  - leaves out of the plan, but keeps queued, records whose nullifier is already spent by
+    someone else's carrier in the mempool (F URGENT 29). `pbit_btc::mempool_envelopes` reads
+    those carriers with the block rule. If the carrier is mined, the next re-check drops the
+    record; if the carrier disappears, the record is published. If the mempool cannot be read,
+    nothing is published;
   - for each planned envelope, writes `pending/<commit>.json` and `.payload` (commit outpoint,
     payload SHA-256, nullifiers, raw commit and reveal) **before** broadcasting (R-5);
 - `recover --commit txid:vout` cancels a pending commit whose reveal is lost. It spends the commit
@@ -226,15 +231,18 @@ rejected logs. Commands:
   manifest and the saved VKs by syncing from the activation height (R-4).
 
 **Tests.**
-- 13 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`,
-  `unpaid_budget_per_block`, `unpaid_budget_per_day` and `unpaid_records_never_travel_alone`.
+- 14 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`,
+  `unpaid_budget_per_block`, `unpaid_budget_per_day`, `unpaid_records_never_travel_alone` and
+  `records_spent_by_a_mempool_carrier_are_found`.
 - End-to-end `unpaid_budget_per_block_per_day_and_never_alone` (CLI relayer, real ledger). With
   limits of 1 per block, 2,500 sat per day and 4 queued:
   - a fifth unpaid record is refused;
   - the shallow unpaid record waits even with `--shallow-alone`;
   - one unpaid record is published per block;
   - the third is held by the daily cap;
-  - the two published records are applied. The `FakeLedger` used for them lives only in
+  - the two published records are applied;
+  - when Alice publishes the third record herself, the relayer reports it under
+    `in_mempool_carrier`, does not publish it, and drops it after the block. The `FakeLedger` used for them lives only in
   `src/tests.rs` and stands in for `precheck` there.
 - 1 end-to-end test, `shallow_anchor_reorg_pending_and_recover`, passed 3 runs out of 3:
   - a deep record H and a shallow record M are published in separate envelopes;
