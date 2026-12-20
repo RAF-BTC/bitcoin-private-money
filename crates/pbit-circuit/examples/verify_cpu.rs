@@ -1,77 +1,104 @@
-//! CPU per proof of verification (F URGENT 26). Reads the VK and the tx1 proof of
-//! vectors/crypto/groth16.json, so the process does no setup and no proving: run it under
-//! `/usr/bin/time -l` and divide user + sys by the number of proofs.
-//! Usage: verify_cpu <mode> <n>, mode = single | batch1 | fanout
-//! - single: `verify` (one-thread pool, prepared VK);
-//! - batch1: `batch_verify` with one record, the worst-case envelope of T19;
-//! - fanout: the previous path, arkworks called from the main thread with the global rayon pool.
-use ark_bls12_381::{Bls12_381, Fr, G1Projective};
-use ark_ec::{pairing::Pairing, AffineRepr, CurveGroup, VariableBaseMSM};
-use ark_ff::Zero;
-use ark_groth16::Proof;
-use ark_serialize::{CanonicalDeserialize, Compress, Validate};
+//! CPU per verification (spec §8.5.11). The process builds only a `VerifierContext` and reads the tx1
+//! proof of vectors/halo2/proofs.json: no proving key, no proving. `callers` threads each verify `n`
+//! proofs; wall time and process CPU time (user + system, all threads) are measured around that loop
+//! only, with rayon left at its default thread count. One verification occupying one thread shows as
+//! cpu_ms_per_verification ≈ wall_ms_per_verification × callers.
+//! Usage: cargo run --release -p pbit-circuit --example verify_cpu [n] [callers]
 use pbit_circuit::*;
+use pbit_core::field::fr_from_le_canonical;
+use pbit_core::Fr;
 use std::time::Instant;
 
-fn verify_fanout(vk: &VerifyingKey<Bls12_381>, x: &[Fr; 10], b: &[u8; 192]) -> bool {
-    let Ok(p) = Proof::<Bls12_381>::deserialize_with_mode(&b[..], Compress::Yes, Validate::Yes)
-    else {
-        return false;
-    };
-    if p.a.is_zero() || p.b.is_zero() || p.c.is_zero() {
-        return false;
-    }
-    let mut s = vec![Fr::from(1u64)];
-    s.extend_from_slice(x);
-    let acc = G1Projective::msm(&vk.gamma_abc_g1, &s).unwrap();
-    let g1 = [p.a, -vk.alpha_g1, (-acc).into_affine(), -p.c];
-    let g2 = [p.b, vk.beta_g2, vk.gamma_g2, vk.delta_g2];
-    Bls12_381::multi_pairing(g1, g2).is_zero()
+fn rusage() -> libc::rusage {
+    let mut ru: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: `ru` is a valid, writable rusage and RUSAGE_SELF is a valid target.
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut ru) };
+    ru
 }
 
-fn main() {
-    let mode = std::env::args().nth(1).expect("mode");
-    let n: usize = std::env::args()
-        .nth(2)
-        .map(|s| s.parse().unwrap())
-        .unwrap_or(2000);
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../vectors/crypto/groth16.json"
-    );
-    let v: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-    let vk = vk_from_bytes(&hex::decode(v["vk_hex"].as_str().unwrap()).unwrap()).unwrap();
-    let tx = &v["txs"][1];
-    let x: Vec<Fr> = tx["public"]
+fn cpu_ms() -> f64 {
+    let ru = rusage();
+    let ms = |tv: libc::timeval| tv.tv_sec as f64 * 1e3 + tv.tv_usec as f64 / 1e3;
+    ms(ru.ru_utime) + ms(ru.ru_stime)
+}
+
+fn case(v: &serde_json::Value, name: &str) -> ([Fr; 10], Vec<u8>) {
+    let c = v["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["name"] == name)
+        .unwrap_or_else(|| panic!("case {name}"));
+    let x: Vec<Fr> = c["public_le"]
         .as_array()
         .unwrap()
         .iter()
         .map(|e| {
-            let b: [u8; 32] = hex::decode(e["le"].as_str().unwrap())
+            let b: [u8; 32] = hex::decode(e.as_str().unwrap())
                 .unwrap()
                 .try_into()
                 .unwrap();
-            pbit_core::field::fr_from_le_canonical(&b).unwrap()
+            fr_from_le_canonical(&b).unwrap()
         })
         .collect();
-    let x: [Fr; 10] = x.try_into().unwrap();
-    let proof: [u8; 192] = hex::decode(tx["proof_hex"].as_str().unwrap())
-        .unwrap()
-        .try_into()
-        .unwrap();
-    let t = Instant::now();
-    for i in 0..n {
-        let ok = match mode.as_str() {
-            "single" => verify(&vk, &x, &proof),
-            "batch1" => batch_verify(&vk, &[i as u8; 32], &[(x, proof)]),
-            "fanout" => verify_fanout(&vk, &x, &proof),
-            m => panic!("unknown mode {m}"),
-        };
-        assert!(ok);
-    }
-    println!(
-        "{{\"mode\":\"{mode}\",\"n\":{n},\"wall_ms_per_proof\":{}}}",
-        t.elapsed().as_secs_f64() * 1e3 / n as f64
+    (
+        x.try_into().unwrap(),
+        hex::decode(c["proof_hex"].as_str().unwrap()).unwrap(),
+    )
+}
+
+fn main() {
+    let arg = |i: usize, default: usize| {
+        std::env::args()
+            .nth(i)
+            .map(|s| s.parse().unwrap())
+            .unwrap_or(default)
+    };
+    let (n, callers) = (arg(1, 500), arg(2, 1));
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vectors/halo2/proofs.json"
     );
+    let v: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let (c0, t0) = (cpu_ms(), Instant::now());
+    let ctx = VerifierContext::new();
+    let (setup_cpu, setup_wall) = (cpu_ms() - c0, t0.elapsed().as_secs_f64() * 1e3);
+    assert_eq!(v["vk_id"], hex::encode(vk_id(&ctx)));
+
+    let mut results = serde_json::Map::new();
+    for (name, expect) in [("tx1_valid", true), ("tx1_altered_cm_0", false)] {
+        let (x, proof) = case(&v, name);
+        let (c0, t0) = (cpu_ms(), Instant::now());
+        std::thread::scope(|s| {
+            for _ in 0..callers {
+                s.spawn(|| {
+                    for _ in 0..n {
+                        assert_eq!(verify(&ctx, &x, &proof), expect);
+                    }
+                });
+            }
+        });
+        let (cpu, wall) = (cpu_ms() - c0, t0.elapsed().as_secs_f64() * 1e3);
+        let total = (n * callers) as f64;
+        results.insert(
+            name.into(),
+            serde_json::json!({
+                "cpu_ms_per_verification": cpu / total,
+                "wall_ms_per_verification": wall / total,
+                "cpu_over_wall": cpu / wall,
+            }),
+        );
+    }
+    let out = serde_json::json!({
+        "n_per_caller": n,
+        "callers": callers,
+        "rayon_threads": std::env::var("RAYON_NUM_THREADS").unwrap_or("default (all cores)".into()),
+        "cores": std::thread::available_parallelism().map_or(0, |c| c.get()),
+        "verifier_context_new_ms": {"wall": setup_wall, "cpu": setup_cpu},
+        "verify": results,
+        "max_rss": rusage().ru_maxrss,
+        "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+    });
+    println!("{}", serde_json::to_string_pretty(&out).unwrap());
 }

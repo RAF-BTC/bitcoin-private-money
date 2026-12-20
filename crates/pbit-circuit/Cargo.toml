@@ -7,19 +7,19 @@ publish.workspace = true
 
 [dependencies]
 pbit-core = { workspace = true }
-ark-bls12-381 = { workspace = true }
-ark-groth16 = { workspace = true }
-ark-crypto-primitives = { workspace = true }
-ark-r1cs-std = { workspace = true }
-ark-relations = { workspace = true }
-ark-ff = { workspace = true }
-ark-ec = { workspace = true }
-ark-serialize = { workspace = true }
-ark-std = { workspace = true }
-ark-snark = { workspace = true }
-rand = { workspace = true }
+halo2_proofs = { workspace = true }
+halo2_gadgets = { workspace = true }
+halo2_poseidon = { workspace = true }
+pasta_curves = { workspace = true }
+ff = { workspace = true }
+rand010 = { workspace = true }
+rayon = { workspace = true }
 sha2 = { workspace = true }
+anyhow = { workspace = true }
+
+[dev-dependencies]
+group = { workspace = true }
+rand = { workspace = true }
 hex = { workspace = true }
 serde_json = { workspace = true }
-anyhow = { workspace = true }
-rayon = { workspace = true }
+libc = { workspace = true }

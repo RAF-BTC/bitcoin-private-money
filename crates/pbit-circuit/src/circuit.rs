@@ -1,258 +1,726 @@
-//! R_transfer v0.1 (spec/PBIT-v0.md §5; constraint numbering of research/D-crypto/relation-draft.md §4
-//! plus C13, C14). Public inputs, in order:
-//! (anchor, nf_0, nf_1, cm_0, cm_1, cm_2, v_pub_in, v_pub_out, asset_pub, ext_hash).
-use crate::gadget::h;
-use crate::TransferWitness;
-use ark_bls12_381::Fr;
-use ark_ff::{AdditiveGroup, Field, One, PrimeField, Zero};
-use ark_r1cs_std::{fields::fp::FpVar, prelude::*};
-use ark_relations::gr1cs::{ConstraintSynthesizer, ConstraintSystemRef, SynthesisError};
+//! R_transfer v0.1 (spec/PBIT-v0.md §5): 2 inputs, 3 outputs, constraints C1–C14, written with
+//! halo2_proofs 0.4.2 and halo2_gadgets 0.6.0 over the Pallas base field, in the two-lane layout (k = 11).
+//!
+//! Gadgets taken from halo2_gadgets:
+//! - Poseidon: `Pow5Chip` + `Sponge` with `P128Pow5T3`, in the domain `Tagged` (tag in the capacity);
+//! - Merkle left/right selection: `CondSwapChip`, which constrains the path bit to be boolean;
+//! - 64-bit range checks: `LookupRangeCheckConfig<Fr, 8>`, 8 words of 8 bits, strict (the last running
+//!   sum is constrained to 0), so the decomposition is exact.
+//!
+//! The custom gates are C4 (anchor), C10, C11, C12, C13 and C14.
+//!
+//! Layout: lane 0 (advice 0..=4) carries the keys, input 0 and output 0; lane 1 (advice 5..=8, with
+//! advice 4 as the fifth CondSwap column) carries input 1 and outputs 1 and 2. The two Merkle paths lie
+//! side by side, which is what makes the circuit fit 2^11 rows. The verifying key depends on the order
+//! of every column, gate and region below: any change here changes `vk_id`.
+//!
+//! Public inputs (one instance column, rows 0..=9, spec §5 order):
+//! anchor, nf_0, nf_1, cm_0, cm_1, cm_2, v_pub_in, v_pub_out, asset_pub, ext_hash.
+use core::iter;
+
+use ff::{Field, PrimeField};
+use halo2_gadgets::{
+    poseidon::{primitives::Absorbing, PaddedWord, Pow5Chip, Pow5Config, Sponge},
+    utilities::{
+        cond_swap::{CondSwapChip, CondSwapConfig, CondSwapInstructions},
+        lookup_range_check::{LookupRangeCheck, LookupRangeCheckConfig},
+    },
+};
+use halo2_poseidon::{Domain, P128Pow5T3};
+use halo2_proofs::{
+    circuit::{floor_planner::V1, AssignedCell, Layouter, Value},
+    plonk::{
+        Advice, Circuit, Column, ConstraintSystem, Constraints, Error, Expression, Instance,
+        Selector, TableColumn,
+    },
+    poly::Rotation,
+};
 use pbit_core::merkle::DEPTH;
 use pbit_core::poseidon::Tag;
+use pbit_core::Fr;
 
+use crate::TransferWitness;
+
+/// Rows of the circuit: 2^K.
+pub(crate) const K: u32 = 11;
 pub(crate) const N_PUBLIC: usize = 10;
-const N_BITS: usize = 64;
 
-/// Assignment of a 64-bit range-checked value: its bit decomposition as field elements.
-/// Honest provers use `from_u64`; tests can build non-boolean "bits" to exercise mutants.
-#[derive(Clone)]
-pub(crate) struct Bits(pub [Fr; N_BITS]);
-impl Bits {
-    pub fn from_u64(v: u64) -> Self {
-        Bits(std::array::from_fn(|i| {
-            if (v >> i) & 1 == 1 {
-                Fr::one()
-            } else {
-                Fr::zero()
-            }
-        }))
+/// Range-check word size in bits, and words per value: 8 * 8 = 64.
+const RC_K: usize = 8;
+const RC_WORDS: usize = 8;
+
+const I_ANCHOR: usize = 0;
+const I_NF0: usize = 1;
+const I_CM0: usize = 3;
+const I_VPUB_IN: usize = 6;
+const I_VPUB_OUT: usize = 7;
+const I_ASSET_PUB: usize = 8;
+const I_EXT: usize = 9;
+
+/// Constraint groups that the test build can drop, one at a time, to check that the suite notices a
+/// missing constraint. The id is the const parameter `MUT` of `TransferCircuit`. Outside `cfg(test)`
+/// nothing can be dropped: every `MUT` is the honest circuit.
+pub(crate) mod mutant {
+    pub const NONE: u8 = 0;
+    pub const NO_C6_RANGE_OUT: u8 = 1;
+    pub const NO_C2_RANGE_IN: u8 = 2;
+    pub const NO_C9_RANGE_PUB: u8 = 3;
+    pub const NO_C13_DISTINCT_NF: u8 = 4;
+    pub const NO_C14_NONVACUITY: u8 = 5;
+    pub const NO_C10_CONSERVATION: u8 = 6;
+    pub const NO_C11_ASSET: u8 = 7;
+    pub const NO_C4_ANCHOR: u8 = 8;
+    pub const NO_C5_NF_BINDING: u8 = 9;
+    pub const NO_C8_CM_BINDING: u8 = 10;
+    pub const NO_C12_EXT_USE: u8 = 11;
+    #[cfg(test)]
+    pub const NO_C1_KEY_OWNER: u8 = 12;
+    #[cfg(test)]
+    pub const NO_C7_RHO: u8 = 13;
+}
+
+/// Fixed-length Poseidon domain of spec §2.1: the capacity element starts as `TAG`, the message is
+/// zero-padded to a multiple of the rate. The native counterpart is `pbit_core::poseidon::hash`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Tagged<const TAG: u64, const L: usize>;
+
+impl<F: PrimeField, const RATE: usize, const TAG: u64, const L: usize> Domain<F, RATE>
+    for Tagged<TAG, L>
+{
+    type Padding = iter::RepeatN<F>;
+
+    fn name() -> String {
+        format!("PBIT-v0 tag={TAG} len={L}")
     }
-    /// Low 64 bits of a field element (a value >= 2^64 is therefore NOT represented: the circuit
-    /// recomposes < 2^64 and any equality with the full value fails).
-    pub fn low64_of(x: &Fr) -> Self {
-        Bits::from_u64(x.into_bigint().as_ref()[0])
+
+    fn initial_capacity_element() -> F {
+        F::from(TAG)
     }
-    pub fn value(&self) -> Fr {
-        self.0
-            .iter()
-            .enumerate()
-            .map(|(i, b)| *b * Fr::from(2u64).pow([i as u64]))
-            .sum()
+
+    fn padding(input_len: usize) -> Self::Padding {
+        assert_eq!(input_len, L);
+        iter::repeat_n(F::ZERO, L.div_ceil(RATE) * RATE - L)
     }
 }
 
+const T_AK: u64 = Tag::Ak as u64;
+const T_NK: u64 = Tag::Nk as u64;
+const T_OWN: u64 = Tag::Own as u64;
+const T_CM: u64 = Tag::Cm as u64;
+const T_NF: u64 = Tag::Nf as u64;
+const T_RHO: u64 = Tag::Rho as u64;
+const T_MT: u64 = Tag::Mt as u64;
+
+/// Witness of one input note. Values are field elements here, so that the test suite can assign
+/// out-of-range ones; `From<&TransferWitness>` only produces values below 2^64.
 #[derive(Clone)]
-pub(crate) struct InputAssign {
-    pub v: Bits,
+pub(crate) struct Input {
+    pub v: Fr,
     pub rho: Fr,
     pub rcm: Fr,
-    pub bits: [bool; DEPTH],
+    /// bit l = 1 iff the node on the path is the right child at level l.
+    pub path_bits: [bool; DEPTH],
     pub siblings: [Fr; DEPTH],
+    /// Owner of the input note in the mutant that frees it from `a_pk`. None: `a_pk`.
+    #[cfg(test)]
+    pub owner: Option<Fr>,
 }
+
 #[derive(Clone)]
-pub(crate) struct OutputAssign {
+pub(crate) struct Output {
     pub owner: Fr,
-    pub v: Bits,
+    pub v: Fr,
     pub rcm: Fr,
-}
-
-#[cfg(test)]
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Mutation {
-    None,
-    NoRangeCheckOutputs,
-    NoMembershipC4,
-    NoAssetRevealC11,
-    NoDistinctNfC13,
-    NoNonVacuityC14,
+    /// rho of the output note in the mutant that frees it from H_RHO. None: H_RHO(nf_0, nf_1, j).
+    #[cfg(test)]
+    pub rho: Option<Fr>,
 }
 
 #[derive(Clone)]
-pub(crate) struct TransferCircuit {
-    pub public: [Fr; N_PUBLIC],
+pub(crate) struct Witness {
     pub ask: Fr,
     pub nsk: Fr,
     pub asset: Fr,
-    pub inputs: [InputAssign; 2],
-    pub outputs: [OutputAssign; 3],
-    #[cfg(test)]
-    pub mutation: Mutation,
+    pub inputs: [Input; 2],
+    pub outputs: [Output; 3],
 }
 
-impl TransferCircuit {
-    pub fn from_witness(public: &[Fr; N_PUBLIC], w: &TransferWitness) -> Self {
-        let inp = |i: usize| InputAssign {
-            v: Bits::from_u64(w.inputs[i].v),
+impl From<&TransferWitness> for Witness {
+    fn from(w: &TransferWitness) -> Self {
+        let input = |i: usize| Input {
+            v: Fr::from(w.inputs[i].v),
             rho: w.inputs[i].rho,
             rcm: w.inputs[i].rcm,
-            bits: w.inputs[i].path.bits,
+            path_bits: w.inputs[i].path.bits,
             siblings: w.inputs[i].path.siblings,
+            #[cfg(test)]
+            owner: None,
         };
-        let out = |j: usize| OutputAssign {
+        let output = |j: usize| Output {
             owner: w.outputs[j].owner,
-            v: Bits::from_u64(w.outputs[j].v),
+            v: Fr::from(w.outputs[j].v),
             rcm: w.outputs[j].rcm,
+            #[cfg(test)]
+            rho: None,
         };
-        TransferCircuit {
-            public: *public,
+        Witness {
             ask: w.ask,
             nsk: w.nsk,
             asset: w.asset,
-            inputs: [inp(0), inp(1)],
-            outputs: [out(0), out(1), out(2)],
-            #[cfg(test)]
-            mutation: Mutation::None,
-        }
-    }
-    /// All-zero assignment with the same shape (setup mode does not read the values).
-    pub fn blank() -> Self {
-        let inp = InputAssign {
-            v: Bits::from_u64(0),
-            rho: Fr::zero(),
-            rcm: Fr::zero(),
-            bits: [false; DEPTH],
-            siblings: [Fr::zero(); DEPTH],
-        };
-        let out = OutputAssign {
-            owner: Fr::zero(),
-            v: Bits::from_u64(0),
-            rcm: Fr::zero(),
-        };
-        TransferCircuit {
-            public: [Fr::zero(); N_PUBLIC],
-            ask: Fr::zero(),
-            nsk: Fr::zero(),
-            asset: Fr::zero(),
-            inputs: [inp.clone(), inp],
-            outputs: [out.clone(), out.clone(), out],
-            #[cfg(test)]
-            mutation: Mutation::None,
+            inputs: [input(0), input(1)],
+            outputs: [output(0), output(1), output(2)],
         }
     }
 }
 
-/// Range check: 64 boolean witnesses, value = sum b_i 2^i (64 constraints, no aliasing since 2^64 < r).
-fn range64(
-    cs: &ConstraintSystemRef<Fr>,
-    b: &Bits,
-    boolean: bool,
-) -> Result<FpVar<Fr>, SynthesisError> {
-    let mut acc = FpVar::Constant(Fr::zero());
-    let mut c = Fr::one();
-    for v in b.0.iter() {
-        let bit: FpVar<Fr> = if boolean {
-            FpVar::from(Boolean::new_witness(cs.clone(), || Ok(*v == Fr::one()))?)
-        } else {
-            FpVar::new_witness(cs.clone(), || Ok(*v))? // mutant: no booleanity constraint
-        };
-        acc += bit * c;
-        c.double_in_place();
+/// `MUT` = `mutant::NONE` is the circuit of the protocol.
+#[derive(Clone, Default)]
+pub(crate) struct TransferCircuit<const MUT: u8> {
+    pub w: Option<Witness>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct TransferConfig {
+    advice: [Column<Advice>; 5],
+    instance: Column<Instance>,
+    poseidon: [Pow5Config<Fr, 3, 2>; 2],
+    swap: [CondSwapConfig; 2],
+    range: LookupRangeCheckConfig<Fr, RC_K>,
+    table: TableColumn,
+    q_conserve: Selector,
+    q_asset: Selector,
+    q_anchor: Selector,
+    q_distinct: Selector,
+    q_nonvac: Selector,
+    q_square: Selector,
+}
+
+type Cell = AssignedCell<Fr, Fr>;
+
+fn hash_gadget<const TAG: u64, const L: usize>(
+    chip: &Pow5Config<Fr, 3, 2>,
+    mut layouter: impl Layouter<Fr>,
+    msg: [Cell; L],
+) -> Result<Cell, Error> {
+    let mut sponge = Sponge::<
+        Fr,
+        Pow5Chip<Fr, 3, 2>,
+        P128Pow5T3,
+        Absorbing<PaddedWord<Fr>, 2>,
+        Tagged<TAG, L>,
+        3,
+        2,
+    >::new(
+        Pow5Chip::construct(chip.clone()),
+        layouter.namespace(|| "init"),
+    )?;
+    for (i, word) in msg
+        .into_iter()
+        .map(PaddedWord::Message)
+        .chain(<Tagged<TAG, L> as Domain<Fr, 2>>::padding(L).map(PaddedWord::Padding))
+        .enumerate()
+    {
+        sponge.absorb(layouter.namespace(|| format!("absorb {i}")), word)?;
     }
-    Ok(acc)
+    sponge
+        .finish_absorbing(layouter.namespace(|| "finish"))?
+        .squeeze(layouter.namespace(|| "squeeze"))
 }
 
 fn inverse_or_zero(x: Fr) -> Fr {
-    x.inverse().unwrap_or(Fr::zero())
+    Option::from(x.invert()).unwrap_or(Fr::ZERO)
 }
 
-impl ConstraintSynthesizer<Fr> for TransferCircuit {
-    fn generate_constraints(self, cs: ConstraintSystemRef<Fr>) -> Result<(), SynthesisError> {
-        #[cfg(test)]
-        let (out_boolean, c4, c11, c13, c14) = (
-            self.mutation != Mutation::NoRangeCheckOutputs,
-            self.mutation != Mutation::NoMembershipC4,
-            self.mutation != Mutation::NoAssetRevealC11,
-            self.mutation != Mutation::NoDistinctNfC13,
-            self.mutation != Mutation::NoNonVacuityC14,
+impl<const MUT: u8> TransferCircuit<MUT> {
+    fn val<T>(&self, f: impl FnOnce(&Witness) -> T) -> Value<T> {
+        match &self.w {
+            Some(w) => Value::known(f(w)),
+            None => Value::unknown(),
+        }
+    }
+
+    /// Whether the constraint group `group` (a `mutant` id) is part of this circuit.
+    fn keeps(group: u8) -> bool {
+        !cfg!(test) || MUT != group
+    }
+
+    /// `honest`, the cell a constraint derives. Mutant `group` puts an unconstrained cell in its place,
+    /// holding the value `forced` picks from the witness, or the honest value if it picks none.
+    #[cfg(test)]
+    fn free_if(
+        &self,
+        group: u8,
+        mut layouter: impl Layouter<Fr>,
+        column: Column<Advice>,
+        honest: Cell,
+        forced: impl Fn(&Witness) -> Option<Fr>,
+    ) -> Result<Cell, Error> {
+        if MUT != group {
+            return Ok(honest);
+        }
+        let value = match self.w.as_ref().and_then(&forced) {
+            Some(v) => Value::known(v),
+            None => honest.value().copied(),
+        };
+        layouter.assign_region(
+            || "unconstrained witness",
+            |mut region| region.assign_advice(|| "free", column, 0, || value),
+        )
+    }
+}
+
+impl<const MUT: u8> Circuit<Fr> for TransferCircuit<MUT> {
+    type Config = TransferConfig;
+    type FloorPlanner = V1;
+
+    fn without_witnesses(&self) -> Self {
+        Self { w: None }
+    }
+
+    fn configure(meta: &mut ConstraintSystem<Fr>) -> TransferConfig {
+        let advice = [(); 5].map(|_| meta.advice_column());
+        for c in advice {
+            meta.enable_equality(c);
+        }
+        let instance = meta.instance_column();
+        meta.enable_equality(instance);
+
+        let rc_a = [(); 3].map(|_| meta.fixed_column());
+        let rc_b = [(); 3].map(|_| meta.fixed_column());
+        // Constants share rc_b[0], which Pow5Chip enables for equality anyway (Orchard does the same).
+        meta.enable_constant(rc_b[0]);
+
+        let poseidon_0 = Pow5Chip::configure::<P128Pow5T3>(
+            meta,
+            [advice[0], advice[1], advice[2]],
+            advice[3],
+            rc_a,
+            rc_b,
         );
-        #[cfg(not(test))]
-        let (out_boolean, c4, c11, c13, c14) = (true, true, true, true, true);
+        let swap_0 = CondSwapChip::configure(meta, advice);
 
-        let mut x = Vec::with_capacity(N_PUBLIC);
-        for v in self.public.iter() {
-            x.push(FpVar::new_input(cs.clone(), || Ok(*v))?);
+        let lane = [(); 4].map(|_| meta.advice_column());
+        for c in lane {
+            meta.enable_equality(c);
         }
-        let (anchor, nf, cm_pub) = (&x[0], [&x[1], &x[2]], [&x[3], &x[4], &x[5]]);
-        let (v_pub_in, v_pub_out, asset_pub, ext_hash) = (&x[6], &x[7], &x[8], &x[9]);
+        let rc_a2 = [(); 3].map(|_| meta.fixed_column());
+        let rc_b2 = [(); 3].map(|_| meta.fixed_column());
+        let poseidon_1 = Pow5Chip::configure::<P128Pow5T3>(
+            meta,
+            [lane[0], lane[1], lane[2]],
+            lane[3],
+            rc_a2,
+            rc_b2,
+        );
+        // The fifth CondSwap column of lane 1 is the range-check column of lane 0.
+        let swap_1 = CondSwapChip::configure(meta, [lane[0], lane[1], lane[2], lane[3], advice[4]]);
 
-        // C1 keys
-        let ask = FpVar::new_witness(cs.clone(), || Ok(self.ask))?;
-        let nsk = FpVar::new_witness(cs.clone(), || Ok(self.nsk))?;
-        let ak = h(&cs, Tag::Ak, &[ask])?;
-        let nk = h(&cs, Tag::Nk, &[nsk])?;
-        let apk = h(&cs, Tag::Own, &[ak, nk.clone()])?;
-        let asset = FpVar::new_witness(cs.clone(), || Ok(self.asset))?;
+        let table = meta.lookup_table_column();
+        let range = <LookupRangeCheckConfig<Fr, RC_K> as LookupRangeCheck<Fr, RC_K>>::configure(
+            meta, advice[4], table,
+        );
 
-        let mut v_in = Vec::with_capacity(2);
-        for (i, inp) in self.inputs.iter().enumerate() {
-            let v = range64(&cs, &inp.v, true)?; // C2
-            let rho = FpVar::new_witness(cs.clone(), || Ok(inp.rho))?;
-            let rcm = FpVar::new_witness(cs.clone(), || Ok(inp.rcm))?;
-            let cm = h(
-                &cs,
-                Tag::Cm,
-                &[apk.clone(), v.clone(), asset.clone(), rho, rcm],
-            )?; // C3
-            let mut cur = cm.clone(); // C4
-            for k in 0..DEPTH {
-                let b = Boolean::new_witness(cs.clone(), || Ok(inp.bits[k]))?;
-                let s = FpVar::new_witness(cs.clone(), || Ok(inp.siblings[k]))?;
-                let left = FpVar::conditionally_select(&b, &s, &cur)?;
-                let right = &cur + &s - &left;
-                cur = h(&cs, Tag::Mt, &[left, right])?;
-            }
-            let is_dummy = v.is_eq(&FpVar::Constant(Fr::zero()))?;
-            if c4 {
-                cur.conditional_enforce_equal(anchor, &!is_dummy)?;
-            }
-            h(&cs, Tag::Nf, &[nk.clone(), cm])?.enforce_equal(nf[i])?; // C5
-            v_in.push(v);
+        let q_conserve = meta.selector();
+        let q_asset = meta.selector();
+        let q_anchor = meta.selector();
+        let q_distinct = meta.selector();
+        let q_nonvac = meta.selector();
+        let q_square = meta.selector();
+
+        // C10: v_in_0 + v_in_1 + v_pub_in = v_out_0 + v_out_1 + v_out_2 + v_pub_out
+        // row r:   [v_in_0, v_in_1, v_pub_in, v_out_0, v_out_1]
+        // row r+1: [v_out_2, v_pub_out, -, -, -]
+        meta.create_gate("C10 conservation", |meta| {
+            let q = meta.query_selector(q_conserve);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            let a2 = meta.query_advice(advice[2], Rotation::cur());
+            let a3 = meta.query_advice(advice[3], Rotation::cur());
+            let a4 = meta.query_advice(advice[4], Rotation::cur());
+            let n0 = meta.query_advice(advice[0], Rotation::next());
+            let n1 = meta.query_advice(advice[1], Rotation::next());
+            Constraints::with_selector(q, [("C10", (a0 + a1 + a2) - (a3 + a4 + n0 + n1))])
+        });
+        // C11: (asset - asset_pub) * (v_pub_in + v_pub_out) = 0
+        meta.create_gate("C11 asset reveal", |meta| {
+            let q = meta.query_selector(q_asset);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            let a2 = meta.query_advice(advice[2], Rotation::cur());
+            let a3 = meta.query_advice(advice[3], Rotation::cur());
+            Constraints::with_selector(q, [("C11", (a0 - a1) * (a2 + a3))])
+        });
+        // C4 with the exemption for dummy inputs: (root_i - anchor) * v_in_i = 0.
+        // v_in_i is an integer in [0, 2^64) (C2), so the product is 0 iff v = 0 or root = anchor.
+        meta.create_gate("C4 anchor", |meta| {
+            let q = meta.query_selector(q_anchor);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            let a2 = meta.query_advice(advice[2], Rotation::cur());
+            Constraints::with_selector(q, [("C4", (a0 - a1) * a2)])
+        });
+        // C13: (nf_0 - nf_1) * inv_nf = 1
+        meta.create_gate("C13 distinct nullifiers", |meta| {
+            let q = meta.query_selector(q_distinct);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            let a2 = meta.query_advice(advice[2], Rotation::cur());
+            let one = Expression::Constant(Fr::ONE);
+            Constraints::with_selector(q, [("C13", (a0 - a1) * a2 - one)])
+        });
+        // C14: (v_in_0 + v_pub_in) * inv_nv = 1
+        meta.create_gate("C14 non-vacuity", |meta| {
+            let q = meta.query_selector(q_nonvac);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            let a2 = meta.query_advice(advice[2], Rotation::cur());
+            let one = Expression::Constant(Fr::ONE);
+            Constraints::with_selector(q, [("C14", (a0 + a1) * a2 - one)])
+        });
+        // C12: ext_hash^2 = e, so that the public input appears in a constraint.
+        meta.create_gate("C12 ext_hash use", |meta| {
+            let q = meta.query_selector(q_square);
+            let a0 = meta.query_advice(advice[0], Rotation::cur());
+            let a1 = meta.query_advice(advice[1], Rotation::cur());
+            Constraints::with_selector(q, [("C12", a0.clone() * a0 - a1)])
+        });
+
+        TransferConfig {
+            advice,
+            instance,
+            poseidon: [poseidon_0, poseidon_1],
+            swap: [swap_0, swap_1],
+            range,
+            table,
+            q_conserve,
+            q_asset,
+            q_anchor,
+            q_distinct,
+            q_nonvac,
+            q_square,
         }
-        // C13 distinct nullifiers: (nf_0 - nf_1) * inv = 1
-        let d_nf = nf[0] - nf[1];
-        let inv_nf = FpVar::new_witness(cs.clone(), || {
-            Ok(inverse_or_zero(self.public[1] - self.public[2]))
-        })?;
-        if c13 {
-            d_nf.mul_equals(&inv_nf, &FpVar::Constant(Fr::one()))?;
-        }
+    }
 
-        let mut v_out_sum = FpVar::Constant(Fr::zero());
-        for (j, o) in self.outputs.iter().enumerate() {
-            let v = range64(&cs, &o.v, out_boolean)?; // C6
-            let rho = h(
-                &cs,
-                Tag::Rho,
-                &[
-                    nf[0].clone(),
-                    nf[1].clone(),
-                    FpVar::Constant(Fr::from(j as u64)),
+    fn synthesize(
+        &self,
+        cfg: TransferConfig,
+        mut layouter: impl Layouter<Fr>,
+    ) -> Result<(), Error> {
+        use mutant::*;
+        let adv = cfg.advice;
+        let inst = cfg.instance;
+
+        layouter.assign_table(
+            || "range table",
+            |mut table| {
+                for i in 0..(1usize << RC_K) {
+                    table.assign_cell(
+                        || "idx",
+                        cfg.table,
+                        i,
+                        || Value::known(Fr::from(i as u64)),
+                    )?;
+                }
+                Ok(())
+            },
+        )?;
+
+        // Values, and C10 on them.
+        let (v_in, v_pub_in, v_out, v_pub_out) = layouter.assign_region(
+            || "values + C10",
+            |mut region| {
+                if Self::keeps(NO_C10_CONSERVATION) {
+                    cfg.q_conserve.enable(&mut region, 0)?;
+                }
+                let v_in0 =
+                    region.assign_advice(|| "v_in_0", adv[0], 0, || self.val(|w| w.inputs[0].v))?;
+                let v_in1 =
+                    region.assign_advice(|| "v_in_1", adv[1], 0, || self.val(|w| w.inputs[1].v))?;
+                let v_pub_in = region.assign_advice_from_instance(
+                    || "v_pub_in",
+                    inst,
+                    I_VPUB_IN,
+                    adv[2],
+                    0,
+                )?;
+                let v_out0 = region.assign_advice(
+                    || "v_out_0",
+                    adv[3],
+                    0,
+                    || self.val(|w| w.outputs[0].v),
+                )?;
+                let v_out1 = region.assign_advice(
+                    || "v_out_1",
+                    adv[4],
+                    0,
+                    || self.val(|w| w.outputs[1].v),
+                )?;
+                let v_out2 = region.assign_advice(
+                    || "v_out_2",
+                    adv[0],
+                    1,
+                    || self.val(|w| w.outputs[2].v),
+                )?;
+                let v_pub_out = region.assign_advice_from_instance(
+                    || "v_pub_out",
+                    inst,
+                    I_VPUB_OUT,
+                    adv[1],
+                    1,
+                )?;
+                Ok((
+                    [v_in0, v_in1],
+                    v_pub_in,
+                    [v_out0, v_out1, v_out2],
+                    v_pub_out,
+                ))
+            },
+        )?;
+
+        // The other private witnesses.
+        let priv_vals: Vec<Value<Fr>> = vec![
+            self.val(|w| w.ask),
+            self.val(|w| w.nsk),
+            self.val(|w| w.asset),
+            self.val(|w| w.inputs[0].rho),
+            self.val(|w| w.inputs[0].rcm),
+            self.val(|w| w.inputs[1].rho),
+            self.val(|w| w.inputs[1].rcm),
+            self.val(|w| w.outputs[0].owner),
+            self.val(|w| w.outputs[0].rcm),
+            self.val(|w| w.outputs[1].owner),
+            self.val(|w| w.outputs[1].rcm),
+            self.val(|w| w.outputs[2].owner),
+            self.val(|w| w.outputs[2].rcm),
+        ];
+        let p = layouter.assign_region(
+            || "private witnesses",
+            |mut region| {
+                priv_vals
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| {
+                        region.assign_advice(|| format!("w{i}"), adv[i % 5], i / 5, || *v)
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            },
+        )?;
+        let (ask, nsk, asset) = (p[0].clone(), p[1].clone(), p[2].clone());
+        let rho_in = [p[3].clone(), p[5].clone()];
+        let rcm_in = [p[4].clone(), p[6].clone()];
+        let owner_out = [p[7].clone(), p[9].clone(), p[11].clone()];
+        let rcm_out = [p[8].clone(), p[10].clone(), p[12].clone()];
+
+        // C1: key derivation.
+        let ak = hash_gadget::<T_AK, 1>(&cfg.poseidon[0], layouter.namespace(|| "C1 ak"), [ask])?;
+        let nk = hash_gadget::<T_NK, 1>(&cfg.poseidon[0], layouter.namespace(|| "C1 nk"), [nsk])?;
+        let apk = hash_gadget::<T_OWN, 2>(
+            &cfg.poseidon[0],
+            layouter.namespace(|| "C1 a_pk"),
+            [ak, nk.clone()],
+        )?;
+
+        // Inputs: C3 opening, C5 nullifier, C4 membership. Input i lives in lane i.
+        let mut nfs = Vec::with_capacity(2);
+        for i in 0..2 {
+            let poseidon = &cfg.poseidon[i];
+            let swap = CondSwapChip::<Fr>::construct(cfg.swap[i].clone());
+            let owner = apk.clone();
+            #[cfg(test)]
+            let owner = self.free_if(
+                NO_C1_KEY_OWNER,
+                layouter.namespace(|| format!("owner_in_{i}")),
+                adv[0],
+                owner,
+                |w| w.inputs[i].owner,
+            )?;
+            let cm_in = hash_gadget::<T_CM, 5>(
+                poseidon,
+                layouter.namespace(|| format!("C3 cm_in_{i}")),
+                [
+                    owner,
+                    v_in[i].clone(),
+                    asset.clone(),
+                    rho_in[i].clone(),
+                    rcm_in[i].clone(),
                 ],
-            )?; // C7
-            let owner = FpVar::new_witness(cs.clone(), || Ok(o.owner))?;
-            let rcm = FpVar::new_witness(cs.clone(), || Ok(o.rcm))?;
-            h(&cs, Tag::Cm, &[owner, v.clone(), asset.clone(), rho, rcm])?
-                .enforce_equal(cm_pub[j])?; // C8
-            v_out_sum += v;
+            )?;
+            let nf = hash_gadget::<T_NF, 2>(
+                poseidon,
+                layouter.namespace(|| format!("C5 nf_{i}")),
+                [nk.clone(), cm_in.clone()],
+            )?;
+            if Self::keeps(NO_C5_NF_BINDING) {
+                layouter.constrain_instance(nf.cell(), inst, I_NF0 + i)?;
+            }
+            nfs.push(nf);
+
+            let mut cur = cm_in;
+            for l in 0..DEPTH {
+                let sib = self.val(|w| w.inputs[i].siblings[l]);
+                let bit = self.val(|w| w.inputs[i].path_bits[l]);
+                let (left, right) = swap.swap(
+                    layouter.namespace(|| format!("C4 swap {i}/{l}")),
+                    (cur, sib),
+                    bit,
+                )?;
+                cur = hash_gadget::<T_MT, 2>(
+                    poseidon,
+                    layouter.namespace(|| format!("C4 node {i}/{l}")),
+                    [left, right],
+                )?;
+            }
+            let root = cur;
+            let v = v_in[i].clone();
+            layouter.assign_region(
+                || format!("C4 anchor check {i}"),
+                |mut region| {
+                    if Self::keeps(NO_C4_ANCHOR) {
+                        cfg.q_anchor.enable(&mut region, 0)?;
+                    }
+                    root.copy_advice(|| "root", &mut region, adv[0], 0)?;
+                    region.assign_advice_from_instance(|| "anchor", inst, I_ANCHOR, adv[1], 0)?;
+                    v.copy_advice(|| "v_in", &mut region, adv[2], 0)?;
+                    Ok(())
+                },
+            )?;
         }
-        // C9 range of public values
-        range64(&cs, &Bits::low64_of(&self.public[6]), true)?.enforce_equal(v_pub_in)?;
-        range64(&cs, &Bits::low64_of(&self.public[7]), true)?.enforce_equal(v_pub_out)?;
-        // C10 conservation (both sides < 4 * 2^64 < r)
-        (&v_in[0] + &v_in[1] + v_pub_in).enforce_equal(&(v_out_sum + v_pub_out))?;
-        // C11 (asset - asset_pub) * (v_pub_in + v_pub_out) = 0
-        if c11 {
-            (&asset - asset_pub)
-                .mul_equals(&(v_pub_in + v_pub_out), &FpVar::Constant(Fr::zero()))?;
+
+        // C13: nf_0 != nf_1.
+        layouter.assign_region(
+            || "C13",
+            |mut region| {
+                if Self::keeps(NO_C13_DISTINCT_NF) {
+                    cfg.q_distinct.enable(&mut region, 0)?;
+                }
+                let a = nfs[0].copy_advice(|| "nf_0", &mut region, adv[0], 0)?;
+                let b = nfs[1].copy_advice(|| "nf_1", &mut region, adv[1], 0)?;
+                let inv = a
+                    .value()
+                    .zip(b.value())
+                    .map(|(a, b)| inverse_or_zero(*a - *b));
+                region.assign_advice(|| "inv_nf", adv[2], 0, || inv)?;
+                Ok(())
+            },
+        )?;
+
+        // C7 rho, C8 output commitments. Output 0 lives in lane 0, outputs 1 and 2 in lane 1.
+        let js = layouter.assign_region(
+            || "output indices",
+            |mut region| {
+                (0..3u64)
+                    .map(|j| {
+                        region.assign_advice_from_constant(|| "j", adv[j as usize], 0, Fr::from(j))
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            },
+        )?;
+        for j in 0..3 {
+            let poseidon = &cfg.poseidon[j.min(1)];
+            let rho = hash_gadget::<T_RHO, 3>(
+                poseidon,
+                layouter.namespace(|| format!("C7 rho_{j}")),
+                [nfs[0].clone(), nfs[1].clone(), js[j].clone()],
+            )?;
+            #[cfg(test)]
+            let rho = self.free_if(
+                NO_C7_RHO,
+                layouter.namespace(|| format!("rho_{j}")),
+                adv[0],
+                rho,
+                |w| w.outputs[j].rho,
+            )?;
+            let cm = hash_gadget::<T_CM, 5>(
+                poseidon,
+                layouter.namespace(|| format!("C8 cm_out_{j}")),
+                [
+                    owner_out[j].clone(),
+                    v_out[j].clone(),
+                    asset.clone(),
+                    rho,
+                    rcm_out[j].clone(),
+                ],
+            )?;
+            if Self::keeps(NO_C8_CM_BINDING) {
+                layouter.constrain_instance(cm.cell(), inst, I_CM0 + j)?;
+            }
         }
-        // C12 ext_hash appears in a constraint
-        let _ = ext_hash.square()?;
-        // C14 non-vacuity: (v_in_0 + v_pub_in) * inv = 1
-        let nv = &v_in[0] + v_pub_in;
-        let nv_val = self.inputs[0].v.value() + self.public[6];
-        let inv_nv = FpVar::new_witness(cs.clone(), || Ok(inverse_or_zero(nv_val)))?;
-        if c14 {
-            nv.mul_equals(&inv_nv, &FpVar::Constant(Fr::one()))?;
+
+        // C2, C6, C9: 64-bit range checks.
+        let mut ranged: Vec<(&str, &Cell)> = Vec::new();
+        if Self::keeps(NO_C2_RANGE_IN) {
+            ranged.push(("C2 v_in_0", &v_in[0]));
+            ranged.push(("C2 v_in_1", &v_in[1]));
+        }
+        if Self::keeps(NO_C6_RANGE_OUT) {
+            ranged.push(("C6 v_out_0", &v_out[0]));
+            ranged.push(("C6 v_out_1", &v_out[1]));
+            ranged.push(("C6 v_out_2", &v_out[2]));
+        }
+        if Self::keeps(NO_C9_RANGE_PUB) {
+            ranged.push(("C9 v_pub_in", &v_pub_in));
+            ranged.push(("C9 v_pub_out", &v_pub_out));
+        }
+        for (name, cell) in ranged {
+            cfg.range
+                .copy_check(layouter.namespace(|| name), cell.clone(), RC_WORDS, true)?;
+        }
+
+        // C11: asset reveal.
+        layouter.assign_region(
+            || "C11",
+            |mut region| {
+                if Self::keeps(NO_C11_ASSET) {
+                    cfg.q_asset.enable(&mut region, 0)?;
+                }
+                asset.copy_advice(|| "asset", &mut region, adv[0], 0)?;
+                region.assign_advice_from_instance(|| "asset_pub", inst, I_ASSET_PUB, adv[1], 0)?;
+                v_pub_in.copy_advice(|| "v_pub_in", &mut region, adv[2], 0)?;
+                v_pub_out.copy_advice(|| "v_pub_out", &mut region, adv[3], 0)?;
+                Ok(())
+            },
+        )?;
+
+        // C14: non-vacuity.
+        layouter.assign_region(
+            || "C14",
+            |mut region| {
+                if Self::keeps(NO_C14_NONVACUITY) {
+                    cfg.q_nonvac.enable(&mut region, 0)?;
+                }
+                let a = v_in[0].copy_advice(|| "v_in_0", &mut region, adv[0], 0)?;
+                let b = v_pub_in.copy_advice(|| "v_pub_in", &mut region, adv[1], 0)?;
+                let inv = a
+                    .value()
+                    .zip(b.value())
+                    .map(|(a, b)| inverse_or_zero(*a + *b));
+                region.assign_advice(|| "inv_nv", adv[2], 0, || inv)?;
+                Ok(())
+            },
+        )?;
+
+        // C12: ext_hash appears in a constraint.
+        if Self::keeps(NO_C12_EXT_USE) {
+            layouter.assign_region(
+                || "C12",
+                |mut region| {
+                    cfg.q_square.enable(&mut region, 0)?;
+                    let e = region.assign_advice_from_instance(
+                        || "ext_hash",
+                        inst,
+                        I_EXT,
+                        adv[0],
+                        0,
+                    )?;
+                    region.assign_advice(
+                        || "ext^2",
+                        adv[1],
+                        0,
+                        || e.value().map(|x| x.square()),
+                    )?;
+                    Ok(())
+                },
+            )?;
         }
         Ok(())
     }

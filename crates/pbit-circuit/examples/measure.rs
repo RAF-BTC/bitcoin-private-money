@@ -1,17 +1,38 @@
-//! Measurements of R_transfer v0.1 (release build): constraints, insecure setup, key sizes, prove,
-//! verify, batch_verify. Usage: cargo run --release -p pbit-circuit --example measure [reps]
-//! Writes nothing; prints one JSON object.
-use ark_bls12_381::Fr;
-use ark_ff::{UniformRand, Zero};
-use ark_serialize::{CanonicalSerialize, Compress};
+//! Measurements of R_transfer v0.1 (release build): key derivation, proof size, prove, verify, peak
+//! memory. Wall time and process CPU time (user + system, all threads) are reported side by side.
+//! Usage: cargo run --release -p pbit-circuit --example measure [reps]
+//! Set RAYON_NUM_THREADS=1 for the one-thread prover. Writes nothing; prints one JSON object.
 use pbit_circuit::*;
 use pbit_core::merkle::{MerklePath, Tree, DEPTH};
 use pbit_core::note::{asset_from_manifest_id, rcm_from_rseed, rho_out, Note, SpendingKey};
+use pbit_core::Fr;
 use std::time::Instant;
 
-fn median(mut v: Vec<f64>) -> f64 {
+fn rusage() -> libc::rusage {
+    let mut ru: libc::rusage = unsafe { std::mem::zeroed() };
+    // SAFETY: `ru` is a valid, writable rusage and RUSAGE_SELF is a valid target.
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut ru) };
+    ru
+}
+
+/// Process CPU time in milliseconds.
+fn cpu_ms() -> f64 {
+    let ru = rusage();
+    let ms = |tv: libc::timeval| tv.tv_sec as f64 * 1e3 + tv.tv_usec as f64 / 1e3;
+    ms(ru.ru_utime) + ms(ru.ru_stime)
+}
+
+/// Runs `f`; returns its result with the wall and CPU milliseconds it took.
+fn timed<T>(f: impl FnOnce() -> T) -> (T, f64, f64) {
+    let (t, c) = (Instant::now(), cpu_ms());
+    let out = f();
+    (out, t.elapsed().as_secs_f64() * 1e3, cpu_ms() - c)
+}
+
+fn median_p95(mut v: Vec<f64>) -> (f64, f64) {
     v.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    v[v.len() / 2]
+    let p95 = ((v.len() as f64) * 0.95).ceil() as usize - 1;
+    (v[v.len() / 2], v[p95.min(v.len() - 1)])
 }
 
 fn main() {
@@ -19,15 +40,11 @@ fn main() {
         .nth(1)
         .map(|s| s.parse().unwrap())
         .unwrap_or(10);
-    let mut rng = rand::thread_rng();
-    let t = Instant::now();
-    let n_constraints = num_constraints();
-    let synth_ms = t.elapsed().as_secs_f64() * 1e3;
-    let t = Instant::now();
-    let keys = setup_insecure_single_party([42u8; 32]);
-    let setup_ms = t.elapsed().as_secs_f64() * 1e3;
+    let (reader, verifier_wall, verifier_cpu) = timed(VerifierContext::new);
+    let (ctx, prover_wall, prover_cpu) = timed(ProverContext::new);
+    assert_eq!(vk_id(&reader), vk_id(ctx.verifier()));
 
-    // one realistic transfer: alice spends a 100 note (real Merkle path in a 3-leaf tree) + a dummy
+    // one realistic transfer: alice spends a 100 note (real Merkle path in a 3-leaf tree) and a dummy
     let alice = SpendingKey::from_seed64(&[1u8; 64]);
     let bob = SpendingKey::from_seed64(&[2u8; 64]).fvk().a_pk();
     let fvk = alice.fvk();
@@ -37,19 +54,19 @@ fn main() {
         owner: a,
         v: 100,
         asset,
-        rho: Fr::rand(&mut rng),
+        rho: Fr::from(11u64),
         rcm: rcm_from_rseed(&[5u8; 32]),
     };
     let mut tree = Tree::new();
-    tree.append(Fr::rand(&mut rng));
+    tree.append(Fr::from(1u64));
     let pos = tree.append(n100.cm());
-    tree.append(Fr::rand(&mut rng));
+    tree.append(Fr::from(2u64));
     let dummy = Note {
         owner: a,
         v: 0,
         asset,
-        rho: Fr::rand(&mut rng),
-        rcm: Fr::rand(&mut rng),
+        rho: Fr::from(12u64),
+        rcm: Fr::from(13u64),
     };
     let (nf0, nf1) = (n100.nullifier(&fvk.nk), dummy.nullifier(&fvk.nk));
     let outs = [(bob, 37u64), (a, 63u64), (a, 0u64)];
@@ -66,6 +83,7 @@ fn main() {
             .cm()
         })
         .collect();
+    let zero = Fr::from(0u64);
     let public = [
         tree.root(),
         nf0,
@@ -73,9 +91,9 @@ fn main() {
         cms[0],
         cms[1],
         cms[2],
-        Fr::zero(),
-        Fr::zero(),
-        Fr::zero(),
+        zero,
+        zero,
+        zero,
         Fr::from(12345u64),
     ];
     let w = TransferWitness {
@@ -94,78 +112,59 @@ fn main() {
                 rho: dummy.rho,
                 rcm: dummy.rcm,
                 path: MerklePath {
-                    siblings: [Fr::zero(); DEPTH],
+                    siblings: [zero; DEPTH],
                     bits: [false; DEPTH],
                 },
             },
         ],
-        outputs: [
-            OutputWitness {
-                owner: outs[0].0,
-                v: 37,
-                rcm: rcms[0],
-            },
-            OutputWitness {
-                owner: outs[1].0,
-                v: 63,
-                rcm: rcms[1],
-            },
-            OutputWitness {
-                owner: outs[2].0,
-                v: 0,
-                rcm: rcms[2],
-            },
-        ],
+        outputs: std::array::from_fn(|j| OutputWitness {
+            owner: outs[j].0,
+            v: outs[j].1,
+            rcm: rcms[j],
+        }),
     };
-    let mut pt = vec![];
-    let mut proof = [0u8; 192];
+
+    let (mut prove_wall, mut prove_cpu) = (vec![], vec![]);
+    let mut proof = [0u8; PROOF_LEN];
     for _ in 0..reps {
-        let t = Instant::now();
-        proof = prove(&keys.pk, &public, &w).unwrap();
-        pt.push(t.elapsed().as_secs_f64() * 1e3);
+        let (p, wall, cpu) = timed(|| prove(&ctx, &public, &w).unwrap());
+        proof = p;
+        prove_wall.push(wall);
+        prove_cpu.push(cpu);
     }
-    let pk_path = std::env::temp_dir().join(format!("pbit-measure-{}.pk", std::process::id()));
-    let t = Instant::now();
-    pk_save(&keys.pk, &pk_path).unwrap();
-    let pk_save_ms = t.elapsed().as_secs_f64() * 1e3;
-    let pk_file_bytes = std::fs::metadata(&pk_path).unwrap().len();
-    let t = Instant::now();
-    let pk_loaded = pk_load_checked(&pk_path, &pk_sha256(&keys.pk)).unwrap();
-    let pk_load_checked_ms = t.elapsed().as_secs_f64() * 1e3;
-    let t = Instant::now();
-    pk_check(&pk_loaded, &keys.vk).unwrap();
-    let pk_check_ms = t.elapsed().as_secs_f64() * 1e3;
-    std::fs::remove_file(&pk_path).unwrap();
-    let mut vt = vec![];
+    let rss_after_proving = rusage().ru_maxrss;
+
+    let mut altered = public;
+    altered[3] += Fr::from(1u64);
+    let (mut ok_wall, mut ok_cpu, mut bad_wall, mut bad_cpu) = (vec![], vec![], vec![], vec![]);
     for _ in 0..(reps * 10) {
-        let t = Instant::now();
-        assert!(verify(&keys.vk, &public, &proof));
-        vt.push(t.elapsed().as_secs_f64() * 1e3);
+        let (ok, wall, cpu) = timed(|| verify(&reader, &public, &proof));
+        assert!(ok);
+        ok_wall.push(wall);
+        ok_cpu.push(cpu);
+        let (ok, wall, cpu) = timed(|| verify(&reader, &altered, &proof));
+        assert!(!ok);
+        bad_wall.push(wall);
+        bad_cpu.push(cpu);
     }
-    let mut bt = serde_json::Map::new();
-    for n in [8usize, 64, 668] {
-        let items: Vec<([Fr; 10], [u8; 192])> = (0..n).map(|_| (public, proof)).collect();
-        let mut v = vec![];
-        for _ in 0..3 {
-            let t = Instant::now();
-            assert!(batch_verify(&keys.vk, &[0u8; 32], &items));
-            v.push(t.elapsed().as_secs_f64() * 1e3 / n as f64);
-        }
-        bt.insert(format!("n{n}_ms_per_proof"), median(v).into());
-    }
+    let stat = |v: Vec<f64>| {
+        let (median, p95) = median_p95(v);
+        serde_json::json!({"median": median, "p95": p95})
+    };
     let out = serde_json::json!({
-        "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14)",
-        "threads": std::env::var("RAYON_NUM_THREADS").unwrap_or("default".into()),
-        "num_constraints": n_constraints, "synthesis_ms": synth_ms,
-        "setup_insecure_ms": setup_ms,
-        "pk_bytes_compressed": keys.pk.serialized_size(Compress::Yes), "pk_bytes_uncompressed": keys.pk.serialized_size(Compress::No),
-        "vk_bytes": vk_to_bytes(&keys.vk).len(), "vk_id": hex::encode(vk_id(&keys.vk)),
-        "proof_bytes": 192,
-        "prove_ms_median": median(pt.clone()), "prove_ms_all": pt, "prove_includes": "native check + constraint satisfaction check + Groth16 prove",
-        "pk_file_bytes": pk_file_bytes, "pk_save_ms": pk_save_ms, "pk_load_checked_ms": pk_load_checked_ms,
-        "pk_check_ms": pk_check_ms,
-        "verify_ms_median": median(vt), "verify_includes": "strict decoding with subgroup checks + 3 Miller loops (2 with prepared lines) + 1 final exponentiation, prepared VK cached",
-        "batch_verify": bt,
+        "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+        "k": K,
+        "rayon_threads": std::env::var("RAYON_NUM_THREADS").unwrap_or("default (all cores)".into()),
+        "vk_id": hex::encode(vk_id(&reader)),
+        "vk_pinned_text_bytes": vk_pinned_text(&reader).len(),
+        "proof_bytes": proof.len(),
+        "verifier_context_new_ms": {"wall": verifier_wall, "cpu": verifier_cpu, "includes": "Params::new + keygen_vk + pinned text + SHA256"},
+        "prover_context_new_ms": {"wall": prover_wall, "cpu": prover_cpu, "includes": "Params::new + keygen_vk + keygen_pk"},
+        "prove_ms": {"wall": stat(prove_wall), "cpu": stat(prove_cpu), "reps": reps, "includes": "native check + create_proof + self-verification"},
+        "verify_valid_ms": {"wall": stat(ok_wall), "cpu": stat(ok_cpu), "reps": reps * 10},
+        "verify_invalid_ms": {"wall": stat(bad_wall), "cpu": stat(bad_cpu), "reps": reps * 10, "case": "cm_0 + 1"},
+        "max_rss_after_proving": rss_after_proving,
+        "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
     });
     println!("{}", serde_json::to_string_pretty(&out).unwrap());
 }
