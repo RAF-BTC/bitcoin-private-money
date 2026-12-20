@@ -30,9 +30,10 @@ L'ultima versione con Groth16 è il commit `109bc65`. Non resta nel workspace: c
 | 8 | Manifest | `version` resta 0. `vks[0].system = "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2"`. Un client rifiuta un manifest con un `system` che non implementa |
 | 9 | Verifica | Un thread per envelope, come in §8.5.11. Con 10 thread dentro il verificatore la CPU raddoppia (12,3 ms contro 6,6) |
 | 10 | Batch | La regola resta: un envelope vale solo se ogni prova è valida da sola. La verifica in batch è un'ottimizzazione facoltativa |
-| 11 | Trasporto | Le tx portanti restano versione 2, non TRUC, quindi il limite di 1.000 vB non si applica. Da verificare su regtest con record da 4.696 B. Limite di standardness: circa 84 record per tx portante |
+| 11 | Trasporto | Le tx portanti restano versione 2, non TRUC, quindi il limite di 1.000 vB non si applica. Misurato da A su regtest: 1.440 vB per un pagamento singolo, 1.181,53 vB per ogni record in più, 84 record per tx portante, 842 per blocco |
 | 12 | Secondo verificatore | Python puro, scritto da F, senza `halo2_proofs`. Ricalcola i generatori IPA con hash-to-curve: non si fida di punti esportati |
 | 13 | E2 (cifratura verificata) | Fuori da questa ondata |
+| 14 | Sorgente | Il manifest fissa anche un archivio del sorgente (`source_inscription`, `source_sha256`), iscritto come gli altri artefatti. Il testo della chiave non dice da solo che la chiave è quella giusta (F URGENT 30): lo si controlla rigenerandola dal sorgente |
 
 ## Fasi
 
