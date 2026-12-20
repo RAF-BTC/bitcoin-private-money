@@ -16,3 +16,8 @@ results/extra/*/deploy/pk.bin
 results/T19-T34/*.state*
 tools/ws08/
 tools/target-ws08/
+tools/ws10/
+results/extra/*/deploy/pk-evil.bin
+results/extra/*/evil/
+results/extra/*/from-chain/
+results/scenario/*/from-chain/

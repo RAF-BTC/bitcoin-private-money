@@ -4,6 +4,7 @@ Proofs are verified with snarkjs 0.8.0 (reader/verifier.py), never with arkworks
 """
 import hashlib
 import json
+import re
 import struct
 from decimal import Decimal
 
@@ -27,10 +28,49 @@ class MissingData(Exception):
     """Spec 0.7 §8.5.7: a block or a prevout is unavailable. The reader stops at the previous height."""
 
 
+INSCRIPTION_ID = re.compile(r"^[0-9a-f]{64}i(0|[1-9][0-9]*)$")
+
+
+MANIFEST_KEYS = {"activation_height", "anchor_window", "asset", "min_carrier_feerate", "network", "poseidon_params_inscription",
+                 "poseidon_params_sha256", "protocol", "spec_inscription", "spec_sha256", "version", "vks"}
+ASSET_KEYS = {"decimals", "issuer_xonly", "name", "supply_cap"}
+VK_KEYS = {"index", "pk_sha256", "system", "vk_inscription", "vk_sha256"}
+
+
+def check_manifest_010(manifest: dict):
+    """spec 0.10 §9: exactly the fields of §9, canonical form, ASCII, every artifact reachable by an ord
+    inscription id, issuer key on secp256k1 (B refuses the same manifests, results/manifest-probe.json)."""
+    if set(manifest) != MANIFEST_KEYS or set(manifest["asset"]) != ASSET_KEYS or any(set(v) != VK_KEYS for v in manifest["vks"]):
+        raise ValueError("manifest fields differ from spec §9 (unknown or missing keys)")
+    if secp.lift_x(int(manifest["asset"]["issuer_xonly"], 16)) is None:
+        raise ValueError("issuer_xonly is not a valid x-only key")
+    for k in ("poseidon_params_inscription", "spec_inscription"):
+        if not INSCRIPTION_ID.match(str(manifest.get(k, ""))) or int(manifest[k].split("i")[1]) > 0xFFFFFFFF:
+            raise ValueError("manifest %s missing or not an inscription id <txid>i<n> (spec 0.10 §9)" % k)
+    for v in manifest["vks"]:
+        if not INSCRIPTION_ID.match(str(v.get("vk_inscription", ""))):
+            raise ValueError("vks[%s].vk_inscription not an inscription id (spec 0.10 §9)" % v.get("index"))
+    idx = [int(v["index"]) for v in manifest["vks"]]
+    if sorted(idx) != list(range(len(idx))):
+        raise ValueError("vks indices must be 0..n-1 without repeats")
+    text = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
+    if not text.isascii():
+        raise ValueError("manifest must be ASCII")
+    return text
+
+
 class Config:
     def __init__(self, manifest: dict, manifest_id: str, vk_bytes: dict, nf_sort: str = "bytes",
-                 digest_version: str = "0.5", params_file: str = None, poseidon: Poseidon = None):
+                 digest_version: str = "0.5", params_file: str = None, poseidon: Poseidon = None,
+                 manifest_sha256: str = None, manifest_text: str = None):
         self.manifest = manifest
+        text = check_manifest_010(manifest)
+        if manifest_text is not None and manifest_text != text:
+            raise ValueError("manifest file is not in canonical form (spec §9)")
+        if manifest_sha256 is not None and hashlib.sha256(text.encode()).hexdigest() != manifest_sha256:
+            raise ValueError("manifest SHA256 differs from the configured pin (spec §9)")
+        if manifest.get("protocol") != "PBIT" or manifest.get("version") != 0:
+            raise ValueError("protocol PBIT version 0 expected")
         if "i" in manifest_id:  # "<txid display hex>i<index>"
             txid_hex, idx = manifest_id.split("i")
             self.manifest_id_bytes = bytes.fromhex(txid_hex)[::-1] + struct.pack("<I", int(idx))

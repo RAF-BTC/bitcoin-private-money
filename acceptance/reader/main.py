@@ -67,7 +67,11 @@ def main():
     ap.add_argument("cmd", choices=["sync"])
     ap.add_argument("--rpcport", type=int, required=True)
     ap.add_argument("--datadir", required=True)
-    ap.add_argument("--manifest", required=True)
+    ap.add_argument("--manifest", help="canonical manifest file (or use --from-chain)")
+    ap.add_argument("--manifest-sha256", help="spec §9 pin of the manifest bytes")
+    ap.add_argument("--from-chain", action="store_true",
+                    help="spec 0.10: fetch manifest, VKs, params and spec from their inscriptions (needs --manifest-id in <txid>i<n> form and --manifest-sha256)")
+    ap.add_argument("--save-artifacts", default=None, help="with --from-chain: directory where the fetched artifacts are written")
     ap.add_argument("--manifest-id", required=True)
     ap.add_argument("--vk", action="append", default=[], help="index=path to arkworks-compressed VK bytes")
     ap.add_argument("--nf-sort", choices=["bytes", "int"], default="bytes")
@@ -82,11 +86,29 @@ def main():
     VERBOSE = a.verbose
     rpc = RPC(a.rpcport, a.datadir)
     rpc.assert_regtest()
-    vks = {}
-    for spec in a.vk:
-        i, p = spec.split("=", 1)
-        vks[int(i)] = open(p, "rb").read()
-    cfg = Config(json.load(open(a.manifest)), a.manifest_id, vks, a.nf_sort, a.digest_version, a.params)
+    if a.from_chain:
+        import hashlib
+        import os
+        from .bootstrap import bootstrap
+        m, text, vks, params, spec, report = bootstrap(rpc, a.manifest_id, a.manifest_sha256)
+        d = a.save_artifacts or os.path.join(os.path.dirname(os.path.abspath(a.log)) if a.log != "/dev/null" else ".", "from-chain")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "manifest.json"), "w").write(text)
+        open(os.path.join(d, "poseidon-params.json"), "wb").write(params)
+        open(os.path.join(d, "spec.md"), "wb").write(spec)
+        for i, b in vks.items():
+            open(os.path.join(d, "vk%d.bin" % i), "wb").write(b)
+        print("# bootstrap from chain: " + json.dumps([{k: r[k] for k in ("artifact", "id", "bytes", "ok")} for r in report]), file=sys.stderr)
+        cfg = Config(m, a.manifest_id, vks, a.nf_sort, a.digest_version, os.path.join(d, "poseidon-params.json"),
+                     manifest_sha256=a.manifest_sha256, manifest_text=text)
+    else:
+        vks = {}
+        for spec in a.vk:
+            i, p = spec.split("=", 1)
+            vks[int(i)] = open(p, "rb").read()
+        text = open(a.manifest).read()
+        cfg = Config(json.loads(text), a.manifest_id, vks, a.nf_sort, a.digest_version, a.params,
+                     manifest_sha256=a.manifest_sha256, manifest_text=text)
     L = Ledger(cfg)
     start = max(0, cfg.activation - cfg.window)
     out = sys.stdout if a.digests == "-" else open(a.digests, "w")
