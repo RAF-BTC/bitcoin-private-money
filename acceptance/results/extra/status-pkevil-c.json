@@ -1,0 +1,69 @@
+{
+ "utc": "2026-12-20T14:20:36Z",
+ "runs": {
+  "pkevil": {
+   "mode": "pkevil",
+   "variant": "c",
+   "steps": [
+    {
+     "step": "PK sovvertito: il wallet di C non pubblica prove che non verificano",
+     "result": "ok",
+     "detail": "[]"
+    },
+    {
+     "step": "PK sovvertito: nessuna impronta del wallet nelle prove pubblicate",
+     "result": "ok",
+     "detail": "A identico nei 0 record dello stesso wallet: False"
+    },
+    {
+     "step": "lettori Python e Rust concordi: PK sovvertito",
+     "result": "ok",
+     "detail": "altezze 17, diverse []"
+    }
+   ],
+   "attack_tool": {
+    "w4_variant_a_pk_load_verified": "refused: beta_g1 or delta_g1 is the identity",
+    "w4_variant_b_pk_load_verified": "refused: self-test proof made with this PK does not verify against the pinned VK",
+    "w4_variant_c_pk_load_verified": "accepted",
+    "w4_variant_c_mint_proof_verifies": false,
+    "honest_proofs_verify": true,
+    "honest_A_randomised": true,
+    "evil_a_query_index_of_ask": 11,
+    "evil_file_passes_pk_load_checked": true,
+    "evil_pk_vk_id_equals_pinned_vk": true,
+    "evil_proof_verifies": false,
+    "A_alice_record1_eq_A_alice_record2": true,
+    "A_alice_eq_ask_times_G": true,
+    "A_alice_ne_A_bob": true,
+    "evil_pk_bytes": 6266736,
+    "evil_pk_sha256": "b27ee4be6c6192733094d0f828838470f10e4ea91f04323e6ead4de176b1ad61"
+   },
+   "deployment": {
+    "manifest_sha256": "6c289eb7308883f42f95cd1d13ebe435e34d14c217a849520632bde40ff738d2",
+    "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+    "activation": 112,
+    "manifest_id_hex": "6c289eb7308883f42f95cd1d13ebe435e34d14c217a849520632bde40ff738d200000000",
+    "inscriptions": {}
+   },
+   "wallet_mint_outputs": [
+    {
+     "rc": 1,
+     "out": "e proving key (a few seconds)...\nError: The proving key is not consistent with the manifest: the proof it made does not verify against the manifest's verifying key. The payment was discarded; nothing was stored, exported or published. Get the proving key from another source and check the deployment."
+    },
+    {
+     "rc": 1,
+     "out": "e proving key (a few seconds)...\nError: The proving key is not consistent with the manifest: the proof it made does not verify against the manifest's verifying key. The payment was discarded; nothing was stored, exported or published. Get the proving key from another source and check the deployment."
+    }
+   ],
+   "records_on_chain": [],
+   "defects": [],
+   "result": "ok"
+  }
+ },
+ "binaries": {
+  "acceptance/tools/target-ws11/release/pbit": "2026-12-20 15:08:58",
+  "acceptance/tools/target-ws11/release/pbit-relayer": "2026-12-20 15:08:57",
+  "acceptance/tools/target-ws11/release/pbit-ledger": "2026-12-20 15:08:56"
+ },
+ "result": "ESEGUITO"
+}

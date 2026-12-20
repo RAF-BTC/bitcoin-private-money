@@ -1,0 +1,66 @@
+{
+ "per_record": {
+  "worst": {
+   "vsize_per_record": 248.1,
+   "default": {
+    "cpu_us": 2690.0,
+    "cpu_us_per_vB": 10.84,
+    "wall_us": 530.0
+   },
+   "1": {
+    "cpu_us": 1760.0,
+    "cpu_us_per_vB": 7.09,
+    "wall_us": 1780.0
+   },
+   "2": {
+    "cpu_us": 1780.0,
+    "cpu_us_per_vB": 7.17,
+    "wall_us": 1030.0
+   },
+   "4": {
+    "cpu_us": 1940.0,
+    "cpu_us_per_vB": 7.82,
+    "wall_us": 690.0
+   }
+  },
+  "batch100": {
+   "vsize_per_record": 168.9,
+   "default": {
+    "cpu_us": 1160.0,
+    "cpu_us_per_vB": 6.87,
+    "wall_us": 360.0
+   },
+   "1": {
+    "cpu_us": 820.0,
+    "cpu_us_per_vB": 4.85,
+    "wall_us": 870.0
+   },
+   "2": {
+    "cpu_us": 830.0,
+    "cpu_us_per_vB": 4.91,
+    "wall_us": 560.0
+   },
+   "4": {
+    "cpu_us": 840.0,
+    "cpu_us_per_vB": 4.97,
+    "wall_us": 440.0
+   }
+  }
+ },
+ "load_before": [
+  3.55908203125,
+  6.85009765625,
+  11.5791015625
+ ],
+ "during": {
+  "min": 2.65673828125,
+  "max": 3.13232421875,
+  "median": 2.708984375,
+  "n": 26
+ },
+ "after": [
+  3.12158203125,
+  5.5830078125,
+  10.498046875
+ ]
+}

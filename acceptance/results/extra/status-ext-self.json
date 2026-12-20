@@ -4,7 +4,7 @@
   {
    "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
    "result": "ok",
-   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 30577]]"
+   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 32030]]"
   },
   {
    "step": "T21 vk ricostruito dalla catena (872 B, application/octet-stream)",
@@ -17,7 +17,7 @@
    "detail": ""
   },
   {
-   "step": "T21 spec ricostruito dalla catena (30577 B, text/markdown;charset=utf-8)",
+   "step": "T21 spec ricostruito dalla catena (32030 B, text/markdown;charset=utf-8)",
    "result": "ok",
    "detail": ""
   },
@@ -72,9 +72,14 @@
    "detail": "altezze 22, diverse []"
   },
   {
-   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata, saldi invariati",
+   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma: saldi invariati",
    "result": "ok",
-   "detail": "rc=1 esiti=[] saldi=(63, 25, 12)"
+   "detail": "(63, 25, 12)"
+  },
+  {
+   "step": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata",
+   "result": "ok",
+   "detail": "rc=1 esiti=[]"
   },
   {
    "step": "lettori Python e Rust concordi: dopo Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
@@ -84,7 +89,7 @@
   {
    "step": "cancel rifiutato mentre la reveal \u00e8 nel mempool",
    "result": "ok",
-   "detail": "4540ab0c344f74146c18fe849e0c2090e0e861ec752548910205b132948cddf9): it cannot be cancelled."
+   "detail": "3adc5da40fcd11f367d622c751d0bf21fbc6ef64b14c3e0d524d30b5d50fe05a): it cannot be cancelled."
   },
   {
    "step": "dopo il riavvio il nodo non ha pi\u00f9 la reveal",
@@ -94,7 +99,7 @@
   {
    "step": "cancel eseguito (commit spesa per key path)",
    "result": "ok",
-   "detail": "nt's notes stay locked until it expires: anyone who saw its reveal could still publish it."
+   "detail": "en it goes through normally. Either way the payment's notes stay reserved until block 290."
   },
   {
    "step": "il wallet rifiuta di ripubblicare un record annullato",
@@ -118,27 +123,27 @@
   }
  ],
  "deployment": {
-  "manifest_sha256": "9aef4c8b228ae2c27d1e95bb5aeb7b1c81d4477777b71ada9afb0d70af930ec3",
+  "manifest_sha256": "daffa1e6205774f427cdd5454d9d255cc8a812aaadd86016073cf0ff634edca4",
   "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
   "activation": 117,
-  "manifest_id_hex": "7af8458b2e8cfed8ec62acefe7df716f84a17a8ecbdb9b56a5887d1de8b6f21600000000",
+  "manifest_id_hex": "5fbcd1ed4256b7b009c630e47b166211ecf3525ea9fb0f82e63668c2ef98a20d00000000",
   "inscriptions": {
-   "vk": "51ba8e409072e9da0f61d6845e7168a5cf59cf2ff56c1b3577a718c586463767i0",
-   "params": "ecb63e20ec926d033236f4ae05266856a8288ed4d2d00d5414d6a1dea2d7127ai0",
-   "spec": "601ba976406f68d50a4cc133b8bb25b7d7579bdea06e037b2a0f6e7cbeda0997i0",
-   "manifest": "16f2b6e81d7d88a5569bdbcb8e7aa1846f71dfe7efac62ecd8fe8c2e8b45f87ai0"
+   "vk": "107cdafe231bbfee2e8d49a76698512befaa29ae1a5540c7c534e40b45e6a91di0",
+   "params": "15fcd85af0dcd2591b7de8e83a77404e22757ae20b8fb09b1f459c117d2316e4i0",
+   "spec": "4dc7d5e2902e2589bd5e883b32dc4b13d10cdb0d250485ff12c75420da5a9b17i0",
+   "manifest": "0da298efc26836e6820ffba95e52f3ec1162167be430c609b0b75642edd1bc5fi0"
   }
  },
  "wallet_republish": [
   {
    "label": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
    "history_before": [
-    "block     132  received                   37   tx ec65bbe084bd112b5e3f1ea29a01600ba553e5763f83b823a55d7a0a05091247",
-    "waiting #0    sent                       12   to pbrt1qzznlfu\u2026a55ew8  [published, waiting for a block; valid until block 282]"
+    "block     132  received                   37   tx 97a55421ad875ff5126ddb33ab7bfb9bd661110f4862ef09329fcb4e86f53640",
+    "waiting #0    sent                       12   to pbrt1qpyvzua\u2026fwsur9  [published, waiting for a block; valid until block 282]"
    ],
    "rc": 1,
    "stdout": "Synced to block 139.\nBalance: 0 spendable\n         25 arriving (needs 6 confirmations)\nPrivacy level: very weak (3 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
-   "stderr": "Error: Payment #0 is already self-published (commit 6e199fccc8fc256de1e56e6590823e16d717da971285fdc7cb8a0c3027b34900). `pbit sync` sends it again if needed; `pbit cancel 0` cancels it.",
+   "stderr": "Error: Payment #0 is already self-published (commit 091bcad338648014a2668bfbda6d74c9beb1440f1945723ca4e759f99175479f). `pbit sync` sends it again if needed; `pbit cancel 0` cancels it.",
    "f_results": [],
    "balances": [
     63,
@@ -147,6 +152,7 @@
    ]
   }
  ],
+ "defects": [],
  "t15_summary": [
   {
    "step": "MINT 100 -> Alice (emittente, autopubblicato)",

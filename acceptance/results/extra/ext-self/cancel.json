@@ -1,11 +1,11 @@
 {
  "cancel_with_reveal_in_mempool": {
   "rc": 1,
-  "out": "ynced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nError: Payment #1 is already revealed (transaction 4540ab0c344f74146c18fe849e0c2090e0e861ec752548910205b132948cddf9): it cannot be cancelled."
+  "out": "ynced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nError: Payment #1 is already revealed (transaction 3adc5da40fcd11f367d622c751d0bf21fbc6ef64b14c3e0d524d30b5d50fe05a): it cannot be cancelled."
  },
  "cancel_after_mempool_loss": {
   "rc": 0,
-  "out": "ced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nCancellation of payment #1 sent (transaction fb8934d80c4b7fd9c8caefcd91b643e8f115da53a7f5aca1f34adcdeae0189af). Its envelope was not published.\nThe payment's notes stay locked until it expires: anyone who saw its reveal could still publish it."
+  "out": "in the last 144 blocks).\nCancellation of payment #1 sent (transaction 082d43367a0b091a42bda274efc5496747bdf6691dfc9e216ad456bea294e2cf). The cancellation itself publishes nothing.\nA cancel cannot take back a reveal that someone has already seen: anyone who saw it can extract the payment and publish it, and then it goes through normally. Either way the payment's notes stay reserved until block 290."
  },
  "third_party_rebroadcast_of_reveal": "error code: -25\nerror message:\nbad-txns-inputs-missingorspent",
  "republish_after_cancel": {
@@ -17,7 +17,7 @@
   "         25 locked in payments not yet confirmed",
   "Privacy level: very weak (3 private records in the last 144 blocks)."
  ],
- "third_party_carrier": "da1f4346f11190bf67592e8cf185c659d39ba44e091f1c7381f0d3233bb75f16",
+ "third_party_carrier": "4532f1f56ccc3923302e32c42e6a4b27beb2d8e2f91be3c13b45b4db6d51a36c",
  "f_results": [
   "ACCEPTED"
  ],

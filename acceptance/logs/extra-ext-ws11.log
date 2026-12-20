@@ -1,0 +1,62 @@
+regtest node 'extra-ext-self' up: datadir=acceptance/results/extra/ext-self/regtest-node rpc=18536 p2p=18546
+[ok] T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok [["manifest", 978], ["vk0", 872], ["poseidon_params", 137279], ["spec", 32030]]
+[ok] T21 vk ricostruito dalla catena (872 B, application/octet-stream) 
+[ok] T21 params ricostruito dalla catena (137279 B, application/json) 
+[ok] T21 spec ricostruito dalla catena (32030 B, text/markdown;charset=utf-8) 
+[ok] T21 manifest ricostruito dalla catena (978 B, application/json) 
+[ok] T21 pin vk_sha256 del manifest = SHA256 della VK inscritta 
+[ok] T21 vk_inscription del manifest = id reale della VK 
+[ok] T21 pin poseidon_params_sha256 = SHA256 dei parametri inscritti 
+[ok] T21 pin spec_sha256 = SHA256 della spec inscritta 
+[ok] T21 poseidon_params_inscription e spec_inscription del manifest = id reali 
+[ok] Alice riceve 100 (manifest inscritto, id reale) 
+[ok] lettori Python e Rust concordi: dopo MINT altezze 15, diverse []
+[ok] Alice 63 / Bob 37 (63, 37, 0)
+[ok] lettori Python e Rust concordi: dopo Alice -> Bob altezze 22, diverse []
+[ok] Bob ripubblica lo stesso record dal wallet dopo 1 conferma: saldi invariati (63, 25, 12)
+[ok] Bob ripubblica lo stesso record dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata rc=1 esiti=[]
+[ok] lettori Python e Rust concordi: dopo Bob ripubblica lo stesso record dal wallet dopo 1 conferma altezze 30, diverse []
+[ok] cancel rifiutato mentre la reveal è nel mempool 3adc5da40fcd11f367d622c751d0bf21fbc6ef64b14c3e0d524d30b5d50fe05a): it cannot be cancelled.
+[ok] dopo il riavvio il nodo non ha più la reveal 
+[ok] cancel eseguito (commit spesa per key path) en it goes through normally. Either way the payment's notes stay reserved until block 290.
+[ok] il wallet rifiuta di ripubblicare un record annullato 
+[ok] il pagamento annullato viene eseguito da un terzo che ha visto la reveal (63/20/17) esiti ['ACCEPTED'] saldi (63, 20, 17)
+[ok] lettori Python e Rust concordi: dopo la ripubblicazione del terzo altezze 38, diverse []
+[ok] T15 analisi delle portanti (4 portanti, 0 collegamenti) 
+regtest node 'extra-ext-relayer' up: datadir=acceptance/results/extra/ext-relayer/regtest-node rpc=18536 p2p=18546
+[ok] T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok [["manifest", 978], ["vk0", 872], ["poseidon_params", 137279], ["spec", 32030]]
+[ok] T21 vk ricostruito dalla catena (872 B, application/octet-stream) 
+[ok] T21 params ricostruito dalla catena (137279 B, application/json) 
+[ok] T21 spec ricostruito dalla catena (32030 B, text/markdown;charset=utf-8) 
+[ok] T21 manifest ricostruito dalla catena (978 B, application/json) 
+[ok] T21 pin vk_sha256 del manifest = SHA256 della VK inscritta 
+[ok] T21 vk_inscription del manifest = id reale della VK 
+[ok] T21 pin poseidon_params_sha256 = SHA256 dei parametri inscritti 
+[ok] T21 pin spec_sha256 = SHA256 della spec inscritta 
+[ok] T21 poseidon_params_inscription e spec_inscription del manifest = id reali 
+[ok] Alice riceve 100 (manifest inscritto, id reale) 
+[ok] lettori Python e Rust concordi: dopo MINT altezze 15, diverse []
+[ok] Alice 63 / Bob 37 (63, 37, 0)
+[ok] lettori Python e Rust concordi: dopo Alice -> Bob altezze 22, diverse []
+[ok] T14a relayer indisponibile: nessun effetto (63/25*/0) e il wallet lo segnala (63, 0, 0)
+[ok] T14b autopubblicazione dopo relayer indisponibile: 63/25/12 (63, 25, 12)
+[ok] lettori Python e Rust concordi: dopo T14b altezze 36, diverse []
+[ok] T14c il relayer 1 scarta il record già speso {"envelopes":[],"left_in_queue":0,"published":0,"rebroadcast":[],"unpaid_allowance":{"records":1,"sat":5000}}
+[ok] T14d relayer con politica di default rifiuta (FeeNoteUnreadable) Error: record refused: FeeNoteUnreadable
+[ok] T14d ripiego su un secondo relayer (accept_unpaid): 63/20/17 (63, 20, 17)
+[ok] lettori Python e Rust concordi: dopo T14d altezze 44, diverse []
+[ok] T14e doppia pubblicazione nello stesso blocco: un solo ACCEPTED esiti ['ACCEPTED', 'V4_NF_SPENT']
+[ok] T14f Bob ripubblica Z dal wallet dopo 1 conferma: saldi invariati (63, 17, 20)
+[ok] T14f Bob ripubblica Z dal wallet dopo 1 conferma: rifiutata dal wallet, nessuna portante duplicata rc=1 esiti=[]
+[ok] lettori Python e Rust concordi: dopo T14f Bob ripubblica Z dal wallet dopo 1 conferma altezze 52, diverse []
+[ok] T14g Bob prova ad autopubblicare W già minato dal relayer: saldi invariati (63, 16, 21)
+[ok] T14g Bob prova ad autopubblicare W già minato dal relayer: rifiutata dal wallet, nessuna portante duplicata rc=1 esiti=[]
+[ok] lettori Python e Rust concordi: dopo T14g Bob prova ad autopubblicare W già minato dal relayer altezze 60, diverse []
+[ok] pagamento tramite relayer 2: 63/16/21 (63, 16, 21)
+[ok] lettori Python e Rust concordi: dopo il pagamento tramite relayer 2 altezze 60, diverse []
+[ok] budget unpaid: al più 1 record non pagato per blocco massimo per publish 1
+[ok] budget unpaid: spesa del relayer per record non pagati <= 5000 sat al giorno unpaid.jsonl: 4176 sat in 4 pubblicazioni, relayer -2562 sat in tutto
+[ok] budget unpaid: oltre il budget i record restano in coda pubblicati 3 su 6 inviati
+[ok] lettori Python e Rust concordi: dopo lo spam gratuito oltre il budget altezze 82, diverse []
+[ok] T15 analisi delle portanti (10 portanti, 5 collegamenti) 
+rc=0

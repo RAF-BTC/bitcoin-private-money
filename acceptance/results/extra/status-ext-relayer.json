@@ -4,7 +4,7 @@
   {
    "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
    "result": "ok",
-   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 30577]]"
+   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 32030]]"
   },
   {
    "step": "T21 vk ricostruito dalla catena (872 B, application/octet-stream)",
@@ -17,7 +17,7 @@
    "detail": ""
   },
   {
-   "step": "T21 spec ricostruito dalla catena (30577 B, text/markdown;charset=utf-8)",
+   "step": "T21 spec ricostruito dalla catena (32030 B, text/markdown;charset=utf-8)",
    "result": "ok",
    "detail": ""
   },
@@ -89,7 +89,7 @@
   {
    "step": "T14c il relayer 1 scarta il record gi\u00e0 speso",
    "result": "ok",
-   "detail": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[]}"
+   "detail": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}"
   },
   {
    "step": "T14d relayer con politica di default rifiuta (FeeNoteUnreadable)",
@@ -133,8 +133,8 @@
   },
   {
    "step": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer: rifiutata dal wallet, nessuna portante duplicata",
-   "result": "DIFETTO",
-   "detail": "rc=0 esiti=['V4_NF_SPENT']"
+   "result": "ok",
+   "detail": "rc=1 esiti=[]"
   },
   {
    "step": "lettori Python e Rust concordi: dopo T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
@@ -152,45 +152,55 @@
    "detail": "altezze 60, diverse []"
   },
   {
-   "step": "accept_unpaid: 3 record pubblicati a spese del relayer, Alice non spende BTC n\u00e9 PBIT",
+   "step": "budget unpaid: al pi\u00f9 1 record non pagato per blocco",
    "result": "ok",
-   "detail": "relayer -2562 sat, Alice -0 sat, PBIT [63, 63]"
+   "detail": "massimo per publish 1"
   },
   {
-   "step": "lettori Python e Rust concordi: dopo lo spam gratuito",
+   "step": "budget unpaid: spesa del relayer per record non pagati <= 5000 sat al giorno",
    "result": "ok",
-   "detail": "altezze 81, diverse []"
+   "detail": "unpaid.jsonl: 4176 sat in 4 pubblicazioni, relayer -2562 sat in tutto"
   },
   {
-   "step": "T15 analisi delle portanti (11 portanti, 6 collegamenti)",
+   "step": "budget unpaid: oltre il budget i record restano in coda",
+   "result": "ok",
+   "detail": "pubblicati 3 su 6 inviati"
+  },
+  {
+   "step": "lettori Python e Rust concordi: dopo lo spam gratuito oltre il budget",
+   "result": "ok",
+   "detail": "altezze 82, diverse []"
+  },
+  {
+   "step": "T15 analisi delle portanti (10 portanti, 5 collegamenti)",
    "result": "ok",
    "detail": ""
   }
  ],
  "deployment": {
-  "manifest_sha256": "e6af7b7fa0518dfbc66863d4809b97f2cfa432e02ba83bfa42ee75197b46f491",
+  "manifest_sha256": "324d22741f5bf6da06a737847adf3f771cd971b847d942cef684ce671a9faeed",
   "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
   "activation": 117,
-  "manifest_id_hex": "3f76cad67eb0844673f2107dff212ffacbd25a5b73e9b03db111f575bb7dab1e00000000",
+  "manifest_id_hex": "79ffe7046d9a796eccde9282441556fdad2dd91a3f8877e690f1ee37acb079c000000000",
   "inscriptions": {
-   "vk": "c94b3699cf7d1b51248afd30214c1838d2a9ecc9777bda823fef2edf290b3bf1i0",
-   "params": "7626eabb10797555f5453fcc261bc389a42f7458e5dd3a65d84dbcf341719169i0",
-   "spec": "676ec5c0864e75f3e7b674378b9e989c12d554cf7e7d3602ad4a2f0f3fb479fdi0",
-   "manifest": "1eab7dbb75f511b13db0e9735b5ad2cbfa2f21ff7d10f2734684b07ed6ca763fi0"
+   "vk": "e01959910d2fb1bb1b2450d58d42fab7f3aecad905120b3fc53cf0d3aa56e643i0",
+   "params": "752e2747fc6c76d224a5292ef78ec0dbabb67a1f13f77bad04a29a2b14ce63aei0",
+   "spec": "1a8e3b4a7553c67e0557007b8650b6de2b35b504b4c1126ff45731e8b538ddf6i0",
+   "manifest": "c079b0ac37eef190e677883f1ad92dadfd5615448292decc6e799a6d04e7ff79i0"
   }
  },
  "wallet_republish": [
   {
    "label": "T14f Bob ripubblica Z dal wallet dopo 1 conferma",
    "history_before": [
-    "block     132  received                   37   tx 11ba292e1fd6e8bf8eb0ac10613c1293709627f94e8753e02ba0b23c1f764b52",
-    "block     146  sent                       12   tx ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de",
-    "block     154  sent                        5   tx 7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d",
-    "waiting #2    sent                        3   to pbrt1qz82ysq\u2026jggz97  [published, waiting for a block; valid until block 304]"
+    "block     132  received                   37   tx 0e381a4a359faee427e04860cbcba39213a9230536d35fe109ea08b80e60b571",
+    "block     146  sent                       12   tx 24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde",
+    "block     154  sent                        5   tx eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d",
+    "waiting #2    sent                        3   to pbrt1qrwx2gn\u20266hdzxn  [published, waiting for a block; valid until block 304]"
    ],
    "rc": 1,
    "stdout": "Synced to block 161.\nBalance: 0 spendable\n         17 arriving (needs 6 confirmations)\nPrivacy level: very weak (5 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
-   "stderr": "Error: Payment #2 is already self-published (commit 4972fd2f80aaf57cb89192501ee7a7d88d315d7a6518576c97584b65edd5c41f). `pbit sync` sends it again if needed; `pbit cancel 2` cancels it.",
+   "stderr": "Error: Payment #2 is already self-published (commit de360529d1be774a9cca0444e83334b9c57d4cb509f7700f06bc34e8e598fcf8). `pbit sync` sends it again if needed; `pbit cancel 2` cancels it.",
    "f_results": [],
    "balances": [
     63,
@@ -201,18 +211,16 @@
   {
    "label": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
    "history_before": [
-    "block     132  received                   37   tx 11ba292e1fd6e8bf8eb0ac10613c1293709627f94e8753e02ba0b23c1f764b52",
-    "block     146  sent                       12   tx ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de",
-    "block     154  sent                        5   tx 7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d",
-    "block     161  sent                        3   tx 834289b3252842bf449197ac1c81b964bb75e500aa8c316af34e3de752716fd2",
-    "waiting #3    sent                        1   to pbrt1qz82ysq\u2026jggz97  [exported; valid until block 312]"
+    "block     132  received                   37   tx 0e381a4a359faee427e04860cbcba39213a9230536d35fe109ea08b80e60b571",
+    "block     146  sent                       12   tx 24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde",
+    "block     154  sent                        5   tx eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d",
+    "block     161  sent                        3   tx 7cd2cada581eca4827e313b4a16a5f2d91a7926564c181ff11af55de371f5525",
+    "waiting #3    sent                        1   to pbrt1qrwx2gn\u20266hdzxn  [exported; valid until block 312]"
    ],
-   "rc": 0,
-   "stdout": "oin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.\nPublished payment #3. Bitcoin transactions: commit c5f76231f551c0aa9b58cf895bed7796bcd03d998f8619e2cc0fd24e1338fa28, reveal a26b4721f59d007d86c96107dd033aa70fc322583e54b039e1afc55a29f6b24f.\nIt counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).",
-   "stderr": "",
-   "f_results": [
-    "V4_NF_SPENT"
-   ],
+   "rc": 1,
+   "stdout": "Synced to block 169.\nBalance: 0 spendable\n         16 arriving (needs 6 confirmations)\nPrivacy level: very weak (6 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
+   "stderr": "Error: Payment #3 is already in block 169, published by someone else (your relayer?). Nothing was sent.",
+   "f_results": [],
    "balances": [
     63,
     16,
@@ -220,9 +228,7 @@
    ]
   }
  ],
- "defects": [
-  "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer: rifiutata dal wallet, nessuna portante duplicata"
- ],
+ "defects": [],
  "t15_summary": [
   {
    "step": "MINT 100 -> Alice (emittente, autopubblicato)",
@@ -282,11 +288,11 @@
     "ACCEPTED"
    ],
    "funded_by": [
-    "relayer-btc"
+    "bob-btc"
    ],
    "outputs_back_to": [
     "OP_RETURN",
-    "relayer-btc"
+    "bob-btc"
    ]
   },
   {
@@ -295,11 +301,11 @@
     "V4_NF_SPENT"
    ],
    "funded_by": [
-    "bob-btc"
+    "relayer-btc"
    ],
    "outputs_back_to": [
     "OP_RETURN",
-    "bob-btc"
+    "relayer-btc"
    ]
   },
   {
@@ -316,20 +322,7 @@
    ]
   },
   {
-   "step": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
-   "results": [
-    "V4_NF_SPENT"
-   ],
-   "funded_by": [
-    "bob-btc"
-   ],
-   "outputs_back_to": [
-    "OP_RETURN",
-    "bob-btc"
-   ]
-  },
-  {
-   "step": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
+   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
    "results": [
     "ACCEPTED"
    ],
@@ -342,7 +335,7 @@
    ]
   },
   {
-   "step": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
+   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
    "results": [
     "ACCEPTED"
    ],
@@ -355,7 +348,7 @@
    ]
   },
   {
-   "step": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
+   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
    "results": [
     "ACCEPTED"
    ],
@@ -372,37 +365,31 @@
   {
    "from": "T14b Bob ripubblica da s\u00e9 il record X dato al relayer 1",
    "to": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "via": "7e7084581931ddf414736a6ef6ed5078793b1f78add9178252dfd94521b05c72:0",
+   "via": "31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0:0",
    "owner": "bob-btc"
   },
   {
    "from": "T14d relayer 2 (accept_unpaid) pubblica Y gratis",
    "to": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "via": "eba38bd1163e6d8daf6a0a1040b0d52115425651476967af3b44f42e02936788:1",
+   "via": "01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55:0",
    "owner": "relayer2-btc"
-  },
-  {
-   "from": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "to": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
-   "via": "4972fd2f80aaf57cb89192501ee7a7d88d315d7a6518576c97584b65edd5c41f:0",
-   "owner": "bob-btc"
   },
   {
    "from": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "to": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
-   "via": "91148bf21fda94c04c1319130ec741c24d0a3ce799c71be4ee9cdb792257ed6a:0",
+   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
+   "via": "a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534:1",
    "owner": "relayer2-btc"
   },
   {
-   "from": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
-   "to": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
-   "via": "689bc5decdc28cb0a767a8cc1ce5eb0c95b625986e1b624fe6b2807894badf9f:0",
+   "from": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
+   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
+   "via": "b509cc10eaf6328ef5a1b48954700d328f8a57f248ece9cef42357bd82e802c1:0",
    "owner": "relayer2-btc"
   },
   {
-   "from": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
-   "to": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
-   "via": "41bbda96bfcdbec23bcfeba426626a492b721b322e53a107d60ea9269756b54f:1",
+   "from": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
+   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
+   "via": "5ab2059e9a4627c6511fcf4d5fc1b2fe12cfe0c0241e297234b3d9bb41c59fb3:0",
    "owner": "relayer2-btc"
   }
  ],

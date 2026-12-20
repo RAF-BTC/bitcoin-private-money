@@ -1,8 +1,8 @@
 {
  "network": "regtest",
  "manifest_path": "acceptance/results/extra/ext-relayer/from-chain/manifest.json",
- "manifest_id": "3f76cad67eb0844673f2107dff212ffacbd25a5b73e9b03db111f575bb7dab1e00000000",
- "manifest_sha256": "e6af7b7fa0518dfbc66863d4809b97f2cfa432e02ba83bfa42ee75197b46f491",
+ "manifest_id": "79ffe7046d9a796eccde9282441556fdad2dd91a3f8877e690f1ee37acb079c000000000",
+ "manifest_sha256": "324d22741f5bf6da06a737847adf3f771cd971b847d942cef684ce671a9faeed",
  "vk_path": "acceptance/results/extra/ext-relayer/from-chain/vk.bin",
  "pk_path": "acceptance/results/extra/ext-relayer/deploy/pk.bin",
  "rpc_url": "http://127.0.0.1:18536",

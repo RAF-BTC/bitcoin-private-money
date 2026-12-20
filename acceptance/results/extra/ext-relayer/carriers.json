@@ -4,7 +4,7 @@
   "carriers": [
    {
     "height": 125,
-    "reveal": "fa14e5588c1ff645f66d852594915b41c001678a9eb3aa378b2eb765266ba20b",
+    "reveal": "81b69aed9e9c726133fd48a7d5385e21b0c43919eb7a62cabeb62a5ffce968b6",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -17,7 +17,7 @@
   "carriers": [
    {
     "height": 132,
-    "reveal": "11ba292e1fd6e8bf8eb0ac10613c1293709627f94e8753e02ba0b23c1f764b52",
+    "reveal": "0e381a4a359faee427e04860cbcba39213a9230536d35fe109ea08b80e60b571",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -30,7 +30,7 @@
   "carriers": [
    {
     "height": 146,
-    "reveal": "ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de",
+    "reveal": "24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -47,7 +47,7 @@
   "carriers": [
    {
     "height": 154,
-    "reveal": "7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d",
+    "reveal": "eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -60,7 +60,7 @@
   "carriers": [
    {
     "height": 161,
-    "reveal": "834289b3252842bf449197ac1c81b964bb75e500aa8c316af34e3de752716fd2",
+    "reveal": "7cd2cada581eca4827e313b4a16a5f2d91a7926564c181ff11af55de371f5525",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -68,7 +68,7 @@
    },
    {
     "height": 161,
-    "reveal": "8f3e2293d5c513eea0d0240a70f40d634da3d262d5a2a339ad219631d2c56ee2",
+    "reveal": "a6c321972fe6cdeac37dae9bea1a98c20804147f3ff64832f21aa7f6a9c416c3",
     "input": 0,
     "results": [
      "V4_NF_SPENT"
@@ -85,7 +85,7 @@
   "carriers": [
    {
     "height": 169,
-    "reveal": "898ffc65fc57da288dcc304f14d1f17378186317a1104c4f49bf6aba81054306",
+    "reveal": "985aeec150b6bd69124f7fccf08e07280a3cee6d5043480972a2487c3a85abdf",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -95,39 +95,30 @@
  },
  {
   "step": "T14g Bob prova ad autopubblicare W gi\u00e0 minato dal relayer",
-  "carriers": [
-   {
-    "height": 170,
-    "reveal": "a26b4721f59d007d86c96107dd033aa70fc322583e54b039e1afc55a29f6b24f",
-    "input": 0,
-    "results": [
-     "V4_NF_SPENT"
-    ]
-   }
-  ]
+  "carriers": []
  },
  {
-  "step": "Alice paga se stessa 3 volte tramite il relayer 2 (unpaid)",
+  "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
   "carriers": [
    {
     "height": 177,
-    "reveal": "547656b0ae5f7700706a19594eee14998147906052be047f13946ebb4f0a008d",
+    "reveal": "6840fe6753a0d2d82352bf31d08325311b42a614090055a733200ff130f90c4b",
     "input": 0,
     "results": [
      "ACCEPTED"
     ]
    },
    {
-    "height": 184,
-    "reveal": "458f70a453f0af86dd0a094fcdfdb6b3be7897378e12693aad86cd4b0c881c3c",
+    "height": 178,
+    "reveal": "8308aed4d4351613a1da7d549812eedf2bffb6ad2e8f13dc02092f087b5b61c4",
     "input": 0,
     "results": [
      "ACCEPTED"
     ]
    },
    {
-    "height": 191,
-    "reveal": "206adf657e1dab740ce49d248e1c344757a98fa5427a11670033afe585e8e276",
+    "height": 179,
+    "reveal": "2e9c95ae7e6dda076637668908203bd33690e5eab5f9886f3c92707a685a5d3a",
     "input": 0,
     "results": [
      "ACCEPTED"

@@ -1,0 +1,12 @@
+{
+ "network": "regtest",
+ "manifest_path": "acceptance/results/extra/pkevil-c/deploy/manifest.json",
+ "manifest_id": "6c289eb7308883f42f95cd1d13ebe435e34d14c217a849520632bde40ff738d200000000",
+ "manifest_sha256": "6c289eb7308883f42f95cd1d13ebe435e34d14c217a849520632bde40ff738d2",
+ "vk_path": "acceptance/results/extra/pkevil-c/deploy/vk.bin",
+ "pk_path": "acceptance/results/extra/pkevil-c/deploy/pk.bin",
+ "rpc_url": "http://127.0.0.1:18536",
+ "cookie_file": "acceptance/results/extra/pkevil-c/regtest-node/regtest/.cookie",
+ "core_wallet": "bob-btc",
+ "feerate_sat_vb": 2.0
+}

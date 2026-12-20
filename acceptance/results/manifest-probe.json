@@ -5,19 +5,19 @@
   "f_reader": "accepted"
  },
  "anchor_window_0": {
-  "b_rc": 0,
-  "b": "accepted",
-  "f_reader": "accepted"
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: anchor_window must be 2016 in v0",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "anchor_window_u32_max": {
-  "b_rc": 0,
-  "b": "accepted",
-  "f_reader": "accepted"
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: anchor_window must be 2016 in v0",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "min_carrier_feerate_0": {
-  "b_rc": 0,
-  "b": "accepted",
-  "f_reader": "accepted"
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: min_carrier_feerate must be 1 in v0",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "activation_height_0": {
   "b_rc": 0,
@@ -25,19 +25,49 @@
   "f_reader": "accepted"
  },
  "name_with_terminal_escape": {
-  "b_rc": 0,
-  "b": "accepted",
-  "f_reader": "accepted"
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "decimals_255": {
-  "b_rc": 0,
-  "b": "accepted",
-  "f_reader": "accepted"
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: decimals must be 0 in v0",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "supply_cap_2^63+1": {
   "b_rc": 1,
-  "b": "Error: manifest: supply_cap must be <= 2^63 (spec 0.7 \u00a78.5.6)",
-  "f_reader": "refused: supply_cap must be <= 2^63"
+  "b": "Error: manifest: malformed encoding: supply_cap must be in 1..=2^63",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
+ },
+ "supply_cap_2^63": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "supply_cap_0": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: supply_cap must be in 1..=2^63",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
+ },
+ "name_32_chars": {
+  "b_rc": 0,
+  "b": "accepted",
+  "f_reader": "accepted"
+ },
+ "name_33_chars": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
+ },
+ "name_empty": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
+ },
+ "name_with_DEL_0x7f": {
+  "b_rc": 1,
+  "b": "Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest breaks the fixed v0 parameters (spec 0.11 \u00a79)"
  },
  "network_mainnet": {
   "b_rc": 1,
@@ -46,7 +76,7 @@
  },
  "version_1": {
   "b_rc": 1,
-  "b": "Error: manifest: protocol PBIT version 0 expected",
+  "b": "Error: manifest: malformed encoding: only manifest version 0 is defined",
   "f_reader": "refused: protocol PBIT version 0 expected"
  },
  "vk_index_1_only": {

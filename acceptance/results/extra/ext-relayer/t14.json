@@ -1,7 +1,7 @@
 [
  {
   "case": "a: relayer 1 in coda e poi indisponibile, 7 blocchi",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":139,\"fee\":0,\"nf0\":\"6ba6c5c116b5d125c6fd5afe47966e8ace1027794a8b119df26596ce729ab410\",\"queued\":0,\"unpaid\":false}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":139,\"fee\":0,\"nf0\":\"81889e71a4e1a5731b25a3570a19a8937800d8e7af3b4fb431b9932785486f51\",\"queued\":0,\"unpaid\":false}",
   "balances": [
    63,
    0,
@@ -24,13 +24,13 @@
    12
   ],
   "wallet_out": [
-   "Published payment #0. Bitcoin transactions: commit 7e7084581931ddf414736a6ef6ed5078793b1f78add9178252dfd94521b05c72, reveal ec1de280eda8b2c5dc89216b2c2e6244a2248d69bbd33cfb8aca612eba9c81de.",
+   "Published payment #0. Bitcoin transactions: commit 31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0, reveal 24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde.",
    "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ]
  },
  {
   "case": "c: relayer 1 torna",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[]}",
+  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
   "rejected_jsonl": "{\"file\":\"0000000000.rec\",\"reason\":\"Ledger(NullifierSpent)\"}",
   "balances": [
    63,
@@ -45,8 +45,8 @@
  },
  {
   "case": "d: relayer 2 con --accept-unpaid",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":154,\"fee\":0,\"nf0\":\"2087de9f8de57abc2364cc40aa4edf567ee932f33163d6f7e03eae07e101581d\",\"queued\":0,\"unpaid\":true}",
-  "publish": "{\"envelopes\":[{\"commit\":\"eba38bd1163e6d8daf6a0a1040b0d52115425651476967af3b44f42e02936788\",\"fee_sat\":544,\"records\":1,\"reveal\":\"7dc714b2bf423e75d0b10c8f67b55f3e89535e1c75417b35c16c562f85d5f62d\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":154,\"fee\":0,\"nf0\":\"c84517aeac9895049ea689bd163dce2d6ea6c589d309d937575fc2b471322d0c\",\"queued\":0,\"unpaid\":true}",
+  "publish": "{\"envelopes\":[{\"commit\":\"01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55\",\"fee_sat\":544,\"records\":1,\"reveal\":\"eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d\",\"reveal_vsize\":272,\"unpaid\":1,\"unpaid_sat\":1044}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
   "balances": [
    63,
    20,
@@ -55,13 +55,13 @@
  },
  {
   "case": "d2: relayer 1 torna dopo la pubblicazione di Y",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[]}"
+  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}"
  },
  {
   "case": "e: stesso record da Bob e dal relayer 1 prima del blocco",
-  "publish_r1": "{\"envelopes\":[{\"commit\":\"c59ba8ba4e8272780bed978b086ab1b16248455a30a10b1cc364480b26067215\",\"fee_sat\":544,\"records\":1,\"reveal\":\"834289b3252842bf449197ac1c81b964bb75e500aa8c316af34e3de752716fd2\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
+  "publish_r1": "{\"envelopes\":[{\"commit\":\"3bfcf2f33ef30fdde061abc9c599be270ae539e17f468fd31398cf3fd2a1bd0d\",\"fee_sat\":544,\"records\":1,\"reveal\":\"a6c321972fe6cdeac37dae9bea1a98c20804147f3ff64832f21aa7f6a9c416c3\",\"reveal_vsize\":272,\"unpaid\":0,\"unpaid_sat\":0}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
   "bob": [
-   "Published payment #2. Bitcoin transactions: commit 4972fd2f80aaf57cb89192501ee7a7d88d315d7a6518576c97584b65edd5c41f, reveal 8f3e2293d5c513eea0d0240a70f40d634da3d262d5a2a339ad219631d2c56ee2.",
+   "Published payment #2. Bitcoin transactions: commit de360529d1be774a9cca0444e83334b9c57d4cb509f7700f06bc34e8e598fcf8, reveal 7cd2cada581eca4827e313b4a16a5f2d91a7926564c181ff11af55de371f5525.",
    "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ],
   "mempool_txs": 4,
@@ -72,8 +72,8 @@
  },
  {
   "case": "g: pagamento pubblicato davvero dal relayer 2 (per T15)",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":169,\"fee\":0,\"nf0\":\"b0b7688cc18f23d149006b7b988238ac1a126d83bd3ee7a530aeea7bf7fb3b2d\",\"queued\":1,\"unpaid\":false}",
-  "publish": "{\"envelopes\":[{\"commit\":\"91148bf21fda94c04c1319130ec741c24d0a3ce799c71be4ee9cdb792257ed6a\",\"fee_sat\":544,\"records\":1,\"reveal\":\"898ffc65fc57da288dcc304f14d1f17378186317a1104c4f49bf6aba81054306\",\"reveal_vsize\":272}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[]}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":169,\"fee\":0,\"nf0\":\"b5d669ac1824f0c51985b2905171f99eee1a064ef79c20475a1b732c5b3f7e31\",\"queued\":1,\"unpaid\":false}",
+  "publish": "{\"envelopes\":[{\"commit\":\"a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534\",\"fee_sat\":544,\"records\":1,\"reveal\":\"985aeec150b6bd69124f7fccf08e07280a3cee6d5043480972a2487c3a85abdf\",\"reveal_vsize\":272,\"unpaid\":0,\"unpaid_sat\":0}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":3956}}",
   "balances": [
    63,
    16,
@@ -83,24 +83,119 @@
  {
   "case": "h: accept_unpaid come lavoro gratuito",
   "result": {
-   "submits": [
-    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"e6d93a330e8a8e244e3711fd6cea4a1208d3672d81ad5bff8057d5d2186c995e\",\"queued\":2,\"unpaid\":true}",
-    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":184,\"fee\":0,\"nf0\":\"6cc1aabcdb85109346338ebb62ee2a5ed59223fae71a2394dcc123ba4977e84f\",\"queued\":3,\"unpaid\":true}",
-    "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":191,\"fee\":0,\"nf0\":\"875ace1e80a1ba150aa527e3e7457ea4774c22d406d1b180b84d23cab3350840\",\"queued\":4,\"unpaid\":true}"
+   "rounds": [
+    {
+     "submits": {
+      "alice": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"29498008006fd52a93ea333f8e7eabb8726e19a0d238f288fe5be21679907143\",\"queued\":2,\"unpaid\":true}",
+      "bob": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"dca6d3670622813ea0108a8a514c9e5db9b84333deaddc79800d827ca9de7157\",\"queued\":3,\"unpaid\":true}",
+      "carla": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"3bffd4f06553074659495b322012aecbb2c766cba3be93bb68ee149eda827a02\",\"queued\":4,\"unpaid\":true}"
+     },
+     "publishes": [
+      {
+       "tip": 176,
+       "published": 1,
+       "unpaid_published": 1,
+       "left_in_queue": 2
+      },
+      {
+       "tip": 177,
+       "published": 1,
+       "unpaid_published": 1,
+       "left_in_queue": 1
+      },
+      {
+       "tip": 178,
+       "published": 1,
+       "unpaid_published": 1,
+       "left_in_queue": 0
+      },
+      {
+       "tip": 179,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 0
+      }
+     ]
+    },
+    {
+     "submits": {
+      "alice": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"e974d110cfa4235a1ed1f3ee5cf14990d83d7686bd9d612ff76f87e596abd349\",\"queued\":5,\"unpaid\":true}",
+      "bob": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"d150496dfe88550eb1263ada7a52c39109c445141b00a0f31362fdb8b34b4a70\",\"queued\":6,\"unpaid\":true}",
+      "carla": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"b918f00bc5d097acab78aebdcbbf2f668f76bb13dd35fbd95aa60c143ed24a2e\",\"queued\":7,\"unpaid\":true}"
+     },
+     "publishes": [
+      {
+       "tip": 187,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
+      },
+      {
+       "tip": 188,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
+      },
+      {
+       "tip": 189,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
+      },
+      {
+       "tip": 190,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
+      }
+     ]
+    }
    ],
-   "btc_before": {
-    "alice-btc": 0.99999126,
-    "relayer2-btc": 0.99998272
+   "btc_spent_sat": {
+    "alice-btc": 0,
+    "bob-btc": 0,
+    "carla-btc": 0,
+    "relayer2-btc": 2562
    },
-   "btc_after": {
-    "alice-btc": 0.99999126,
-    "relayer2-btc": 0.9999571
-   },
-   "relayer_btc_spent_sat": 2562,
-   "alice_btc_spent_sat": 0,
-   "alice_pbit_before_after": [
-    63,
-    63
+   "unpaid_jsonl": [
+    {
+     "height": 153,
+     "records": 1,
+     "sat": 1044,
+     "time": 1797776365
+    },
+    {
+     "height": 176,
+     "records": 1,
+     "sat": 1044,
+     "time": 1797776396
+    },
+    {
+     "height": 177,
+     "records": 1,
+     "sat": 1044,
+     "time": 1797776397
+    },
+    {
+     "height": 178,
+     "records": 1,
+     "sat": 1044,
+     "time": 1797776397
+    }
+   ],
+   "max_unpaid_per_publish": 1,
+   "unpaid_published_total": 3,
+   "balances_before_after": [
+    [
+     63,
+     16,
+     21
+    ],
+    [
+     2,
+     2,
+     16
+    ]
    ]
   }
  }

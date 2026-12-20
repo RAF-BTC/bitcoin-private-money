@@ -1,0 +1,5 @@
+regtest node 'extra-pkevil-c' up: datadir=acceptance/results/extra/pkevil-c/regtest-node rpc=18536 p2p=18546
+[ok] PK sovvertito: il wallet di C non pubblica prove che non verificano []
+[ok] PK sovvertito: nessuna impronta del wallet nelle prove pubblicate A identico nei 0 record dello stesso wallet: False
+[ok] lettori Python e Rust concordi: PK sovvertito altezze 17, diverse []
+rc=0

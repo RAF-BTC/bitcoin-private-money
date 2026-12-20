@@ -7,11 +7,11 @@
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "387eab629e9b662888ed264ee275be96205301aa2c99156246de7d3c01b5bb14",
-   "commit": "febe70bcaaadafa8f17eed2d7be6aa5023c518bbaff6d414bc2d90ac99fa20ed",
+   "reveal": "e64bf2a3f051e6dc96b52a03d4838e66456a3da81b8610f68d38178a88ea7a40",
+   "commit": "0a76fc9a4538a1ce8c326d4818954d96fbf83ea63b9159da597153db096dfaad",
    "commit_inputs": [
     {
-     "outpoint": "50d3e0d752d53b0c3dd4af27f9683c943e2bf08cc3b2e34c303869f789a07e2f:1",
+     "outpoint": "787815fedb882c7dbc984a614f9d58b9235b7376a03e43bb1facc98003845a4b:0",
      "value": "1.0",
      "owner": "issuer-btc",
      "created_by_carrier_of": null
@@ -47,11 +47,11 @@
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "ec65bbe084bd112b5e3f1ea29a01600ba553e5763f83b823a55d7a0a05091247",
-   "commit": "e6da809e10479a9ee44367242a795dd6bbb7ec6317e2695eed025d3b79097a7f",
+   "reveal": "97a55421ad875ff5126ddb33ab7bfb9bd661110f4862ef09329fcb4e86f53640",
+   "commit": "d226ba7f328220b7c5b3367ee2010661911e1e01af045825e65615148949f34e",
    "commit_inputs": [
     {
-     "outpoint": "744202640ee90b5aaa4a04d453f7bf85d733771313e1806ea56e2485e5072f3c:1",
+     "outpoint": "7f63ec769db045909cca20f8643156f525dd9b1e472c237ca9e0934fac99d798:0",
      "value": "1.0",
      "owner": "alice-btc",
      "created_by_carrier_of": null
@@ -60,15 +60,15 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.99999126",
-     "type": "witness_v1_taproot",
-     "owner": "alice-btc"
-    },
-    {
-     "n": 1,
      "value": "5.44e-06",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
+    },
+    {
+     "n": 1,
+     "value": "0.99999126",
+     "type": "witness_v1_taproot",
+     "owner": "alice-btc"
     }
    ],
    "reveal_outputs": [
@@ -87,11 +87,11 @@
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "8e9df69d97209c466a6d01a96c9003669c7578cceddf036efd00d9a66ccc2945",
-   "commit": "6e199fccc8fc256de1e56e6590823e16d717da971285fdc7cb8a0c3027b34900",
+   "reveal": "a5674c5ffb80269fc38d24cf70be23df88ade2cd6336beda11ea5402e006e09a",
+   "commit": "091bcad338648014a2668bfbda6d74c9beb1440f1945723ca4e759f99175479f",
    "commit_inputs": [
     {
-     "outpoint": "657ae0d6cf98e66bbdc70c9f3e36a025af299a06aded8fd4843692618db78c87:1",
+     "outpoint": "e791e5131ffa4e6f38f5421bd5d6396955ce2423ba328c6e1079bbfe5d5aa92b:0",
      "value": "1.0",
      "owner": "bob-btc",
      "created_by_carrier_of": null
@@ -127,11 +127,11 @@
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "da1f4346f11190bf67592e8cf185c659d39ba44e091f1c7381f0d3233bb75f16",
-   "commit": "abc855653843cfd45e89d388aba86ba5cbd25041f4082cc00209e199b9b23d3c",
+   "reveal": "4532f1f56ccc3923302e32c42e6a4b27beb2d8e2f91be3c13b45b4db6d51a36c",
+   "commit": "5a60e9e353ae019d366b37b8658afb5d138dbeec19dc32c473d456afc0eb913e",
    "commit_inputs": [
     {
-     "outpoint": "8c3a08cb996a9d9588eb52641c76320b0bc9198ffbd1df80da8181a8b9ccdb06:0",
+     "outpoint": "7f63ec769db045909cca20f8643156f525dd9b1e472c237ca9e0934fac99d798:1",
      "value": "48.9999859",
      "owner": "miner",
      "created_by_carrier_of": null
