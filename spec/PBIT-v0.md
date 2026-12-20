@@ -1,8 +1,8 @@
 # PrivateBIT v0 — Protocol specification (DRAFT, not frozen)
 
-Status: **DRAFT 0.11** (R_transfer v0.1), 2026-12-20. Δ11: wallets verify their own proofs, budget for unpaid relaying, single-threaded verification per envelope, fixed v0 manifest parameters (F URGENT 24–27). Δ10: at least one chunk per envelope, proving-key pin over the distributed file, manifest points to the parameter and spec inscriptions, unpaid relayer fallback (F URGENT 15–21). Δ9: commit key derived from the payload, retention until the commit is spent, rebroadcast, manifest pin enforced (A review of C, C2/C3/C1). Δ8: anchor depth for batching (C review of A, R-1); exact proof length is already enforced by V1. Δ7: E REVIEW-of-spec (input filter, batch unit = envelope, overflow, halting, Poseidon round order, pk pin). Δ6: ambiguities found by the independent reader (F URGENT 9–14). Δ5: incremental nullifier accumulator in the state digest; manifest pins checked at start-up. Δ4: infinity point, digest byte order, commit-key fallback, carrier fee floor note (D, B). Δ3: envelope reading rule, canonical pushes, commit internal key (A W2–W4). Changes from DRAFT 0.1 follow F `REVIEW-of-D.md`, D `REVIEW-of-F.md`, C and E reviews of `decision.md`; marked **Δ2**. Author: coordinator. Working name "PrivateBIT" (PBIT).
+Status: **DRAFT 0.12** (R_transfer v0.1), 2026-12-20. Δ12: Halo 2 replaces Groth16: Pallas field, Poseidon P128Pow5T3, 4,224-byte proof, record version 0x01, verifying key pinned by its text, no proving-key artifact (`decisions/04-halo2-migration.md`; the last Groth16 draft is 0.11, commit `109bc65`). Δ11: wallets verify their own proofs, budget for unpaid relaying, single-threaded verification per envelope, fixed v0 manifest parameters (F URGENT 24–27). Δ10: at least one chunk per envelope, proving-key pin over the distributed file, manifest points to the parameter and spec inscriptions, unpaid relayer fallback (F URGENT 15–21). Δ9: commit key derived from the payload, retention until the commit is spent, rebroadcast, manifest pin enforced (A review of C, C2/C3/C1). Δ8: anchor depth for batching (C review of A, R-1); exact proof length is already enforced by V1. Δ7: E REVIEW-of-spec (input filter, batch unit = envelope, overflow, halting, Poseidon round order, pk pin). Δ6: ambiguities found by the independent reader (F URGENT 9–14). Δ5: incremental nullifier accumulator in the state digest; manifest pins checked at start-up. Δ4: infinity point, digest byte order, commit-key fallback, carrier fee floor note (D, B). Δ3: envelope reading rule, canonical pushes, commit internal key (A W2–W4). Changes from DRAFT 0.1 follow F `REVIEW-of-D.md`, D `REVIEW-of-F.md`, C and E reviews of `decision.md`; marked **Δ2**. Author: coordinator. Working name "PrivateBIT" (PBIT).
 Normative language: MUST, MUST NOT, SHOULD, MAY.
-Scope: regtest prototype only. This version uses a **single-party Groth16 setup and is insecure by construction**. It MUST NOT be used with real value.
+Scope: regtest prototype only. Since Δ12 there is no trusted setup, but the circuit and the code are **unaudited**. It MUST NOT be used with real value.
 
 Sources this draft relies on:
 - `decision.md` §6;
@@ -19,8 +19,8 @@ Each change from relation-draft v0 is marked **Δ**.
 
 | Item | Rule |
 |---|---|
-| `F` | scalar field of BLS12-381, `r = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001` |
-| Field element encoding | 32 bytes, little-endian, **canonical**: the integer MUST be `< r`. A decoder MUST reject non-canonical encodings and MUST NOT reduce mod r (relation-draft V2, D U2) |
+| `F` | **Δ12:** base field of the Pallas curve (the scalar field of Vesta), `p = 0x40000000000000000000000000000000224698fc094cf91b992d30ed00000001` |
+| Field element encoding | 32 bytes, little-endian, **canonical**: the integer MUST be `< p`. A decoder MUST reject non-canonical encodings and MUST NOT reduce mod p (relation-draft V2, D U2) |
 | `u32`, `u64` | little-endian fixed width |
 | `varint` | Bitcoin CompactSize, minimal encoding REQUIRED |
 | `bytes(n)` | n raw bytes |
@@ -35,21 +35,22 @@ Network magic for domain separation (4 bytes): regtest `0xfabfb5da`. Others rese
 
 ### 2.1 Poseidon instances
 
-Every in-circuit hash is `H_tag(x_1..x_n)`: one Poseidon permutation over `F` with these parameters:
-- width `t = n + 1`;
+**Δ12.** Every in-circuit hash is `H_tag(x_1..x_n)`: a sponge over the Poseidon permutation `P128Pow5T3` on `F`, the instance used by Zcash Orchard:
+- width 3, rate 2;
 - S-box `x^5`;
-- `R_F = 8`;
-- `R_P` by width:
+- `R_F = 8`, `R_P = 56`.
 
-| t | 2 | 3 | 4 | 5 | 6 |
-|---|---|---|---|---|---|
-| R_P | 56 | 57 | 56 | 60 | 60 |
+The sponge works as follows:
+- the initial state is `(0, 0, tag)`: the tag is the capacity element;
+- the inputs are padded with zeros to an even count. Each tag has a fixed arity, so the padding is unambiguous;
+- the inputs are absorbed two at a time: add them to state elements 0 and 1, then apply the permutation;
+- the output is state element 0 after the last permutation.
 
-The initial state is `(tag, x_1, …, x_n)`: the tag sits in the capacity element. The output is state element 1.
+So arity 1 and 2 cost one permutation, arity 3 costs two and arity 5 costs three. The tags are below 2^64, so they never equal the capacity values `L·2^64` of Orchard's fixed-length domains.
 
-Round constants and MDS matrices are generated by the Grain LFSR procedure of the Poseidon paper with `field_size = 255`, `skip_matrices = 0`, as implemented by `ark-crypto-primitives 0.6.1` `find_poseidon_ark_and_mds`. They are exported **byte-exactly** to `params/poseidon-bls12-381-v0.json`, whose SHA256 is pinned in the manifest.
+Round constants and the MDS matrix are those of `halo2_poseidon 0.2.1` for the Pallas base field. No new constants are generated. They are exported **byte-exactly** to `params/poseidon-pallas-p128pow5t3-v0.json`, whose SHA256 is pinned in the manifest.
 
-**Open obligation (D §1.2):** an independent regeneration of the constants and the MDS security tests MUST pass before the spec is frozen. Owner: F, in `acceptance/`.
+**Open obligation:** an independent regeneration of the constants MUST pass before the spec is frozen. Owner: F, in `acceptance/`.
 
 | tag | name | arity | definition |
 |---|---|---|---|
@@ -68,7 +69,7 @@ Round constants and MDS matrices are generated by the Grain LFSR procedure of th
 ext_hash = int_BE(SHA256("PBIT/v0/ext" ‖ M)) mod 2^253
 ```
 
-The result is always `< r`. `M` is defined in §6.3.
+The result is always `< p`. `M` is defined in §6.3.
 
 ## 3. Keys and addresses
 
@@ -84,8 +85,8 @@ The backup is **the mnemonic plus the birth height**, nothing else.
 
 | Key | Definition |
 |---|---|
-| `ask` | `int_LE(KDF("ask")) mod r` (512-bit reduction) |
-| `nsk` | `int_LE(KDF("nsk")) mod r` |
+| `ask` | `int_LE(KDF("ask")) mod p` (512-bit reduction) |
+| `nsk` | `int_LE(KDF("nsk")) mod p` |
 | `ivk_enc` | `int_BE(KDF("enc")[0..32]) mod n_secp`; if 0, use label "enc1" |
 | `commit_key(P)` | **Δ9:** `int_BE(KDF("commit/" ‖ SHA256(P))[0..32]) mod n_secp` for the envelope payload `P`; if 0, use label `"commit1/" ‖ SHA256(P)`. A per-payload key has no counter, so a restored wallet never reuses a key (A REVIEW-of-C-code C2), and every reveal shows a different internal key, so publications are not linkable through the control block. Relayers derive their commit keys the same way from their own seed |
 
@@ -120,8 +121,8 @@ That is 66 bytes, about 117 characters. The 90-character limit of BIP-173 does n
 - **Note:** `n = (owner, v, asset, rho, rcm)`, with:
   - `owner = a_pk` of the recipient;
   - `v ∈ [0, 2^64)`;
-  - `asset = H_ASSET(asset_id)`, where `asset_id = int_LE(SHA256("PBIT/v0/asset" ‖ manifest_id_bytes)) mod r`. In v0 there is **exactly one asset per deployment**.
-- **Randomness:** `rcm = int_LE(SHA512("PBIT/v0/rcm" ‖ rseed)) mod r`, where `rseed` is 32 bytes chosen uniformly by the sender.
+  - `asset = H_ASSET(asset_id)`, where `asset_id = int_LE(SHA256("PBIT/v0/asset" ‖ manifest_id_bytes)) mod p`. In v0 there is **exactly one asset per deployment**.
+- **Randomness:** `rcm = int_LE(SHA512("PBIT/v0/rcm" ‖ rseed)) mod p`, where `rseed` is 32 bytes chosen uniformly by the sender.
 - **Commitment:** `cm = H_CM(owner, v, asset, rho, rcm)`.
 - **Nullifier:** `nf = H_NF(nk, cm)`.
 - **Output rho:** `rho_j = H_RHO(nf_0, nf_1, j)` for `j ∈ {0, 1, 2}`.
@@ -134,6 +135,20 @@ That is 66 bytes, about 117 characters. The 90-character limit of BIP-173 does n
 ## 5. Relation R_transfer v0.1 (2 inputs, 3 outputs)
 
 **Δ from relation-draft v0: one more output.** Output index 2 carries the relayer fee note. When no relayer is used it is a zero-value note to the sender. Reason: decision.md §6.13. The internal relayer fee is a private note bound by the proof (C REVIEW-of-A §2.1); paying it as public `v_pub_out` would take value out of the pool.
+
+### Proof system (Δ12)
+
+The relation is proved with Halo 2 (`halo2_proofs` 0.4.2): PLONKish arithmetisation, inner-product-argument commitments over the Vesta curve, Blake2b transcript. There is **no trusted setup** and no proving-key file: prover and verifier derive their keys from the circuit.
+
+| Parameter | Value |
+|---|---|
+| rows | `2^11` (k = 11) |
+| layout | two lanes: 9 advice, 22 fixed and 1 instance column |
+| lookups | one, an 8-bit range table; each 64-bit value is 8 lookups |
+| degree | 6 |
+| proof | exactly **4,224 bytes** |
+
+Only this layout is valid in v0. A one-lane layout (k = 12, 3,232-byte proof) verifies in 10.9–11.4 ms and breaks the spam criterion of §8.2 (12.3 µs/vB).
 
 ### Public inputs (10, in this order)
 
@@ -157,13 +172,13 @@ C1–C12 as in relation-draft §4, with `j` ranging over `{0, 1, 2}` in C6–C8,
 v_in_0 + v_in_1 + v_pub_in ≡ v_out_0 + v_out_1 + v_out_2 + v_pub_out
 ```
 
-Both sides are `< 4·2^64 < r`, so there is no modular wrap.
+Both sides are `< 4·2^64 < p`, so there is no modular wrap.
 
 **Δ2 — C13, distinct nullifiers.** `(nf_0 − nf_1) · inv_nf = 1` for a witness `inv_nf`. Without it the same note used as both inputs gives a valid proof that turns 63 into 126; only the validator would stop it (F REVIEW-of-D A1). V4 keeps the check as defence in depth.
 
 **Δ2 — C14, non-vacuity.** `(v_in_0 + v_pub_in) · inv_nv = 1`. The first input is real, or value enters publicly. This forbids pure-dummy zero-value records, which are valid but useless and grow the state (F A2e). Wallets MUST place a real note in input 0.
 
-**Δ5 — binding assumption (D-3).** That a third party cannot reuse a proof under a different `ext_hash` relies on Groth16's weak simulation-extractability: Baghery, Kohlweiss, Siim, Volkhov, "Another Look at Extraction and Randomization of Groth's zk-SNARK", IACR ePrint 2020/811. Only the abstract was read; the model and assumptions of the theorem are **not verified** here, so the binding is a declared protocol **assumption**. Proof bytes are re-randomisable, so a record is identified by its nullifiers, never by its proof bytes (F A6, B R3).
+**Δ12 — binding assumption.** The public inputs are absorbed into the Fiat–Shamir transcript, so a proof does not verify under a different `ext_hash`: measured on a circuit variant that leaves `ext_hash` unconstrained (D2, mutant 11). That a third party cannot derive a *different* valid proof for the same statement is not proved here; it is a declared protocol **assumption**. A record is identified by its nullifiers, never by its proof bytes (F A6, B R3).
 
 **Δ2 — C12 binding.** The circuit only carries `ext_hash`. The prototype of D computed it over `nf‖cm` only (F C12). Implementations MUST compute it from M exactly as in §6.3, and acceptance MUST test that changing any byte of M invalidates the proof (T32).
 
@@ -183,7 +198,7 @@ Both sides are `< 4·2^64 < r`, so there is no modular wrap.
 
 | offset | size | field |
 |---|---|---|
-| 0 | 1 | `record_version` = 0x00 |
+| 0 | 1 | `record_version` = 0x01 (**Δ12**; 0x00 was the Groth16 layout and is ignored) |
 | 1 | 1 | `kind` |
 | 2 | 1 | `vk_index` (index into the manifest's verifying keys) |
 | 3 | 4 | `anchor_height` (u32) |
@@ -197,11 +212,11 @@ Both sides are `< 4·2^64 < r`, so there is no modular wrap.
 | 204 | 89 | `ct_0` |
 | 293 | 89 | `ct_1` |
 | 382 | 89 | `ct_2` |
-| 471 | 192 | `proof`: Groth16 over BLS12-381, arkworks compressed `(A:G1 48, B:G2 96, C:G1 48)`; decoders MUST reject points not on the curve or not in the prime-order subgroup |
-| 663 | var | kind tail: MINT `u64 v_pub_in ‖ bytes(64) issuer_sig`; BURN `u64 v_pub_out ‖ varbytes dest` (dest ≤ 80 bytes); TRANSFER empty |
+| 471 | 4224 | `proof`: the Halo 2 proof transcript, exactly 4,224 bytes (**Δ12**). Its points and scalars are checked by V7 |
+| 4695 | var | kind tail: MINT `u64 v_pub_in ‖ bytes(64) issuer_sig`; BURN `u64 v_pub_out ‖ varbytes dest` (dest ≤ 80 bytes); TRANSFER empty |
 | … | var | `varbytes memo` (≤ 512 bytes; v0 wallets write length 0) |
 
-Sizes: TRANSFER 664 B, MINT 736 B.
+Sizes: TRANSFER 4,696 B, MINT 4,768 B.
 
 The anchor root is **not** transmitted. The validator looks it up as `root(anchor_height)` on its active chain.
 
@@ -215,7 +230,7 @@ M = magic(4) ‖ record_version(1) ‖ kind(1) ‖ vk_id(32)
   ‖ varbytes memo
 ```
 
-- `vk_id` = SHA256 of the canonical compressed VK bytes.
+- `vk_id` = SHA256 of the pinned verifying-key text (§9, **Δ12**).
 - `anchor_block_hash` = the hash, in internal byte order, of the active-chain block at `anchor_height`. It binds the record to one branch: a chain split or a reorg past the anchor makes the proof invalid on the other branch (A REVIEW-of-C §2.6).
 - The validator **recomputes** M from the record and its own view of the chain. It never reads M from the record.
 
@@ -237,10 +252,10 @@ ct_j = ChaCha20-Poly1305(k_j, nonce = 12 zero bytes, aad = "PBIT/v0", pt_j)   = 
 ### 6.5 MINT authorisation
 
 ```
-issuer_sig = BIP340_sign(issuer_key, SHA256("PBIT/v0/mint" ‖ record[0..671]))
+issuer_sig = BIP340_sign(issuer_key, SHA256("PBIT/v0/mint" ‖ record[0..4703]))
 ```
 
-`record[0..671]` is everything before the signature. The issuer x-only public key is in the manifest.
+`record[0..4703]` is everything before the signature. The issuer x-only public key is in the manifest.
 
 ## 7. Transport
 
@@ -276,6 +291,8 @@ OP_ENDIF
    - Fee: output 2 of the record pays the relayer's fixed internal fee to the relayer's address (§5).
    - If the relayer refuses or delays, the user re-publishes the same record through another relayer or mode 1. Nullifiers make re-publication idempotent.
 
+**Δ12 — sizes.** A TRANSFER record adds about 1,176 vB to its carrier. A carrier of standard weight (400,000 WU) therefore holds at most about 84 records, and a block about 840. Carriers are version 2 transactions, so the 1,000 vB limit of TRUC children does not apply to a reveal.
+
 **Δ from decision.md §6.12.** The draft listed a mode in which the user signs the reveal with `SINGLE|ANYONECANPAY`. It is dropped from v0:
 - integrity of the record comes from the proof (`ext_hash`) and from the taproot commitment of the leaf, not from the user's signature;
 - a user signature would add the wallet fingerprint documented by F (P6).
@@ -284,7 +301,7 @@ OP_ENDIF
 
 These are published as standard **ord inscriptions** (content-type in parentheses):
 - the manifest (`application/json`);
-- the VK (`application/octet-stream`);
+- the pinned verifying-key text (`text/plain`, 55,992 bytes; **Δ12**);
 - the Poseidon parameters (`application/json`);
 - this spec (`text/markdown`);
 - the read-only verifier (`text/html`).
@@ -305,12 +322,12 @@ A record that fails any check is ignored entirely and changes nothing.
 |---|---|
 | V0 | `height ≥ manifest.activation_height`; the record lies in an envelope as in §7.1 |
 | V1 | Format. Exact length for the kind. Known `record_version`, `kind` and `vk_index` (unknown values: ignore the record). Memo ≤ 512, dest ≤ 80 |
-| V2 | Canonical encoding of every field element (`nf_*`, `cm_*`), valid `epk` point, valid proof points: on curve, in the prime-order subgroup, **not the point at infinity** (Δ4, D). Done **before** any state lookup |
+| V2 | Canonical encoding of every field element (`nf_*`, `cm_*`), valid `epk` point. Done **before** any state lookup. **Δ12:** the proof is opaque until V7; its length is fixed by V1 |
 | V3 | `anchor_height ∈ [height − W, height − 1]`, with `W = manifest.anchor_window` (v0: **2016**, Δ2: a 144-block window forced users who follow the randomised delay policy to re-prove online, C review). `anchor = root(anchor_height)`. Also `height ≤ expiry_height` |
 | V4 | `nf_0 ≠ nf_1`, and neither is in the nullifier set, which includes earlier records of the same block **and of the same transaction** |
 | V5 | Kind rules: <br>• TRANSFER: `v_pub_in = v_pub_out = asset_pub = 0` <br>• MINT: `issuer_sig` valid and `minted + v_pub_in ≤ supply_cap`; `asset_pub = asset` <br>• BURN: `v_pub_out ≤ S` (turnstile); `asset_pub = asset` |
 | V6 | Recompute M (with `anchor_block_hash` from the active chain) and `ext_hash` |
-| V7 | `Groth16.Verify(vk[vk_index], x, proof) = 1` |
+| V7 | `Halo2.Verify(vk[vk_index], x, proof) = 1` (**Δ12**). The verifier MUST reject a proof that contains a non-canonical point or scalar encoding or the point at infinity, and MUST consume all 4,224 bytes |
 | V8 | Apply: insert `nf_0, nf_1`; append `cm_0, cm_1, cm_2`; update `minted`, `burned`, and the public supply `S = minted − burned` |
 
 At the end of each block the ledger records `root(h)` and `block_hash(h)`.
@@ -319,10 +336,10 @@ At the end of each block the ledger records `root(h)` and `block_hash(h)`.
 
 1. **V-1, fee floor.** (Δ7, E: `vsize = ceil(weight / 4)` of the carrier transaction alone; fees paid by a CPFP child do **not** count, so relayers MUST put the fee in the carrier itself. Wallets and relayers MUST sign carriers with SIGHASH_DEFAULT or SIGHASH_ALL only, so nobody can add inputs and change the fee rate.) (Δ4, B U10: Core v32.1 relays and mines down to 0.1 sat/vB, so a record paid below the floor is **mined but ignored**; wallets and relayers MUST pay at least `min_carrier_feerate`.) Before decoding any record of a transaction, compute its fee rate `(Σ prevout values − Σ output values) / vsize`. If it is below `manifest.min_carrier_feerate` (v0: 1 sat/vB), every record of that transaction is ignored. The check uses only block data and prevouts (`getblock` verbosity 3), so it is deterministic.
 2. **Cheap checks first, per record.** V0–V6 run record by record against a *staged* copy of the state, which already contains the earlier records of the same transaction. A record that fails a cheap check is dropped **individually**. A duplicate or expired record therefore never voids other users' records in the same batch.
-3. **Batch proof check, all or nothing per envelope (Δ7, E).** The unit is the **envelope** (one input), not the whole transaction: a third party able to add inputs to a carrier signed with ANYONECANPAY could otherwise inject an invalid record and void honest records of other inputs. Normative semantics: the records of an envelope that passed V0–V6 are accepted only if **every** proof is individually valid; batch verification is an optimisation with error ≤ 2^-128. The records of one envelope that passed V0–V6 are verified together (Groth16 batch verification; measured 0.244 ms per proof with n = 668, D). Δ5 (B REVIEW-of-D-code D-2): the random-linear-combination weights MUST be deterministic, `r_i = 1 + (int_BE(SHA256("PBIT/v0/batch" ‖ vk_id ‖ txid ‖ u32 i ‖ x_i ‖ proof_i)) mod (2^128 − 1))`, so that two readers reach the same verdict on the same bytes and no weight is zero. A reader MAY instead verify each proof individually: the verdict is the same except with probability ≤ 2^-128 per batch. If the batch fails, **all** records of that envelope are void and the staged state is rolled back to the start of that envelope; later envelopes of the same transaction are processed normally. Relayers MUST verify each proof individually before including it.
+3. **Proof check, all or nothing per envelope (Δ7, E; Δ12).** The unit is the **envelope** (one input), not the whole transaction: a third party able to add inputs to a carrier signed with ANYONECANPAY could otherwise inject an invalid record and void honest records of other inputs. Normative semantics: the records of an envelope that passed V0–V6 are accepted only if **every** proof is individually valid. A reader MAY use Halo 2 batch verification as an optimisation, and MUST then fall back to individual verification when the batch fails, so that the verdict never depends on random weights. If any proof is invalid, **all** records of that envelope are void and the staged state is rolled back to the start of that envelope; later envelopes of the same transaction are processed normally. Relayers MUST verify each proof individually before including it.
 4. **Commit.** Otherwise the staged state is committed.
 
-The spam criterion is expressed as client CPU per vB of invalid data, independent of fees: target ≤ 10 µs/vB on the reference machine (D).
+The spam criterion is expressed as client CPU per vB of invalid data, independent of fees: target ≤ 10 µs/vB on the reference machine (D). **Δ12:** one verification costs 6.5–6.8 ms of CPU on one thread, about 5.8 µs/vB of record (`benchmarks/results/halo2_spam.csv`).
 
 ### 8.3 Reorgs
 
@@ -355,16 +372,17 @@ Both readers print it at every block.
 1. **Anchors before activation.** `root(h)` for every `h < activation_height` is the empty-tree root. A record MAY anchor at `activation_height − 1`, within the V3 window. Wallets MUST accept such anchors; this is the normal case for the first MINT.
 2. **Payload framing errors.** If the payload of an envelope does not decode (§7.1 framing: bad varint, length overrun, trailing bytes), **all records of that envelope** are ignored. Other envelopes of the same transaction are processed normally. Records of a framed envelope that fail record-level decoding are dropped individually (V1/V2).
 3. **Zero public amounts.** MINT requires `v_pub_in > 0` and BURN requires `v_pub_out > 0` (V5). Records with a zero public amount of those kinds are rejected, even with a valid proof.
-4. **Verifying keys.** A VK MUST have exactly 11 IC points (10 public inputs + 1). All points MUST be on their curve, in the prime-order subgroup and not at infinity, and `gamma_g2 ≠ delta_g2`. A client MUST refuse to start with a VK that fails these checks or whose SHA256 differs from the manifest pin (§9).
+4. **Verifying keys (Δ12).** A client derives the verifying key from its own circuit code and renders its pinned text. It MUST refuse to start unless the SHA256 of that text equals `vk_sha256` in the manifest (§9). The same text is inscribed, so a reader that does not share the circuit code can verify from the chain alone.
 5. **Digest output (non-consensus).** Tools print one line per height: `<height> <lowercase hex of the 32-byte digest>`. This makes the two readers directly diffable.
 
 
 6. **Arithmetic (Δ7, E).** `minted`, `burned` and every sum in V5 use exact (unbounded or checked 128-bit) integers. A MINT that would make `minted > supply_cap`, or a BURN that would make `burned > minted`, is rejected. `supply_cap` MUST be ≤ 2^63.
 7. **Missing data halts (Δ7, E).** A reader that cannot obtain a block, or the prevouts of any of its transactions, MUST stop at the previous height and report it. It MUST NOT skip the block or treat records as invalid. Skipping would silently fork its state.
-8. **Poseidon round order (Δ7, E).** For each of the `R_F/2 + R_P + R_F/2` rounds, in order: (i) add the round constants `ark[round]` to every state element; (ii) apply `x^5` to every element in full rounds, or to `state[0]` only in partial rounds; (iii) multiply by the MDS matrix, `new[i] = Σ_j mds[i][j]·state[j]`. The output is `state[1]`. This matches `params/poseidon-bls12-381-v0.json` and its independent regeneration by F.
+8. **Poseidon round order (Δ7, E; Δ12).** For each of the `R_F/2 + R_P + R_F/2` rounds, in order: (i) add the round constants to every state element; (ii) apply `x^5` to every element in full rounds, or to `state[0]` only in partial rounds; (iii) multiply by the MDS matrix, `new[i] = Σ_j mds[i][j]·state[j]`. The sponge output is `state[0]` (§2.1).
 9. **Ephemeral keys (Δ7, E).** Senders MUST NOT reuse `esk` across records. Wallets derive it from fresh randomness for every record.
-10. **Proving key pin (Δ7, E; Δ10, F URGENT 16).** Each `vks` entry of the manifest also carries `pk_sha256`. The proving key is distributed as its canonical **compressed** arkworks serialization, and `pk_sha256` is the SHA256 of **exactly the bytes of that file**. A wallet MUST check the hash of the downloaded bytes before deserializing them.
-11. **Verification threads (Δ11, F URGENT 26; non-consensus).** Readers SHOULD verify the proofs of one envelope on a single thread and parallelise only across envelopes. The spam threshold of 10 µs/vB of CPU (T19) is measured in that configuration: with the default thread pool, idle worker threads spin and the same work costs 26 µs/vB of CPU.
+10. **Proving key (Δ12).** There is none to distribute: a wallet derives it from the circuit at start-up. The `pk_sha256` pin of earlier drafts is removed.
+11. **Verification threads (Δ11, F URGENT 26; Δ12; non-consensus).** Readers SHOULD verify the proofs of one envelope on a single thread and parallelise only across envelopes. The spam threshold of 10 µs/vB of CPU (T19) is measured in that configuration: one proof costs 6.5–6.8 ms of CPU on one thread and 12.3–12.5 ms when the verifier itself spreads over 10 threads.
+
 ## 9. Manifest (genesis)
 
 A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS subset), inscribed as an ord inscription:
@@ -374,12 +392,14 @@ A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS sub
  "asset":{"decimals":0,"issuer_xonly":"<hex32>","name":"PBIT-TEST","supply_cap":21000000},
  "network":"regtest","poseidon_params_sha256":"<hex>","protocol":"PBIT",
  "poseidon_params_inscription":"<id>","spec_inscription":"<id>","spec_sha256":"<hex>","version":0,
- "vks":[{"index":0,"pk_sha256":"<hex>","system":"groth16-bls12-381/arkworks-0.6/R_transfer-v0.1","vk_inscription":"<id>","vk_sha256":"<hex>"}]}
+ "vks":[{"index":0,"system":"halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2","vk_inscription":"<id>","vk_sha256":"<hex>"}]}
 ```
 
 - `manifest_id_bytes` = the 36-byte ord inscription id (`txid` internal order ‖ u32 index). It defines `asset_id`.
 - **Fixed v0 parameters (Δ11, F URGENT 27).** In version 0, `anchor_window` MUST be 2016, `min_carrier_feerate` MUST be 1, `asset.decimals` MUST be 0, `supply_cap` MUST be between 1 and 2^63, and `asset.name` MUST be 1 to 32 printable ASCII characters (0x20–0x7e). A client MUST reject a manifest that breaks any of these rules.
-- **Everything reachable from the manifest (Δ10, F URGENT 17).** `poseidon_params_inscription`, `spec_inscription` and each `vk_inscription` are ord inscription ids (`<txid>i<index>`). Starting from the manifest id alone, a client finds on Bitcoin the VK, the Poseidon parameters and this specification, and checks each one against its `*_sha256` pin. The proving key (about 6 MB) does not fit in one inscription and stays an off-chain artifact pinned by `pk_sha256`.
+- **Everything reachable from the manifest (Δ10, F URGENT 17; Δ12).** `poseidon_params_inscription`, `spec_inscription` and each `vk_inscription` are ord inscription ids (`<txid>i<index>`). Starting from the manifest id alone, a client finds on Bitcoin the pinned verifying-key text, the Poseidon parameters and this specification, and checks each one against its `*_sha256` pin. No artifact stays off-chain.
+- **Verifying-key text (Δ12).** `vk_inscription` holds the text that `halo2_proofs` 0.4.2 renders for the pinned verifying key: field moduli, evaluation domain, constraint system, fixed and permutation commitments. `vk_sha256` is the SHA256 of those bytes and equals `vk_id` (§6.3). The text format belongs to that crate version, so the version is part of `system`.
+- **Proof system string (Δ12).** A client MUST reject a manifest whose `vks[0].system` it does not implement. In v0 the only value is the one above.
 - Clients are configured with `manifest_inscription_id` and its SHA256. Δ5 (D B3): at start-up a client MUST check that the SHA256 of its own Poseidon parameter export and of each VK equal `poseidon_params_sha256` and `vk_sha256`, and refuse to run otherwise. That pin is the **only** trust root outside the chain, and it is a public value.
 
 **Δ2 — no automatic adoption.** A client MUST NOT switch to a new manifest, VK or rule set unless its user explicitly chooses to (E review of decision.md, point 14). Otherwise whoever publishes manifests could admit a minting verifier. Manifest fields added: `min_carrier_feerate` (sat/vB, v0: 1); `anchor_window` = 2016.
@@ -393,18 +413,19 @@ A JSON object with sorted keys and no insignificant whitespace (RFC 8785 JCS sub
   - a warning when a BURN amount equals a MINT or receipt amount;
   - a warning that self-publish exposes the payer;
   - an estimate of the current anonymity set: the number of distinct records in the last N blocks.
-- **Own proofs (Δ11, F URGENT 24).** A wallet MUST verify every proof it builds against the VK pinned in the manifest before it stores, exports or publishes the record, and MUST discard the record if verification fails. A subverted proving key can otherwise make invalid proofs that carry a fingerprint of the wallet.
+- **Own proofs (Δ11, F URGENT 24; Δ12).** A wallet MUST verify every proof it builds against the VK pinned in the manifest before it stores, exports or publishes the record, and MUST discard the record if verification fails. Since Δ12 no proving key is downloaded, so the subverted-key attack of F is gone; the check stays as a guard against a faulty build.
 - **Relayer fallback (Δ10, F URGENT 19; Δ11, F URGENT 25).** A relayer MAY accept a record whose fee note it cannot decrypt, as unpaid work (an operator policy, off by default). A relayer that does so MUST bound it with a budget set by the operator: a maximum number of unpaid records per block and a maximum of sats per day spent on them. Unpaid records never travel alone in their own envelope; they wait until their anchor is at least 6 blocks deep. When the chosen relayer is silent, this is the only fallback that does not expose the payer; the other one is self-publish (§7.2), which does.
 - **Restore.** Mnemonic plus birth height recover:
   - all incoming notes from honest senders;
   - change notes;
   - spent status, through the nullifiers computed with `nk`.
 
-  Spending also needs the Groth16 proving key: about 6 MB compressed, published as an artifact pinned by `pk_sha256` in the manifest (§8.5.10). This is a declared G2/G5 dependency.
+  **Δ12:** spending needs nothing else. The proving key is derived from the circuit in under a second.
 
 ## 11. Open items before freeze
 
 1. ~~Independent review of R_transfer~~: done (F REVIEW-of-D); C13, C14 and the binding rule added. Independent review of this spec: to be assigned.
-2. Regeneration and MDS testing of the Poseidon constants (F).
-3. Groth16 verification-time margin against spam (F FC-DOS-1): 1.39 ms measured by D, 5.5 ms by F on a loaded machine. Cache the prepared VK (D) and repeat T19 on an idle machine (F).
-4. Decision on E2 (verified encryption) for v0.2.
+2. Independent regeneration of the Poseidon constants for the Pallas field (F).
+3. Independent Halo 2 verifier that reads the pinned verifying-key text (F), and the mutation suite on the two-lane layout (D).
+4. Review status: the circuit is unaudited, and `halo2_proofs` 0.4.1–0.4.2 changes the verifier's MSM and batch code after its last audit (D2 R3).
+5. Decision on E2 (verified encryption) for v0.2.
