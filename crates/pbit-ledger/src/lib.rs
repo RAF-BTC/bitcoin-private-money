@@ -189,6 +189,15 @@ pub struct Ledger {
     records: Vec<AppliedRecord>,
 }
 
+/// Upper bound of the default number of verification threads. With more threads the CPU cost per
+/// vB of the worst case (T19, spec §8.5.11) exceeded the 10 µs/vB threshold in F's REVIEW-wave4.
+pub const MAX_DEFAULT_VERIFY_THREADS: usize = 4;
+
+/// Default number of verification threads: `min(4, available parallelism)`.
+pub fn default_verify_threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_DEFAULT_VERIFY_THREADS))
+}
+
 /// Domain of the incremental nullifier accumulator (spec 0.5 §8.4).
 pub const DOMAIN_NFACC: &[u8] = b"PBIT/v0/nfacc";
 
@@ -321,7 +330,7 @@ impl Ledger {
             vk_ids,
             issuer,
             verifier,
-            verify_threads: std::thread::available_parallelism().map_or(1, |n| n.get()),
+            verify_threads: default_verify_threads(),
             secp: Secp256k1::verification_only(),
             tree: Tree::new(),
             nullifiers: BTreeSet::new(),
@@ -333,9 +342,13 @@ impl Ledger {
     }
 
     /// Number of threads that verify the proofs of a block, one envelope at a time each (spec
-    /// §8.5.11). Default: the available parallelism. The result does not depend on it.
+    /// §8.5.11). Default: `default_verify_threads()`. The result does not depend on it.
     pub fn set_verify_threads(&mut self, n: usize) {
         self.verify_threads = n.max(1);
+    }
+
+    pub fn verify_threads(&self) -> usize {
+        self.verify_threads
     }
 
     /// First height the ledger tracks: activation − 1, so that a record in the activation block can

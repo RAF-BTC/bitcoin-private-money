@@ -37,7 +37,7 @@ enum Cmd {
         #[arg(long = "vk")]
         vks: Vec<PathBuf>,
         /// Proof verification threads; each verifies whole envelopes (spec §8.5.11). Default: the
-        /// available parallelism.
+        /// available parallelism, at most 4.
         #[arg(long)]
         threads: Option<usize>,
         /// Print one line per applied block (height, hash, digest, accepted, rejected).

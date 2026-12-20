@@ -1078,3 +1078,17 @@ fn verification_threads_do_not_change_the_result() {
     }
     assert_eq!(rejected(&reports[1]), vec![Reject::BatchProof; 3]);
 }
+
+/// F URGENT 26 (REVIEW-wave4): more than 4 threads by default exceeds the T19 threshold.
+#[test]
+fn default_verification_threads_are_at_most_four() {
+    let available = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let expected = available.min(4);
+    assert_eq!(default_verify_threads(), expected);
+    let mut e = Env::new();
+    assert_eq!(e.l.verify_threads(), expected);
+    e.l.set_verify_threads(16);
+    assert_eq!(e.l.verify_threads(), 16);
+    e.l.set_verify_threads(0);
+    assert_eq!(e.l.verify_threads(), 1);
+}
