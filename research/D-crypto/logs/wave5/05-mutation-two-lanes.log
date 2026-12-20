@@ -1,0 +1,96 @@
+$ cargo test --offline --release -p pbit-circuit -- --nocapture --test-threads=1 witness_cases invalid_witnesses every_mutant mutant_without_c12
+(the cargo warnings about unused ark-* workspace dependencies are omitted here; they are in 01-build.log)
+    Finished `release` profile [optimized] target(s) in 0.07s
+     Running unittests src/lib.rs (target/release/build/pbit-circuit/bc4ad34e85f5104e/out/pbit_circuit-bc4ad34e85f5104e)
+
+running 4 tests
+test tests::every_mutant_is_detected ... mutant  1 (C6 range on v_out removed): KILLED by N1
+mutant  2 (C2 range on v_in removed): KILLED by N3
+mutant  3 (C9 range on v_pub removed): KILLED by N4
+mutant  4 (C13 nf_0 != nf_1 removed): KILLED by N5
+mutant  5 (C14 non-vacuity removed): KILLED by N6
+mutant  6 (C10 conservation removed): KILLED by N7,I0.6,I0.7
+mutant  7 (C11 asset reveal removed): KILLED by N8,I0.8
+mutant  8 (C4 root == anchor removed): KILLED by N9,N11,I1.0,I2.0
+mutant  9 (C5 nf not bound to the instance): KILLED by I0.1,I0.2,I1.1,I1.2,I2.1,I2.2
+mutant 10 (C8 cm_out not bound to the instance): KILLED by N12,I0.3,I0.4,I0.5,I1.3,I1.4,I1.5,I2.3,I2.4,I2.5
+mutant 11 (C12 ext_hash not used): SURVIVES the MockProver cases
+mutant 12 (C1/C3 input owner free (not a_pk)): KILLED by N10
+mutant 13 (C7 output rho free (not H_RHO)): KILLED by N12
+mutant  1, witness N1: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  2, witness N3: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  3, witness N4: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  4, witness N5: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  5, witness N6: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  6, witness N7: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  7, witness N8: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  8, witness N9: real proof verifies under the mutant key = true, under the protocol key = false
+mutant  9, witness I0.1: real proof verifies under the mutant key = true, under the protocol key = false
+mutant 10, witness N12: real proof verifies under the mutant key = true, under the protocol key = false
+mutant 12, witness N10: real proof verifies under the mutant key = true, under the protocol key = false
+mutant 13, witness N12: real proof verifies under the mutant key = true, under the protocol key = false
+ok
+test tests::invalid_witnesses_yield_no_valid_proof ... real proof N1: 4224 bytes produced, verify = false
+real proof N5: 4224 bytes produced, verify = false
+real proof N6: 4224 bytes produced, verify = false
+real proof N7: 4224 bytes produced, verify = false
+ok
+test tests::mutant_without_c12_still_binds_ext_hash ... mutant 11 (ext_hash unused): honest verify = true, verify with ext_hash + 1 = false
+ok
+test tests::witness_cases_on_the_honest_circuit ... [PASS] P0    expect accept got accept | honest tx0 of the scenario | 
+[PASS] P1    expect accept got accept | honest tx1 of the scenario | 
+[PASS] P2    expect accept got accept | honest tx2 of the scenario | 
+[PASS] P3    expect accept got accept | MINT 2^64-1 -> output 2^64-1 (the upper bound is accepted) | 
+[PASS] N1    expect reject got reject | wrap: 100 -> 200 + (p - 100) [C6] | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 4 }, in Region 331 ('8 words range check') at offset 8) | Equality constraint not satisfied by cell (Column { column_type: Fixed, index: 3 }, outside any region, on row 1865)
+[PASS] N2    expect reject got reject | value 2^64: MINT 2^64 -> 2^64 [C6, C9] | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 4 }, in Region 330 ('8 words range check') at offset 8) | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 4 }, in Region 333 ('8 words range check') at offset 8) | Equality constraint not satisfied by cell (Column { column_type: Fixed, index: 3 }, outside any region, on row 1864) | Equality constraint not satisfied by cell (Column { column_type: Fixed, index: 3 }, outside any region, on row 1867)
+[PASS] N3    expect reject got reject | input note of value 2^64 + 5 present in the tree [C2] | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 4 }, in Region 328 ('8 words range check') at offset 8) | Equality constraint not satisfied by cell (Column { column_type: Fixed, index: 3 }, outside any region, on row 1862)
+[PASS] N4    expect reject got reject | v_pub_out = p - 37, so that 100 -> 137 [C9] | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 4 }, in Region 334 ('8 words range check') at offset 8) | Equality constraint not satisfied by cell (Column { column_type: Fixed, index: 3 }, outside any region, on row 1868)
+[PASS] N5    expect reject got reject | nf_0 = nf_1: Alice's 63 note as both inputs -> 126 [C13] | Constraint 0 ('C13') in gate 12 ('C13 distinct nullifiers') is not satisfied in Region 290 ('C13') at offset 0
+[PASS] N6    expect reject got reject | vacuous record: two dummies, no public value [C14] | Constraint 0 ('C14') in gate 13 ('C14 non-vacuity') is not satisfied in Region 336 ('C14') at offset 0
+[PASS] N7    expect reject got reject | 100 -> 38 + 63 [C10] | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0
+[PASS] N8    expect reject got reject | MINT 100 of the asset, declared as another asset [C11] | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] N9    expect reject got reject | spend a 50 note that is not in the tree [C4] | Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 150 ('C4 anchor check 0') at offset 0
+[PASS] N10   expect reject got reject | Bob spends Alice's 63 note with Bob's keys [C1, C3 -> C4] | Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 150 ('C4 anchor check 0') at offset 0 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 303 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 315 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 327 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 1) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 3) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 4) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 5)
+[PASS] N11   expect reject got reject | tx2 with the anchor of a block before Bob's note [C4] | Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 150 ('C4 anchor check 0') at offset 0
+[PASS] N12   expect reject got reject | output 1 committed with rho_0 instead of rho_1 [C7] | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 315 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 4)
+[PASS] I0.0  expect accept got accept | tx0: anchor + 1 | 
+[PASS] I0.1  expect reject got reject | tx0: nf_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 1)
+[PASS] I0.2  expect reject got reject | tx0: nf_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 1 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 2)
+[PASS] I0.3  expect reject got reject | tx0: cm_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 303 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 3)
+[PASS] I0.4  expect reject got reject | tx0: cm_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 315 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 4)
+[PASS] I0.5  expect reject got reject | tx0: cm_2 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 327 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 5)
+[PASS] I0.6  expect reject got reject | tx0: v_pub_in + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0
+[PASS] I0.7  expect reject got reject | tx0: v_pub_out + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0
+[PASS] I0.8  expect reject got reject | tx0: asset_pub + 1 | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] I0.9  expect accept got accept | tx0: ext_hash + 1 | 
+[PASS] I1.0  expect reject got reject | tx1: anchor + 1 | Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 150 ('C4 anchor check 0') at offset 0
+[PASS] I1.1  expect reject got reject | tx1: nf_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 1)
+[PASS] I1.2  expect reject got reject | tx1: nf_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 1 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 2)
+[PASS] I1.3  expect reject got reject | tx1: cm_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 303 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 3)
+[PASS] I1.4  expect reject got reject | tx1: cm_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 315 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 4)
+[PASS] I1.5  expect reject got reject | tx1: cm_2 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 327 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 5)
+[PASS] I1.6  expect reject got reject | tx1: v_pub_in + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0 | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] I1.7  expect reject got reject | tx1: v_pub_out + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0 | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] I1.8  expect accept got accept | tx1: asset_pub + 1 | 
+[PASS] I1.9  expect accept got accept | tx1: ext_hash + 1 | 
+[PASS] I2.0  expect reject got reject | tx2: anchor + 1 | Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 150 ('C4 anchor check 0') at offset 0
+[PASS] I2.1  expect reject got reject | tx2: nf_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 1)
+[PASS] I2.2  expect reject got reject | tx2: nf_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 1 }, in Region 290 ('C13') at offset 0) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 2)
+[PASS] I2.3  expect reject got reject | tx2: cm_0 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 0 }, in Region 303 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 3)
+[PASS] I2.4  expect reject got reject | tx2: cm_1 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 315 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 4)
+[PASS] I2.5  expect reject got reject | tx2: cm_2 + 1 | Equality constraint not satisfied by cell (Column { column_type: Advice, index: 5 }, in Region 327 ('permute state') at offset 36) | Equality constraint not satisfied by cell (Column { column_type: Instance, index: 0 }, outside any region, on row 5)
+[PASS] I2.6  expect reject got reject | tx2: v_pub_in + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0 | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] I2.7  expect reject got reject | tx2: v_pub_out + 1 | Constraint 0 ('C10') in gate 9 ('C10 conservation') is not satisfied in Region 1 ('values + C10') at offset 0 | Constraint 0 ('C11') in gate 10 ('C11 asset reveal') is not satisfied in Region 335 ('C11') at offset 0
+[PASS] I2.8  expect accept got accept | tx2: asset_pub + 1 | 
+[PASS] I2.9  expect accept got accept | tx2: ext_hash + 1 | 
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 55.83s
+
+   Doc-tests pbit_circuit
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit code: 0

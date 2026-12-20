@@ -1,0 +1,2 @@
+$ cargo fmt -p pbit-core -p pbit-circuit --check
+exit code: 0

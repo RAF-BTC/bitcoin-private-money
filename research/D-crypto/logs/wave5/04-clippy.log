@@ -1,0 +1,54 @@
+$ cargo clippy --offline --release -p pbit-core -p pbit-circuit --all-targets
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 0.11s
+exit code: 0

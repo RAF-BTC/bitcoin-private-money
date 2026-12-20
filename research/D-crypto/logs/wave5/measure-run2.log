@@ -1,0 +1,594 @@
+# measure.sh threshold=82 tag=run2 rounds=3 started 2026-12-20T19:11:01Z after 23 waits (quiet=2)
+=== round 1 19:11:01 CPU usage: 11.91% user, 4.24% sys, 83.84% idle 
+--- verify_cpu 300 1 (rayon default: all cores)
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 11730944,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 1128.777,
+    "wall": 199.87125
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 7.125933333333334,
+      "cpu_over_wall": 0.9985094381813864,
+      "wall_ms_per_verification": 7.136570833333332
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 7.088803333333332,
+      "cpu_over_wall": 1.0002141158174913,
+      "wall_ms_per_verification": 7.0872858333333335
+    }
+  }
+}
+--- RAYON_NUM_THREADS=1 verify_cpu 300 1
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 12828672,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "1",
+  "verifier_context_new_ms": {
+    "cpu": 705.845,
+    "wall": 705.8312500000001
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 12.619650000000002,
+      "cpu_over_wall": 0.6742236713240135,
+      "wall_ms_per_verification": 18.717304860000002
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 11.93781,
+      "cpu_over_wall": 0.7640784873231171,
+      "wall_ms_per_verification": 15.623800693333333
+    }
+  }
+}
+--- D2 prototype bench-verify2 60, rayon default (verifier fans out)
+[2-lane k=11, threads default(all cores)] verify valid x60: wall median 20.318 ms p95 39.591 ms | cpu median 16.987 ms p95 19.950 ms
+[2-lane k=11, threads default(all cores)] verify invalid (cm_0 + 1) x60: wall median 19.260 ms p95 41.689 ms | cpu median 15.710 ms p95 19.543 ms
+--- D2 prototype bench-verify2 60, RAYON_NUM_THREADS=1
+[2-lane k=11, threads 1] verify valid x60: wall median 10.891 ms p95 21.500 ms | cpu median 10.843 ms p95 17.451 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x60: wall median 10.789 ms p95 19.845 ms | cpu median 9.747 ms p95 17.813 ms
+--- verify_cpu 200 4 (four calling threads)
+{
+  "callers": 4,
+  "cores": 10,
+  "max_rss": 18677760,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 200,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 1295.007,
+    "wall": 851.78525
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 11.974827499999996,
+      "cpu_over_wall": 2.2268621580810515,
+      "wall_ms_per_verification": 5.37744442625
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 11.927082500000001,
+      "cpu_over_wall": 2.2270441087644786,
+      "wall_ms_per_verification": 5.355566355
+    }
+  }
+}
+--- measure 10 (rayon default)
+{
+  "k": 11,
+  "max_rss_after_proving": 109953024,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 1263.0529999999999,
+      "p95": 1276.9740000000002
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 10,
+    "wall": {
+      "median": 1616.2771249999998,
+      "p95": 2323.221416
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 1618.9339999999997,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 1400.174958
+  },
+  "rayon_threads": "default (all cores)",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 1339.609,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 1074.557333
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 11.846000000001368,
+      "p95": 16.30000000000109
+    },
+    "reps": 100,
+    "wall": {
+      "median": 19.871917,
+      "p95": 24.869333
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 12.340000000003783,
+      "p95": 18.04200000000492
+    },
+    "reps": 100,
+    "wall": {
+      "median": 19.453000000000003,
+      "p95": 24.060292
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+--- RAYON_NUM_THREADS=1 measure 5
+{
+  "k": 11,
+  "max_rss_after_proving": 116146176,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 674.8969999999999,
+      "p95": 1038.3799999999997
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 5,
+    "wall": {
+      "median": 674.303709,
+      "p95": 1815.397542
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 1170.7000000000003,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 1525.102417
+  },
+  "rayon_threads": "1",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 990.896,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 1005.257041
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 7.363000000000284,
+      "p95": 7.717000000000553
+    },
+    "reps": 50,
+    "wall": {
+      "median": 7.362083,
+      "p95": 7.716125
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 7.393000000000029,
+      "p95": 7.697000000000116
+    },
+    "reps": 50,
+    "wall": {
+      "median": 7.392209,
+      "p95": 7.695041
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+=== round 2 19:12:09 CPU usage: 10.79% user, 2.10% sys, 87.9% idle 
+--- verify_cpu 300 1 (rayon default: all cores)
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 11681792,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 1043.3429999999998,
+    "wall": 171.419292
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 6.849676666666665,
+      "cpu_over_wall": 1.0000440633886791,
+      "wall_ms_per_verification": 6.849374859999999
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 6.851813333333333,
+      "cpu_over_wall": 1.0000454888113335,
+      "wall_ms_per_verification": 6.851501666666667
+    }
+  }
+}
+--- RAYON_NUM_THREADS=1 verify_cpu 300 1
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 10977280,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "1",
+  "verifier_context_new_ms": {
+    "cpu": 683.8719999999998,
+    "wall": 683.850625
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 6.857336666666667,
+      "cpu_over_wall": 1.0000295312874268,
+      "wall_ms_per_verification": 6.8571341666666665
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 6.872883333333332,
+      "cpu_over_wall": 0.9994528989503934,
+      "wall_ms_per_verification": 6.876645553333335
+    }
+  }
+}
+--- D2 prototype bench-verify2 60, rayon default (verifier fans out)
+[2-lane k=11, threads default(all cores)] verify valid x60: wall median 1.837 ms p95 1.903 ms | cpu median 12.255 ms p95 12.749 ms
+[2-lane k=11, threads default(all cores)] verify invalid (cm_0 + 1) x60: wall median 1.841 ms p95 1.897 ms | cpu median 12.369 ms p95 12.747 ms
+--- D2 prototype bench-verify2 60, RAYON_NUM_THREADS=1
+[2-lane k=11, threads 1] verify valid x60: wall median 6.899 ms p95 6.989 ms | cpu median 6.899 ms p95 6.985 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x60: wall median 6.901 ms p95 6.969 ms | cpu median 6.901 ms p95 6.969 ms
+--- verify_cpu 200 4 (four calling threads)
+{
+  "callers": 4,
+  "cores": 10,
+  "max_rss": 21544960,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 200,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 995.0989999999999,
+    "wall": 284.43595799999997
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 8.697075000000002,
+      "cpu_over_wall": 3.9593345995420064,
+      "wall_ms_per_verification": 2.1966001562499997
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 7.57629375,
+      "cpu_over_wall": 3.984655230624054,
+      "wall_ms_per_verification": 1.9013674487499999
+    }
+  }
+}
+--- measure 10 (rayon default)
+{
+  "k": 11,
+  "max_rss_after_proving": 82608128,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 1116.6139999999987,
+      "p95": 1129.9669999999987
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 10,
+    "wall": {
+      "median": 232.87379099999998,
+      "p95": 233.985208
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 1423.635,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 289.45375
+  },
+  "rayon_threads": "default (all cores)",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 1098.489,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 186.201208
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 7.141999999999825,
+      "p95": 7.52599999999984
+    },
+    "reps": 100,
+    "wall": {
+      "median": 7.14,
+      "p95": 7.5245
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 7.05199999999968,
+      "p95": 7.477999999999156
+    },
+    "reps": 100,
+    "wall": {
+      "median": 7.050875,
+      "p95": 7.478542
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+--- RAYON_NUM_THREADS=1 measure 5
+{
+  "k": 11,
+  "max_rss_after_proving": 80920576,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 605.3410000000008,
+      "p95": 636.3229999999999
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 5,
+    "wall": {
+      "median": 605.3323750000001,
+      "p95": 655.758916
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 799.1279999999998,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 798.205917
+  },
+  "rayon_threads": "1",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 706.417,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 706.3993330000001
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 6.888999999999214,
+      "p95": 6.944000000000415
+    },
+    "reps": 50,
+    "wall": {
+      "median": 6.886916,
+      "p95": 6.942666999999999
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 6.899999999999636,
+      "p95": 6.9890000000004875
+    },
+    "reps": 50,
+    "wall": {
+      "median": 6.899917,
+      "p95": 6.988166
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+=== round 3 19:12:35 CPU usage: 6.48% user, 2.66% sys, 90.85% idle 
+--- verify_cpu 300 1 (rayon default: all cores)
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 11386880,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 1039.443,
+    "wall": 175.608583
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 6.855496666666665,
+      "cpu_over_wall": 1.0000470043958756,
+      "wall_ms_per_verification": 6.8551744433333335
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 6.890769999999999,
+      "cpu_over_wall": 0.9993276721702445,
+      "wall_ms_per_verification": 6.895405973333333
+    }
+  }
+}
+--- RAYON_NUM_THREADS=1 verify_cpu 300 1
+{
+  "callers": 1,
+  "cores": 10,
+  "max_rss": 10862592,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 300,
+  "rayon_threads": "1",
+  "verifier_context_new_ms": {
+    "cpu": 691.455,
+    "wall": 691.4354999999999
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 6.854080000000002,
+      "cpu_over_wall": 0.9998630366039558,
+      "wall_ms_per_verification": 6.855018886666667
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 6.911273333333332,
+      "cpu_over_wall": 0.998629064589294,
+      "wall_ms_per_verification": 6.920761249999999
+    }
+  }
+}
+--- D2 prototype bench-verify2 60, rayon default (verifier fans out)
+[2-lane k=11, threads default(all cores)] verify valid x60: wall median 1.830 ms p95 1.911 ms | cpu median 12.205 ms p95 12.837 ms
+[2-lane k=11, threads default(all cores)] verify invalid (cm_0 + 1) x60: wall median 1.837 ms p95 1.910 ms | cpu median 12.250 ms p95 12.691 ms
+--- D2 prototype bench-verify2 60, RAYON_NUM_THREADS=1
+[2-lane k=11, threads 1] verify valid x60: wall median 6.902 ms p95 6.995 ms | cpu median 6.902 ms p95 6.995 ms
+[2-lane k=11, threads 1] verify invalid (cm_0 + 1) x60: wall median 6.902 ms p95 6.977 ms | cpu median 6.902 ms p95 6.977 ms
+--- verify_cpu 200 4 (four calling threads)
+{
+  "callers": 4,
+  "cores": 10,
+  "max_rss": 17661952,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "n_per_caller": 200,
+  "rayon_threads": "default (all cores)",
+  "verifier_context_new_ms": {
+    "cpu": 1035.042,
+    "wall": 181.222125
+  },
+  "verify": {
+    "tx1_altered_cm_0": {
+      "cpu_ms_per_verification": 7.662682500000001,
+      "cpu_over_wall": 3.983114186462345,
+      "wall_ms_per_verification": 1.9237918225000001
+    },
+    "tx1_valid": {
+      "cpu_ms_per_verification": 7.4043075,
+      "cpu_over_wall": 3.9865458319824034,
+      "wall_ms_per_verification": 1.8573240625
+    }
+  }
+}
+--- measure 10 (rayon default)
+{
+  "k": 11,
+  "max_rss_after_proving": 81887232,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 1038.7090000000007,
+      "p95": 1042.774000000003
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 10,
+    "wall": {
+      "median": 207.522166,
+      "p95": 209.881834
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 1291.1160000000002,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 231.01874999999998
+  },
+  "rayon_threads": "default (all cores)",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 1047.1860000000001,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 171.36362499999998
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 6.900000000001455,
+      "p95": 6.96100000000115
+    },
+    "reps": 100,
+    "wall": {
+      "median": 6.898333,
+      "p95": 6.959583
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 6.902000000001863,
+      "p95": 6.963999999999942
+    },
+    "reps": 100,
+    "wall": {
+      "median": 6.901167,
+      "p95": 6.962333
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+--- RAYON_NUM_THREADS=1 measure 5
+{
+  "k": 11,
+  "max_rss_after_proving": 79659008,
+  "max_rss_unit": "bytes on macOS, kilobytes on Linux (getrusage ru_maxrss)",
+  "proof_bytes": 4224,
+  "prove_ms": {
+    "cpu": {
+      "median": 601.3809999999999,
+      "p95": 603.3110000000001
+    },
+    "includes": "native check + create_proof + self-verification",
+    "reps": 5,
+    "wall": {
+      "median": 600.759958,
+      "p95": 602.693084
+    }
+  },
+  "prover_context_new_ms": {
+    "cpu": 784.527,
+    "includes": "Params::new + keygen_vk + keygen_pk",
+    "wall": 783.631
+  },
+  "rayon_threads": "1",
+  "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+  "verifier_context_new_ms": {
+    "cpu": 683.8320000000001,
+    "includes": "Params::new + keygen_vk + pinned text + SHA256",
+    "wall": 683.816333
+  },
+  "verify_invalid_ms": {
+    "case": "cm_0 + 1",
+    "cpu": {
+      "median": 6.899999999999636,
+      "p95": 7.0
+    },
+    "reps": 50,
+    "wall": {
+      "median": 6.8979159999999995,
+      "p95": 6.998458
+    }
+  },
+  "verify_valid_ms": {
+    "cpu": {
+      "median": 6.8840000000000146,
+      "p95": 6.975000000000364
+    },
+    "reps": 50,
+    "wall": {
+      "median": 6.882333,
+      "p95": 6.972917000000001
+    }
+  },
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "vk_pinned_text_bytes": 55992
+}
+=== peak memory, verifier from scratch: /usr/bin/time -l verify_cpu 50 1
+  "max_rss": 11567104,
+        0.86 real         1.69 user         0.03 sys
+            11567104  maximum resident set size
+            10092904  peak memory footprint
+=== peak memory, prover: /usr/bin/time -l measure 3
+  "max_rss_after_proving": 81723392,
+        1.45 real         5.37 user         0.50 sys
+            81788928  maximum resident set size
+            80019888  peak memory footprint
+# done 19:13:03 CPU usage: 2.19% user, 2.28% sys, 95.51% idle 
