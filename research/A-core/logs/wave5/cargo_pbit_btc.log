@@ -1,0 +1,225 @@
+# cargo commands for pbit-btc, 2026-12-20T19:10:45Z
+
+$ cargo build --offline --release -p pbit-btc --all-targets
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 0.22s
+exit status: 0
+
+$ cargo test --offline --release -p pbit-btc
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running unittests src/lib.rs (target/release/build/pbit-btc/ee387d226affaf7a/out/pbit_btc-ee387d226affaf7a)
+
+running 14 tests
+test envelope::tests::single_byte_values_use_pushbytes_1 ... ok
+test block::tests::amounts ... ok
+test envelope::tests::op_success_table_matches_bip342 ... ok
+test envelope::tests::a_4696_byte_record_is_nine_full_chunks_and_a_tail ... ok
+test envelope::tests::witness_selection_rules ... ok
+test envelope::tests::chunk_boundaries_round_trip ... ok
+test envelope::tests::a_damaged_large_leaf_is_no_envelope ... ok
+test publish::tests::fee_for_pays_at_least_the_requested_rate ... ok
+test publish::tests::publish_refuses_feerate_below_carrier_floor ... ok
+test envelope::tests::independent_python_vectors ... ok
+test envelope::tests::batches_of_4696_byte_records_round_trip ... ok
+test publish::tests::prepare_publish_refuses_a_reveal_over_the_standard_weight ... ok
+test publish::tests::reveals_of_4696_byte_records_have_the_sizes_measured_on_regtest ... ok
+test publish::tests::reveal_vsize_is_exact_at_encoding_boundaries ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/large_records.rs (target/release/build/pbit-btc/69236887c0dfa90d/out/large_records-69236887c0dfa90d)
+
+running 11 tests
+test e00_csv_header_and_node_policy ... ignored
+test e01_self_publish_one_record ... ignored
+test e02_batches_up_to_the_standard_limit ... ignored
+test e03_one_step_over_the_standard_limit ... ignored
+test e04_several_envelopes_from_one_commit ... ignored
+test e05_several_envelopes_from_separate_unconfirmed_commits ... ignored
+test e06_estimators_at_encoding_boundaries ... ignored
+test e07_cluster_limits_when_commits_chain_through_change ... ignored
+test e08_records_per_block ... ignored
+test e09_reader_time_grows_linearly ... ignored
+test e10_relay_to_a_second_node ... ignored
+
+test result: ok. 0 passed; 0 failed; 11 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/regtest.rs (target/release/build/pbit-btc/c5aed086dfca6b72/out/regtest-c5aed086dfca6b72)
+
+running 7 tests
+test fetch_block_coinbase_and_fee_consistency ... ignored
+test mempool_envelopes_reads_unconfirmed_carriers ... ignored
+test non_push_opcode_envelope_is_ignored_but_mined ... ignored
+test publish_payload_sizes_and_read_back ... ignored
+test publish_sequential_mode_and_plan_signature ... ignored
+test recover_commit_without_reveal ... ignored
+test several_envelopes_order_across_inputs ... ignored
+
+test result: ok. 0 passed; 0 failed; 7 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests pbit_btc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+exit status: 0
+
+$ cargo fmt -p pbit-btc --check
+exit status: 0
+
+$ cargo clippy --offline --release -p pbit-btc --all-targets
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 7 warnings
+    Finished `release` profile [optimized] target(s) in 0.10s
+exit status: 0

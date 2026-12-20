@@ -1,6 +1,6 @@
 # URGENT — ruolo A (Bitcoin Core e trasporto)
 
-Ultimo aggiornamento: 2026-12-16 (UTC). Ogni voce: impatto, prova, chi è toccato.
+Ultimo aggiornamento: 2026-12-20 (UTC). Ogni voce: impatto, prova, chi è toccato.
 
 1. **I dati applicativi devono stare DENTRO il tapleaf (envelope), non negli argomenti del witness.**
    In Core v32.1 un elemento dello stack witness tapscript (esclusi script e control block) > 80 B è non standard (`IsWitnessStandard`, `MAX_STANDARD_TAPSCRIPT_STACK_ITEM_SIZE{80}`, `src/policy/policy.cpp:321-341`; la costante esiste già in v22.0). L'annex è non standard. Le push dentro il tapleaf sono limitate a 520 B per consenso, anche nel ramo non eseguito.
@@ -142,3 +142,19 @@ C2 e C3 richiedono anche una decisione sulla spec (§3.2).
   - Se quella portante viene minata, il controllo successivo scarta il record (`NullifierSpent`). Se sparisce, il record viene pubblicato.
   - Se la lettura del mempool fallisce, non si pubblica nulla.
   - Nuovo metodo `Rpc::call_opt`: restituisce `None` per l'errore -5 ("non trovato").
+
+## 2026-12-20 — quinta ondata (spec DRAFT 0.12, record da 4.696 B)
+
+Misure su regtest con Core v32.1 e `-acceptnonstdtxn=0`: `transport/large_records.csv`, `research/A-core/logs/wave5/`, rapporto `REPORT-wave5-transport.md`. Nessuna voce è bloccante.
+
+- **U-A6 (coordinatore; spec §7.2 Δ12, cifra imprecisa) [REPL]:** "A TRANSFER record adds about 1,176 vB to its carrier". Misurato: **1.181,53 vB** (4.726,13 WU) per ogni record aggiunto allo stesso envelope. I 1.176 vB non contano le intestazioni delle push: 3 B ogni 520 B di payload, cioè 5,8 vB sui 4.032 B in più della prova. Proposta: "about 1,182 vB". Il resto del paragrafo è confermato:
+  - 84 record TRANSFER per portante standard, esatti (397.410 WU); con 85 il nodo risponde `tx-size`. I record MINT sono 83.
+  - 842 record nel blocco prodotto dal template di default, 843 in un blocco costruito a mano.
+  - Le portanti sono versione 2 e il limite TRUC di 1.000 vB non si applica: reveal da 1.286 vB e da 99.353 vB accettate con il commit non confermato, come package e in sequenza, e arrivate a un secondo nodo.
+- **U-A7 (coordinatore, C, relayer in fase 2; la spec tace) [REPL]:** al posto del limite TRUC valgono i limiti di cluster (101.000 vB, 64 tx) e di package (404.000 WU, 25 tx) su commit, reveal e loro antenati non confermati.
+  - Due envelope da 43 record o più non entrano nello stesso cluster. Succede quando il secondo commit spende il resto non confermato del primo: `too-large-cluster`.
+  - `submitpackage` di Core v32.1 non è atomico: quando rifiuta la reveal ha già accettato il commit. L'output di commit, che vale tutta la fee della reveal, resta in attesa.
+  - Proposta per §7.2 o §10: chi pubblica deve tenere commit, reveal e antenati non confermati dentro un cluster; in pratica una moneta confermata per ogni envelope grande.
+- **U-A8 (C, wallet) [REPL][CODE]:** `pbit_btc::submit_pair`, e quindi `publish` e `Prepared::submit`, ora chiede prima al nodo con `testmempoolaccept`. Se il nodo rifiuterebbe la reveal, restituisce l'errore "the node would refuse the reveal (…): nothing was broadcast" e non trasmette nulla. Prima trasmetteva il commit e falliva sulla reveal. Chi teneva uno stato per il commit rimasto solo deve trattare questo errore come "non è successo nulla" e riprovare dopo il blocco seguente. Limite del wallet Core, indipendente dalla dimensione: 13 pubblicazioni di seguito dalla stessa moneta tra due blocchi; alla 14ª `fundrawtransaction` rifiuta.
+- **U-A9 (B, F; lettori) [REPL]:** una reveal sopra 400.000 WU è valida per consenso. Un envelope con 840 record (3.970.351 WU) è stato minato con `generateblock` e riletto da `extract_envelopes`; il secondo nodo ha accettato il blocco. Un lettore non può assumere al massimo 84 record per envelope. Con la regola "tutto o niente per envelope" (§8.2.3) un solo envelope può chiedere 840 verifiche, circa 5,5 s a 6,6 ms l'una [INF].
+- **U-A10 (coordinatore, fase 3) [REPL]:** `benchmarks/results/cost_model.csv` e il modello di `research/D2-halo2/REPORT.md` §4 usano la reveal con output P2TR, sostituita il 2026-12-17 (C8) da un output OP_RETURN: 28 vB in meno. Con la reveal di oggi un record da 664 B costa 272 vB di reveal e 426 vB in tutto, non 300 e 454. Con 4.696 B: 1.286 e 1.440 vB, non 1.308 e 1.462. Il costo fisso per portante è 258,47 vB, non 286,28. Valori misurati: `transport/large_records_cost_model.csv`.

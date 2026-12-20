@@ -1,0 +1,54 @@
+experiment,record_bytes,records,envelopes,payload_bytes,commit_weight,commit_vsize,reveal_weight,reveal_vsize,total_vsize,reveal_vb_per_record,estimated_reveal_vsize,model_reveal_weight,submitted_as,node_result,mined_height,read_back,reveal_fee_sat,reveal_feerate_sat_vb,kind
+self_publish_1_transfer_package,4696,1,1,4700,616,154,5141,1286,1440,1286.00,1286,5141,submitpackage,accepted,132,ok,1286,1.0000,MEASURED
+self_publish_1_transfer_sequential,4696,1,1,4700,616,154,5141,1286,1440,1286.00,1286,5141,sequential (commit unconfirmed),accepted,133,ok,1286,1.0000,MEASURED
+self_publish_1_mint_package,4768,1,1,4772,616,154,5214,1304,1458,1304.00,1304,5214,submitpackage,accepted,134,ok,1304,1.0000,MEASURED
+self_publish_1_mint_sequential,4768,1,1,4772,616,154,5214,1304,1458,1304.00,1304,5214,sequential (commit unconfirmed),accepted,135,ok,1304,1.0000,MEASURED
+control_1_groth16_record_664,664,1,1,668,616,154,1086,272,426,272.00,272,1086,submitpackage,accepted,136,ok,330,1.2132,MEASURED
+batch_2_package,4696,2,1,9399,616,154,9867,2467,2621,1233.50,2467,9867,submitpackage,accepted,137,ok,2467,1.0000,MEASURED
+batch_8_package,4696,8,1,37593,616,154,38224,9556,9710,1194.50,9556,38224,submitpackage,accepted,138,ok,9556,1.0000,MEASURED
+batch_32_package,4696,32,1,150369,616,154,151653,37914,38068,1184.81,37914,151653,submitpackage,accepted,139,ok,37914,1.0000,MEASURED
+batch_64_package,4696,64,1,300737,616,154,302888,75722,75876,1183.16,75722,302888,submitpackage,accepted,140,ok,75722,1.0000,MEASURED
+batch_83_package,4696,83,1,390018,616,154,392684,98171,98325,1182.78,98171,392684,submitpackage,accepted,141,ok,98171,1.0000,MEASURED
+batch_84_package,4696,84,1,394717,616,154,397410,99353,99507,1182.77,99353,397410,submitpackage,accepted,142,ok,99353,1.0000,MEASURED
+batch_84_sequential,4696,84,1,394717,616,154,397410,99353,99507,1182.77,99353,397410,sequential (commit unconfirmed),accepted,143,ok,99353,1.0000,MEASURED
+batch_83_mint_package,4768,83,1,395994,616,154,398695,99674,99828,1200.89,99674,398695,submitpackage,accepted,144,ok,99674,1.0000,MEASURED
+batch_85,4696,85,1,399416,,,402136,100534,,1182.75,100534,402136,sequential (commit unconfirmed),rejected: tx-size; submitpackage: transaction failed: tx-size; valid by consensus (generateblock),145,ok,100534,1.0000,MEASURED
+batch_84_mint,4768,84,1,400765,,,403493,100874,,1200.88,100874,403493,sequential (commit unconfirmed),rejected: tx-size; submitpackage: package-too-large: package-not-validated; valid by consensus (generateblock),146,ok,100874,1.0000,MEASURED
+longest_standard_payload,397292,1,1,397292,616,154,400000,100000,100154,100000.00,100000,400000,submitpackage,accepted,147,ok,100000,1.0000,MEASURED
+longest_standard_payload_plus_1,397293,1,1,397293,,,400001,100001,,100001.00,100001,400001,sequential (commit unconfirmed),rejected: tx-size; submitpackage: transaction failed: tx-size; valid by consensus (generateblock),148,ok,100001,1.0000,MEASURED
+envelopes_2_one_commit,4696,2,2,9400,788,197,10180,2545,2742,1272.50,2545,10180,submitpackage,accepted,149,ok,2546,1.0004,MEASURED
+envelopes_8_one_commit,4696,8,8,37600,1820,455,40414,10104,10559,1263.00,10104,40414,submitpackage,accepted,150,ok,10104,1.0000,MEASURED
+envelopes_32_one_commit,4696,32,32,150400,5948,1487,161350,40338,41825,1260.56,40338,161350,submitpackage,accepted,151,ok,40352,1.0003,MEASURED
+envelopes_77_one_commit,4696,77,77,361900,13688,3422,388105,97027,100449,1260.09,97027,388105,submitpackage,accepted,152,ok,97097,1.0007,MEASURED
+envelopes_78_one_commit,4696,78,78,366600,13860,3465,393144,98286,101751,1260.08,98286,393144,sequential (commit confirmed),accepted; with the commit unconfirmed: submitpackage: package-too-large: package-not-validated; sendrawtransaction: too-large-cluster,154,ok,98358,1.0007,MEASURED
+envelopes_79_one_commit,4696,79,79,371300,14032,3508,398183,99546,103054,1260.08,99546,398183,sequential (commit confirmed),accepted; with the commit unconfirmed: submitpackage: package-too-large: package-not-validated; sendrawtransaction: too-large-cluster,156,ok,99619,1.0007,MEASURED
+envelopes_80_one_commit,4696,80,80,376000,14204,3551,403222,100806,104357,1260.08,100806,403222,sequential (commit confirmed),rejected: tx-size; valid by consensus (generateblock),158,ok,100880,1.0007,MEASURED
+envelopes_24_separate_commits,4696,24,24,112800,14784,3696,121038,30260,33956,1260.83,30260,121038,submitpackage,accepted; submitpackage: success,159,ok,30264,1.0001,MEASURED
+envelopes_25_separate_commits,4696,25,25,117500,15400,3850,126077,31520,35370,1260.80,31520,126077,sequential (commits unconfirmed),accepted; submitpackage: Array must contain between 1 and 25 transactions.,160,ok,31525,1.0002,MEASURED
+envelopes_63_separate_commits,4696,63,63,296100,38808,9702,317559,79390,89092,1260.16,79390,317559,sequential (commits unconfirmed),accepted,161,ok,79443,1.0007,MEASURED
+envelopes_64_separate_commits,4696,64,64,300800,39424,9856,322598,80650,90506,1260.16,80650,322598,sequential (commits confirmed),accepted; with the commits unconfirmed: sendrawtransaction: too-large-cluster,163,ok,80704,1.0007,MEASURED
+estimator_payload_1_leaf_46_at_1_sat_vb,1,1,1,1,,,413,104,,104.00,104,413,sequential (commit unconfirmed),accepted,164,ok,330,3.1731,MEASURED
+estimator_payload_75_leaf_120_at_1.001_sat_vb,75,1,1,75,,,487,122,,122.00,122,487,sequential (commit unconfirmed),accepted,164,ok,330,2.7049,MEASURED
+estimator_payload_76_leaf_122_at_1.5_sat_vb,76,1,1,76,,,489,123,,123.00,123,489,sequential (commit unconfirmed),accepted,164,ok,330,2.6829,MEASURED
+estimator_payload_206_leaf_252_at_2_sat_vb,206,1,1,206,,,619,155,,155.00,155,619,sequential (commit unconfirmed),accepted,164,ok,330,2.1290,MEASURED
+estimator_payload_207_leaf_253_at_3.333_sat_vb,207,1,1,207,,,622,156,,156.00,156,622,sequential (commit unconfirmed),accepted,164,ok,520,3.3333,MEASURED
+estimator_payload_255_leaf_301_at_10_sat_vb,255,1,1,255,,,670,168,,168.00,168,670,sequential (commit unconfirmed),accepted,164,ok,1680,10.0000,MEASURED
+estimator_payload_256_leaf_303_at_1_sat_vb,256,1,1,256,,,672,168,,168.00,168,672,sequential (commit unconfirmed),accepted,164,ok,330,1.9643,MEASURED
+estimator_payload_519_leaf_566_at_1.001_sat_vb,519,1,1,519,,,935,234,,234.00,234,935,sequential (commit unconfirmed),accepted,164,ok,330,1.4103,MEASURED
+estimator_payload_520_leaf_567_at_1.5_sat_vb,520,1,1,520,,,936,234,,234.00,234,936,sequential (commit unconfirmed),accepted,164,ok,351,1.5000,MEASURED
+estimator_payload_521_leaf_569_at_2_sat_vb,521,1,1,521,,,938,235,,235.00,235,938,sequential (commit unconfirmed),accepted,164,ok,470,2.0000,MEASURED
+estimator_payload_1040_leaf_1090_at_3.333_sat_vb,1040,1,1,1040,,,1459,365,,365.00,365,1459,sequential (commit unconfirmed),accepted,164,ok,1217,3.3342,MEASURED
+estimator_payload_1041_leaf_1092_at_10_sat_vb,1041,1,1,1041,,,1461,366,,366.00,366,1461,sequential (commit unconfirmed),accepted,164,ok,3660,10.0000,MEASURED
+estimator_payload_65114_leaf_65535_at_1_sat_vb,65114,1,1,65114,,,65904,16476,,16476.00,16476,65904,sequential (commit unconfirmed),accepted,164,ok,16476,1.0000,MEASURED
+estimator_payload_65115_leaf_65536_at_1.001_sat_vb,65115,1,1,65115,,,65907,16477,,16477.00,16477,65907,sequential (commit unconfirmed),accepted,164,ok,16494,1.0010,MEASURED
+estimator_payload_65535_leaf_65958_at_1.5_sat_vb,65535,1,1,65535,,,66329,16583,,16583.00,16583,66329,sequential (commit unconfirmed),accepted,164,ok,24875,1.5000,MEASURED
+estimator_payload_65536_leaf_65959_at_2_sat_vb,65536,1,1,65536,,,66330,16583,,16583.00,16583,66330,sequential (commit unconfirmed),accepted,164,ok,33166,2.0000,MEASURED
+second_batch_64_funded_by_unconfirmed_change,4696,64,1,300737,616,154,302888,75722,75876,1183.16,75722,302888,submitpackage,accepted one block later; in the same block interval submit_pair broadcasts nothing: too-large-cluster,170,ok,75722,1.0000,MEASURED
+block_template_10x84_plus_2,4696,842,11,3956569,6776,1694,3983967,995997,997691,1182.89,995997,3983967,submitpackage,all mined by the default template; block weight 3991679 WU,173,ok,1989527,1.9975,MEASURED
+block_template_10x84_plus_3,4696,840,10,3947170,6776,1694,3974100,993530,995224,1182.77,993530,3974100,submitpackage,the default template leaves the reveal of 3 records in the mempool; block weight 3981812 WU,174,ok,1987060,2.0000,MEASURED
+block_by_hand_10x84_plus_3,4696,843,11,3961268,6776,1694,3988693,997179,998873,1182.89,997179,3988693,submitpackage,valid block (generateblock); block weight 3996405 WU,176,ok,997179,1.0000,MEASURED
+one_envelope_of_840_records,4696,840,1,3947163,616,154,3970351,992588,992742,1181.65,992588,3970351,sequential (commit unconfirmed),rejected: tx-size; valid by consensus (generateblock); block weight 3971903 WU,180,ok,992588,1.0000,MEASURED
+relay_to_peer_1_package,4696,1,1,4700,616,154,5141,1286,1440,1286.00,1286,5141,submitpackage,accepted; commit and reveal in the peer's mempool after 26.9 s; read back from the peer's block,183,ok,1286,1.0000,MEASURED
+relay_to_peer_1_sequential,4696,1,1,4700,616,154,5141,1286,1440,1286.00,1286,5141,sequential (commit unconfirmed),accepted; commit and reveal in the peer's mempool after 2.9 s; read back from the peer's block,184,ok,1286,1.0000,MEASURED
+relay_to_peer_84_package,4696,84,1,394717,616,154,397410,99353,99507,1182.77,99353,397410,submitpackage,accepted; commit and reveal in the peer's mempool after 0.1 s; read back from the peer's block,185,ok,99353,1.0000,MEASURED
+relay_to_peer_84_sequential,4696,84,1,394717,616,154,397410,99353,99507,1182.77,99353,397410,sequential (commit unconfirmed),accepted; commit and reveal in the peer's mempool after 7.1 s; read back from the peer's block,186,ok,99353,1.0000,MEASURED

@@ -1,0 +1,16 @@
+item,records,vsize,weight,kind
+"commit (1 P2TR in, commit + change P2TR out)",,154,616,MEASURED
+"reveal with 1 TRANSFER record of 4,696 B",1,1286,5141,MEASURED
+self-publish per payment (commit + reveal),1,1440,5757,MEASURED
+"reveal with 1 MINT record of 4,768 B",1,1304,5214,MEASURED
+self-publish of a MINT (commit + reveal),1,1458,5830,MEASURED
+marginal record in the same envelope,1,1181.53,4726.13,MEASURED slope (reveal N=84 minus N=1)/83
+fixed cost per carrier (commit + reveal without its record),,258.47,1030.87,MEASURED difference
+"largest standard envelope, reveal alone",84,99353,397410,MEASURED (85 records: rejected: tx-size)
+largest standard envelope with its commit,84,99507,398026,MEASURED
+"per record in the largest standard envelope, commit included",1,1184.61,4738.4,MEASURED ratio
+"largest standard envelope of MINT records, reveal alone",83,99674,398695,MEASURED
+largest standard reveal with one envelope per input,79,99546,398183,MEASURED (77 while the commit is unconfirmed)
+block from the default template: 10 envelopes of 84 and one of 2,842,997691,3991679,MEASURED (vsize of the carriers; weight of the block)
+"block built by hand, commits included: 10 envelopes of 84 and one of 3",843,998873,3996405,MEASURED (vsize of the carriers; weight of the block; one record more: bad-blk-weight)
+"control: reveal with 1 record of 664 B (Groth16), same reveal format",1,272,1086,MEASURED
