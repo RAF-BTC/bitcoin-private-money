@@ -306,6 +306,86 @@ mod tests {
         }
     }
 
+    /// Record sizes of spec DRAFT 0.12 §6.2.
+    const TRANSFER: usize = 4_696;
+    const MINT: usize = 4_768;
+
+    /// `varint(n) ‖ varbytes(record)*` (spec §7.1) for `n` opaque records of `len` bytes.
+    fn batch(n: usize, len: usize) -> Vec<u8> {
+        use bitcoin::consensus::encode::{serialize, VarInt};
+        let mut p = serialize(&VarInt(n as u64));
+        for i in 0..n {
+            p.extend(serialize(&VarInt(len as u64)));
+            p.extend((0..len).map(|j| (i * 31 + j * 7 + j / 251) as u8));
+        }
+        p
+    }
+
+    #[test]
+    fn a_4696_byte_record_is_nine_full_chunks_and_a_tail() {
+        let p = batch(1, TRANSFER);
+        assert_eq!(p.len(), 4_700);
+        let l = leaf_bytes(&p);
+        assert_eq!(l.len(), 4_772);
+        let toks = tokenize(&l).unwrap();
+        let chunks: Vec<(u8, usize)> = toks[6..toks.len() - 1]
+            .iter()
+            .map(|t| match t {
+                Tok::Push { op, data } => (*op, data.len()),
+                Tok::Op(op) => panic!("opcode {op:#x} between the chunks"),
+            })
+            .collect();
+        let mut expect = vec![(OP_PUSHDATA2, MAX_CHUNK); 9];
+        expect.push((20, 20));
+        assert_eq!(chunks, expect);
+        assert_eq!(parse_envelope_leaf(&l), Some(p));
+    }
+
+    #[test]
+    fn batches_of_4696_byte_records_round_trip() {
+        // 84 TRANSFER or 83 MINT records are the largest standard envelope, 840 fill a block
+        for (n, len, leaf_len) in [
+            (1usize, MINT, 4_845usize),
+            (13, TRANSFER, 61_485),
+            (14, TRANSFER, 66_212),
+            (84, TRANSFER, 397_039),
+            (85, TRANSFER, 401_765),
+            (83, MINT, 398_324),
+            (840, TRANSFER, 3_969_980),
+        ] {
+            let p = batch(n, len);
+            let l = leaf_bytes(&p);
+            assert_eq!(l.len(), leaf_len, "{n} records of {len} B");
+            assert!(leaf_is_safe(&l));
+            assert_eq!(parse_envelope_leaf(&l), Some(p), "{n} records of {len} B");
+        }
+    }
+
+    #[test]
+    fn a_damaged_large_leaf_is_no_envelope() {
+        let p = batch(84, TRANSFER);
+        let l = leaf_bytes(&p);
+        let chunk_300 = 43 + 300 * 523;
+        assert_eq!(l[chunk_300], OP_PUSHDATA2);
+        let mut non_canonical = l.clone();
+        non_canonical[chunk_300] = OP_PUSHDATA4;
+        non_canonical.splice(chunk_300 + 3..chunk_300 + 3, [0, 0]);
+        let mut opcode = l.clone();
+        opcode.insert(chunk_300, 0x61);
+        let mut trailing = l.clone();
+        trailing.push(0x51);
+        for (name, bad) in [
+            ("OP_PUSHDATA4 for a 520-byte chunk", non_canonical),
+            ("OP_NOP between two chunks", opcode),
+            ("a byte after OP_ENDIF", trailing),
+            ("truncated", l[..l.len() - 1].to_vec()),
+            ("cut inside a chunk", l[..chunk_300 + 100].to_vec()),
+        ] {
+            assert_eq!(parse_envelope_leaf(&bad), None, "{name}");
+        }
+        assert_eq!(parse_envelope_leaf(&l), Some(p));
+    }
+
     fn p2tr() -> TxOut {
         TxOut {
             value: bitcoin::Amount::from_sat(1000),

@@ -297,18 +297,36 @@ fn send_raw(rpc: &Rpc, tx: &Transaction) -> Result<Txid> {
     }
 }
 
-/// Submit a (commit, reveal) pair.
+/// The node's reason if it would refuse `reveal` behind `commit` right now, from `testmempoolaccept`
+/// on the pair (nothing is broadcast). `None` if it would accept the reveal, gives no verdict on it
+/// (the commit is already in the mempool or in a block) or cannot be asked.
+fn reveal_refusal(rpc: &Rpc, pair: &serde_json::Value) -> Option<String> {
+    let verdicts = rpc.call("testmempoolaccept", json!([pair])).ok()?;
+    let reveal = verdicts.as_array()?.last()?;
+    reveal["package-error"]
+        .as_str()
+        .or_else(|| reveal["reject-reason"].as_str())
+        .map(str::to_string)
+}
+
+/// Submit a (commit, reveal) pair. If the node says beforehand that it would refuse the reveal,
+/// nothing is broadcast: `submitpackage` of Core v32.1 keeps the commit in the mempool when the
+/// reveal fails, and the commit output (the whole reveal fee) then waits for a resend or a
+/// cancellation. The usual reason is the cluster limit of 101,000 vB ("too-large-cluster"): a
+/// commit funded by the unconfirmed change of an earlier pair joins that pair's cluster, and two
+/// envelopes of 43 records of 4,696 B do not fit together.
 pub fn submit_pair(
     rpc: &Rpc,
     commit: &Transaction,
     reveal: &Transaction,
     mode: SubmitMode,
 ) -> Result<&'static str> {
+    let pair = json!([serialize_hex(commit), serialize_hex(reveal)]);
+    if let Some(reason) = reveal_refusal(rpc, &pair) {
+        bail!("the node would refuse the reveal ({reason}): nothing was broadcast");
+    }
     if mode == SubmitMode::PackageThenSequential {
-        if let Ok(r) = rpc.call(
-            "submitpackage",
-            json!([[serialize_hex(commit), serialize_hex(reveal)]]),
-        ) {
+        if let Ok(r) = rpc.call("submitpackage", json!([pair])) {
             if r["package_msg"].as_str() == Some("success") {
                 return Ok("package");
             }
@@ -549,14 +567,185 @@ pub fn recover_commit(
 mod tests {
     use super::*;
 
-    #[test]
-    fn publish_refuses_feerate_below_carrier_floor() {
-        // no node needed: the check runs before any RPC call
-        let dir = std::env::temp_dir().join(format!("pbit-btc-test-{}", std::process::id()));
+    /// An `Rpc` whose node does not answer, for checks that run before any RPC call.
+    fn unreachable_rpc(tag: &str) -> Rpc {
+        let dir = std::env::temp_dir().join(format!("pbit-btc-{tag}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let cookie = dir.join(".cookie");
         std::fs::write(&cookie, "__cookie__:x").unwrap();
         let rpc = Rpc::new("http://127.0.0.1:9", &cookie).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        rpc
+    }
+
+    /// `varint(n) ‖ varbytes(record)*` (spec §7.1) for `n` opaque records of `len` bytes.
+    fn batch(n: usize, len: usize) -> Vec<u8> {
+        use bitcoin::consensus::encode::{serialize, VarInt};
+        let mut p = serialize(&VarInt(n as u64));
+        for i in 0..n {
+            p.extend(serialize(&VarInt(len as u64)));
+            p.extend((0..len).map(|j| (i * 31 + j * 7 + j / 251) as u8));
+        }
+        p
+    }
+
+    /// (weight, vsize) of a signed reveal with one envelope per payload, after checking that
+    /// `reveal_vsize` predicts the vsize.
+    fn signed_reveal_size(payloads: &[Vec<u8>]) -> (u64, u64) {
+        let secp = Secp256k1::new();
+        let sk = SecretKey::from_slice(&[7u8; 32]).unwrap();
+        let (xonly, _) = Keypair::from_secret_key(&secp, &sk).x_only_public_key();
+        let infos: Vec<CommitInfo> = payloads
+            .iter()
+            .map(|p| CommitInfo::for_payload(&secp, &xonly, p).unwrap())
+            .collect();
+        let spends: Vec<(&CommitInfo, &SecretKey, OutPoint, u64)> = infos
+            .iter()
+            .enumerate()
+            .map(|(i, info)| {
+                let op = OutPoint {
+                    txid: Txid::from_byte_array([9u8; 32]),
+                    vout: i as u32,
+                };
+                (info, &sk, op, 1_000_000)
+            })
+            .collect();
+        let dest = reveal_output_script();
+        let reveal = build_signed_reveal(
+            &secp,
+            &spends,
+            dest.clone(),
+            1_000_000 * spends.len() as u64,
+            LockTime::from_height(200).unwrap(),
+        )
+        .unwrap();
+        let refs: Vec<&CommitInfo> = infos.iter().collect();
+        assert_eq!(reveal_vsize(&refs, &dest), reveal.vsize() as u64);
+        (reveal.weight().to_wu(), reveal.vsize() as u64)
+    }
+
+    /// Record sizes of spec DRAFT 0.12 §6.2.
+    const TRANSFER: usize = 4_696;
+    const MINT: usize = 4_768;
+
+    #[test]
+    fn reveals_of_4696_byte_records_have_the_sizes_measured_on_regtest() {
+        // (records, record bytes, weight, vsize) reported by Core v32.1 for the mined reveals
+        // (transport/large_records.csv)
+        for (n, len, weight, vsize) in [
+            (1usize, TRANSFER, 5_141u64, 1_286u64),
+            (2, TRANSFER, 9_867, 2_467),
+            (8, TRANSFER, 38_224, 9_556),
+            (32, TRANSFER, 151_653, 37_914),
+            (64, TRANSFER, 302_888, 75_722),
+            (83, TRANSFER, 392_684, 98_171),
+            (84, TRANSFER, 397_410, 99_353),
+            (85, TRANSFER, 402_136, 100_534),
+            (1, MINT, 5_214, 1_304),
+            (83, MINT, 398_695, 99_674),
+            (84, MINT, 403_493, 100_874),
+            (1, 664, 1_086, 272),
+        ] {
+            assert_eq!(
+                signed_reveal_size(&[batch(n, len)]),
+                (weight, vsize),
+                "{n} records of {len} B"
+            );
+            // 84 TRANSFER or 83 MINT records are the largest standard envelope
+            assert_eq!(
+                weight <= MAX_STANDARD_TX_WEIGHT,
+                n <= if len == MINT { 83 } else { 84 }
+            );
+        }
+    }
+
+    #[test]
+    fn reveal_vsize_is_exact_at_encoding_boundaries() {
+        // last chunk pushed with 1, 2 and 3 header bytes; leaf length 252/253 and 65,535/65,536
+        // (CompactSize of 1, 3 and 5 bytes); payload around 65,535; standard weight limit
+        for (len, weight) in [
+            (1usize, 413u64),
+            (75, 487),
+            (76, 489),
+            (206, 619),
+            (207, 622),
+            (255, 670),
+            (256, 672),
+            (519, 935),
+            (520, 936),
+            (521, 938),
+            (1_040, 1_459),
+            (1_041, 1_461),
+            (65_114, 65_904),
+            (65_115, 65_907),
+            (65_535, 66_329),
+            (65_536, 66_330),
+            (397_292, 400_000),
+            (397_293, 400_001),
+        ] {
+            let p: Vec<u8> = (0..len).map(|i| (i * 13 + 5) as u8).collect();
+            assert_eq!(
+                signed_reveal_size(&[p]),
+                (weight, weight.div_ceil(4)),
+                "payload of {len} B"
+            );
+        }
+        // one envelope per input: 79 records fit the standard weight, 80 do not; 252/253 inputs
+        // cross the CompactSize of the input count
+        for (inputs, len, weight) in [
+            (2usize, 4_700usize, 10_180u64),
+            (79, 4_700, 398_183),
+            (80, 4_700, 403_222),
+            (252, 1, 78_474),
+            (253, 1, 78_793),
+        ] {
+            let payloads: Vec<Vec<u8>> = (0..inputs).map(|i| vec![i as u8; len]).collect();
+            assert_eq!(
+                signed_reveal_size(&payloads),
+                (weight, weight.div_ceil(4)),
+                "{inputs} envelopes of {len} B"
+            );
+        }
+    }
+
+    #[test]
+    fn fee_for_pays_at_least_the_requested_rate() {
+        // every vsize up to the standard limit; rates in thousandths of a sat/vB
+        for milli in [1_000u64, 1_001, 1_100, 1_500, 2_000, 3_333, 10_000, 99_999] {
+            for vsize in 1..=MAX_STANDARD_TX_WEIGHT / 4 {
+                let fee = fee_for(vsize, milli as f64 / 1_000.0);
+                let exact = (vsize * milli).div_ceil(1_000);
+                assert!(
+                    fee == exact || fee == exact + 1,
+                    "{vsize} vB at {milli}/1000 sat/vB: {fee} sat, exact {exact}"
+                );
+                assert!(fee >= vsize, "below the 1 sat/vB carrier floor (V-1)");
+            }
+        }
+    }
+
+    #[test]
+    fn prepare_publish_refuses_a_reveal_over_the_standard_weight() {
+        // no node needed: the check runs before any RPC call
+        let rpc = unreachable_rpc("weight");
+        let sk = SecretKey::from_slice(&[7u8; 32]).unwrap();
+        for (n, len, standard) in [
+            (84usize, TRANSFER, true),
+            (85, TRANSFER, false),
+            (83, MINT, true),
+            (84, MINT, false),
+        ] {
+            let e = prepare_publish(&rpc, "w", &sk, &batch(n, len), 1.0, V0_MIN_CARRIER_FEERATE)
+                .unwrap_err()
+                .to_string();
+            assert_eq!(!e.contains("non-standard"), standard, "{n} x {len} B: {e}");
+        }
+    }
+
+    #[test]
+    fn publish_refuses_feerate_below_carrier_floor() {
+        // no node needed: the check runs before any RPC call
+        let rpc = unreachable_rpc("floor");
         let sk = SecretKey::from_slice(&[7u8; 32]).unwrap();
         for f in [0.1, 0.5, 0.999] {
             let e = publish(&rpc, "w", &sk, b"x", f, V0_MIN_CARRIER_FEERATE)
@@ -584,6 +773,5 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(!e.contains("below the carrier floor"), "{e}");
-        std::fs::remove_dir_all(&dir).ok();
     }
 }
