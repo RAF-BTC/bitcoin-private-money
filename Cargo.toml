@@ -21,6 +21,7 @@ ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
 ark-serialize = { version = "=0.6.0", features = ["std"] }
 ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
 ark-snark = { version = "=0.6.0" }
+rayon = "=1.12.0"
 bitcoin = { version = "0.32", features = ["rand-std", "serde"] }
 chacha20poly1305 = "0.10"
 sha2 = "0.10"
