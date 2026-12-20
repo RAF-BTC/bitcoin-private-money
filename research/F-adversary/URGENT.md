@@ -71,3 +71,37 @@ Scoperte che cambiano il lavoro di altri ruoli. Ognuna con fonte ed etichetta.
     - `check()` esegue 4 Miller loop senza VK preparata: niente e(α,β) precalcolato, niente linee precalcolate per γ e δ.
     - **D:** cache della VK preparata. **Coordinatore:** ripetere la misura a macchina scarica prima del verdetto.
 22. **Il filtro degli input 0.7 non cambia lo stato con i record v0** [REPL L25]. Segwit v0 limita per consenso gli elementi del witness a 520 B (`Push value size limit exceeded`), meno dei 664 B di un record minimo. Il filtro resta una difesa giusta, ma oggi non separa i lettori.
+
+## Fase 11, validazione finale (2026-12-20, spec DRAFT 0.10, codice `e51aaeb`; dettagli in `REVIEW-wave3.md`)
+
+Stato delle voci 15–21:
+- 15, 16, 17, 20: **chiuse**.
+- 19: **chiusa**, ma con il rischio nuovo della voce 25.
+- 18: **aperta in parte** (voce 23).
+- 21: **chiusa con riserva** (voce 26).
+
+23. **C: `pbit publish --id N` ripubblica un record già minato da un relayer** [REPL T14g, CODE `pbit-wallet/src/main.rs` `cmd_publish`].
+    - Il filtro "in block" si applica solo senza `--id`; `outbox::publish` controlla solo le autopubblicazioni precedenti e la scadenza.
+    - Effetto: seconda portante `V4_NF_SPENT`, fee pagata e pagatore esposto.
+    - Correzione: rifiutare in `outbox::publish` quando il ledger ha già il record.
+24. **C (e D): il wallet pubblica prove senza verificarle; una PK sovvertita le trasforma in un'impronta del wallet** [REPL `attack-w3/pk-fingerprint.json`, `acceptance/results/extra/status-pkevil.json`].
+    - Una PK con `delta_g1 = 0` e `a_query` modificata passa `pk_load_checked`, perché il pin è sul suo stesso file, e passa il controllo `vk_id(pk.vk)`. La prova risultante ha A = `ask·G`.
+    - Dal vivo il wallet ha coniato e pubblicato due record con lo stesso A (`92da3fdf…`), entrambi `V7_BATCH_FAILED`.
+    - Correzione C: `pbit_circuit::verify` con la VK fissata prima di salvare, esportare o pubblicare (≈1,4 ms).
+    - D: controlli di coerenza della PK in `pk_load_checked` (per esempio e(δ₁, G₂) = e(G₁, δ₂)).
+    - Per valore reale: setup multi-parte e controllo del CRS.
+25. **A (operatori, coordinatore per la spec): `accept_unpaid` è lavoro gratuito illimitato** [REPL t14 caso h].
+    - Alice paga se stessa 3 volte con la fee note intestata a sé: il relayer spende 2 562 sat, Alice 0 BTC e 0 PBIT.
+    - Ogni record valido aumenta lo stato di tutti.
+    - Correzione: budget per blocco e per giorno, niente `--shallow-alone` per i record non pagati, oppure in spec §10 "MAY solo con un budget dichiarato".
+26. **B (e D): T19 con il pool di thread di default** [REPL `acceptance/results/T19-T34/t19-worstcase.json`].
+    - Caso peggiore (1 record per envelope, 248 vB): 7,7 µs/vB a thread singolo, ma 26,3 µs/vB con il pool di default di rayon.
+    - Il tempo reale è lo stesso; la CPU in più è attesa attiva dei worker.
+    - Correzione: verifica a thread singolo per envelope, oppure parallelismo fra envelope; poi nuova misura di T19.
+27. **B (coordinatore per la spec): `validate()` accetta parametri v0 fuori norma** [REPL `acceptance/results/manifest-probe.json`].
+    - Valori accettati: `anchor_window` 0 o 2^32−1, `min_carrier_feerate` 0 (spegne V-1), `activation_height` 0, caratteri di controllo in `asset.name`, `decimals` 255.
+    - Correzione: fissare i valori v0 e limitare `name` a ASCII stampabile.
+28. **C (documentazione utente): `pbit cancel` non annulla un pagamento la cui reveal è stata vista** [REPL `acceptance/results/extra/ext-self/cancel.json`].
+    - Un terzo ha estratto il record dalla reveal e lo ha pubblicato: pagamento eseguito (63/20/17).
+    - La nota in ingresso resta bloccata fino alla scadenza (144 blocchi).
+    - Il wallet lo dice nel messaggio; va detto anche nel manuale. Nessuna perdita di fondi.
