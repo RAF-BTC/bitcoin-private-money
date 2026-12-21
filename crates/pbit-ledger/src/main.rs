@@ -1,10 +1,13 @@
-//! `pbit-ledger` CLI: sync from a regtest bitcoind, print digests and state, write record vectors.
+//! `pbit-ledger` CLI: sync from a regtest bitcoind, print digests and state, check the artifacts
+//! reached from the manifest.
 use anyhow::{anyhow, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+use pbit_circuit::VerifierContext;
 use pbit_ledger::chain::Rpc;
-use pbit_ledger::Ledger;
+use pbit_ledger::{Artifact, Ledger};
 use serde_json::json;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 #[derive(Parser)]
 #[command(name = "pbit-ledger", about = "PrivateBIT v0 ledger (regtest only)")]
@@ -33,9 +36,6 @@ enum Cmd {
         /// 36-byte manifest inscription id in hex: txid (internal order) || u32 LE index (first run only).
         #[arg(long)]
         manifest_id: Option<String>,
-        /// Compressed verifying keys, in manifest index order (first run only).
-        #[arg(long = "vk")]
-        vks: Vec<PathBuf>,
         /// Proof verification threads; each verifies whole envelopes (spec §8.5.11). Default: the
         /// available parallelism, at most 4.
         #[arg(long)]
@@ -56,10 +56,48 @@ enum Cmd {
         #[arg(long)]
         state: PathBuf,
     },
+    /// Print the inscription id and the SHA256 that the manifest of the state pins for an artifact
+    /// (spec §9); with --file, also check a fetched copy against that pin.
+    Artifact {
+        #[arg(long)]
+        state: PathBuf,
+        #[arg(long, value_enum)]
+        kind: ArtifactKind,
+        /// Content of the inscription, as fetched.
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ArtifactKind {
+    /// The pinned verifying-key text.
+    Vk,
+    /// The Poseidon parameter file.
+    Poseidon,
+    /// The specification.
+    Spec,
+    /// The source archive.
+    Source,
+}
+
+impl From<ArtifactKind> for Artifact {
+    fn from(k: ArtifactKind) -> Self {
+        match k {
+            ArtifactKind::Vk => Artifact::VkText,
+            ArtifactKind::Poseidon => Artifact::PoseidonParams,
+            ArtifactKind::Spec => Artifact::Spec,
+            ArtifactKind::Source => Artifact::Source,
+        }
+    }
 }
 
 fn main() -> Result<()> {
-    match Cli::parse().cmd {
+    let cmd = Cli::parse().cmd;
+    // The verifying key is derived from the circuit here, on the main thread, before any
+    // verification thread exists. Every command checks it against the manifest (spec §8.5.4).
+    let ctx = Arc::new(VerifierContext::new());
+    match cmd {
         Cmd::Sync {
             rpc_url,
             cookie,
@@ -67,7 +105,6 @@ fn main() -> Result<()> {
             manifest_sha256,
             manifest,
             manifest_id,
-            vks,
             threads,
             verbose,
         } => {
@@ -77,7 +114,7 @@ fn main() -> Result<()> {
             let rpc = Rpc::new(&rpc_url, &cookie)?;
             rpc.assert_regtest()?;
             let mut l = if state.exists() {
-                Ledger::load_pinned(&state, &pin)?
+                Ledger::load_pinned(&state, &pin, ctx)?
             } else {
                 let mpath =
                     manifest.ok_or_else(|| anyhow!("--manifest is required on first run"))?;
@@ -88,11 +125,7 @@ fn main() -> Result<()> {
                 )?
                 .try_into()
                 .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-                let vks = vks
-                    .iter()
-                    .map(|p| pbit_circuit::vk_from_bytes(&std::fs::read(p)?))
-                    .collect::<Result<Vec<_>>>()?;
-                Ledger::try_new_pinned(text, &pin, mid, vks)?
+                Ledger::try_new_pinned(text, &pin, mid, ctx)?
             };
             if let Some(n) = threads {
                 l.set_verify_threads(n);
@@ -135,7 +168,7 @@ fn main() -> Result<()> {
             }
         }
         Cmd::Digest { state, all } => {
-            let l = Ledger::load(&state)?;
+            let l = Ledger::load(&state, ctx)?;
             if all {
                 for (h, _, d) in l.digests() {
                     println!("{h} {}", hex::encode(d));
@@ -145,7 +178,7 @@ fn main() -> Result<()> {
             }
         }
         Cmd::State { state } => {
-            let l = Ledger::load(&state)?;
+            let l = Ledger::load(&state, ctx)?;
             let tip = l.tip();
             println!(
                 "{}",
@@ -155,6 +188,22 @@ fn main() -> Result<()> {
                     "nullifiers": l.num_nullifiers(), "minted": l.minted(), "burned": l.burned(), "supply": l.supply(),
                     "records": l.records_since(0).count(), "digest": hex::encode(l.state_digest()),
                 })
+            );
+        }
+        Cmd::Artifact { state, kind, file } => {
+            let l = Ledger::load(&state, ctx)?;
+            let artifact = Artifact::from(kind);
+            let (inscription, sha256) = l.artifact_pin(artifact);
+            let checked = match &file {
+                Some(f) => {
+                    l.check_artifact(artifact, &std::fs::read(f)?)?;
+                    true
+                }
+                None => false,
+            };
+            println!(
+                "{}",
+                json!({"inscription": inscription, "sha256": hex::encode(sha256), "checked": checked})
             );
         }
     }

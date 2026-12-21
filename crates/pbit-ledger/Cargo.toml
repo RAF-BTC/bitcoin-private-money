@@ -15,11 +15,7 @@ hex = { workspace = true }
 sha2 = { workspace = true }
 anyhow = { workspace = true }
 thiserror = { workspace = true }
-# added by B (all from [workspace.dependencies]): Fr/Bls12_381 types of the frozen API,
-# txid/blockhash/BIP340 types, CLI, curve serialisation for the record vectors.
-ark-bls12-381 = { workspace = true }
-ark-ff = { workspace = true }
-ark-serialize = { workspace = true }
+# added by B (all from [workspace.dependencies]): txid/blockhash/BIP340 types, CLI.
 bitcoin = { workspace = true }
 clap = { workspace = true }
 

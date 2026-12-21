@@ -1,22 +1,25 @@
 //! pbit-ledger — deterministic PrivateBIT v0 ledger (spec/PBIT-v0.md §8). Owner: B.
 //!
 //! Rules: V-1 fee floor of the carrier transaction, then per record V0–V6 against a state staged per
-//! envelope (a failing record is dropped alone), then V7 as one all-or-nothing batch per envelope,
-//! then V8 commit. Reorgs roll back to the fork point with a per-block undo log.
+//! envelope (a failing record is dropped alone), then V7 all or nothing per envelope (every proof
+//! must verify on its own), then V8 commit. Reorgs roll back to the fork point with a per-block undo
+//! log.
 //!
-//! Proofs (spec §8.5.11): the batches of a block are verified ahead of the sequential pass, in
-//! parallel across envelopes and on one thread per envelope; the sequential pass reuses a verdict
-//! only for the exact batch it was computed for.
+//! Proofs (spec §8.5.11): the proofs of a block are verified ahead of the sequential pass, in
+//! parallel across envelopes and on one thread per envelope. A verdict belongs to one record and
+//! its public inputs, which depend only on the record and on the chain before the block, so the
+//! sequential pass reuses it whatever the earlier envelopes of the block changed: no proof is
+//! verified twice. Proofs are verified on the thread that applies the block and on plain scoped
+//! threads, never on a rayon worker; a caller must not apply blocks from inside a rayon job either,
+//! because `pbit_circuit::verify` is not meant to run on a rayon worker.
 pub mod chain;
 pub mod verify;
 
 use crate::chain::{extract_envelopes, BlockData, CarrierTx, ChainSource, Rpc};
-use crate::verify::{Groth16Verifier, ProofVerifier};
-use ark_bls12_381::Bls12_381;
+use crate::verify::ProofVerifier;
 use bitcoin::hashes::Hash;
 use bitcoin::secp256k1::{schnorr, Message, Secp256k1, VerifyOnly, XOnlyPublicKey};
 use bitcoin::{BlockHash, Txid};
-use pbit_circuit::VerifyingKey;
 use pbit_core::field::{fr_from_le_canonical, fr_to_le};
 use pbit_core::manifest::Manifest;
 use pbit_core::merkle::Tree;
@@ -27,6 +30,7 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 
 /// `(txid, input_index, record_index)` (spec §7.1). `index == u32::MAX` names a whole envelope whose
 /// payload framing could not be decoded.
@@ -47,7 +51,7 @@ pub enum Reject {
     Framing(String),
     /// V1/V2: strict decoding failed.
     Decode(String),
-    /// V1: vk_index not in the manifest.
+    /// V1: vk_index is not the index of the manifest's verifying key.
     UnknownVk,
     /// V3: anchor_height outside [height − W, height − 1].
     AnchorOutOfWindow,
@@ -67,7 +71,8 @@ pub enum Reject {
     MintCap,
     /// V5: v_pub_out > S = minted − burned.
     BurnExceedsSupply,
-    /// V7: the batch of this envelope did not verify.
+    /// V7: a proof of this envelope did not verify, so every record of the envelope that passed
+    /// V0–V6 is void (spec §8.2.3).
     BatchProof,
 }
 
@@ -133,16 +138,16 @@ struct BlockMeta {
     undo: Undo,
 }
 
-/// A record that passed V0–V6, waiting for the batch proof check of its envelope.
+/// A record that passed V0–V6, waiting for the proof check of its envelope.
 struct Checked {
     id: RecordId,
     record: Record,
     public: [Fr; 10],
 }
 
-/// The records of one envelope (one carrier input) after framing, in payload order.
+/// The records of one envelope (one carrier input) after framing, in payload order. Their number
+/// is bounded only by the block weight (spec §8.2, "Envelope size").
 struct Envelope {
-    txid: Txid,
     records: Vec<(RecordId, Vec<u8>)>,
 }
 
@@ -154,13 +159,11 @@ struct TxPlan {
     envelopes: Vec<Envelope>,
 }
 
-/// V7 batches of one envelope, one per vk_index in increasing order.
-type Batches = Vec<(u8, Vec<verify::Item>)>;
-
-/// Verdict computed ahead of the sequential pass for the batches the envelope would have if it were
-/// the first one of the block.
+/// V7 verdict of one record, computed ahead of the sequential pass.
 struct Verdict {
-    batches: Batches,
+    /// Index of the record in its envelope: with the envelope it names the proof bytes.
+    index: u32,
+    public: [Fr; 10],
     ok: bool,
 }
 
@@ -176,9 +179,9 @@ pub struct Ledger {
     manifest: Manifest,
     manifest_id: [u8; 36],
     asset: Fr,
-    vk_ids: Vec<[u8; 32]>,
+    vk_id: [u8; 32],
     issuer: XOnlyPublicKey,
-    verifier: Box<dyn ProofVerifier>,
+    verifier: Arc<dyn ProofVerifier>,
     verify_threads: usize,
     secp: Secp256k1<VerifyOnly>,
     tree: Tree,
@@ -193,6 +196,11 @@ pub struct Ledger {
 /// vB of the worst case (T19, spec §8.5.11) exceeded the 10 µs/vB threshold in F's REVIEW-wave4.
 pub const MAX_DEFAULT_VERIFY_THREADS: usize = 4;
 
+/// `vk_index` of the only verifying key of a v0 manifest (spec §9).
+const VK_INDEX: u8 = 0;
+
+const STATE_FORMAT: &str = "pbit-ledger-state-v2";
+
 /// Default number of verification threads: `min(4, available parallelism)`.
 pub fn default_verify_threads() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get().min(MAX_DEFAULT_VERIFY_THREADS))
@@ -201,11 +209,24 @@ pub fn default_verify_threads() -> usize {
 /// Domain of the incremental nullifier accumulator (spec 0.5 §8.4).
 pub const DOMAIN_NFACC: &[u8] = b"PBIT/v0/nfacc";
 
-/// SHA256 of the Poseidon parameter file as pinned in the manifest: the bytes of
-/// `params/poseidon-bls12-381-v0.json`, i.e. `pbit_core::poseidon::export_params_json()` followed by
-/// one newline (the same text D's vector test writes and checks).
+/// SHA256 of this client's Poseidon parameters, the value a manifest must pin (spec §2.1): the
+/// bytes of `params/poseidon-pallas-p128pow5t3-v0.json`, which
+/// `pbit_core::poseidon::export_params_json()` returns whole, final newline included.
 pub fn poseidon_params_sha256() -> [u8; 32] {
-    Sha256::digest(format!("{}\n", pbit_core::poseidon::export_params_json())).into()
+    Sha256::digest(pbit_core::poseidon::export_params_json()).into()
+}
+
+/// An artifact that the manifest references by ord inscription id and pins by SHA256 (spec §9).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Artifact {
+    /// The pinned verifying-key text (`vk_inscription`, `vk_sha256`).
+    VkText,
+    /// The Poseidon parameter file (`poseidon_params_inscription`, `poseidon_params_sha256`).
+    PoseidonParams,
+    /// The specification (`spec_inscription`, `spec_sha256`).
+    Spec,
+    /// The source archive (`source_inscription`, `source_sha256`). A client does not need it to run.
+    Source,
 }
 
 fn hex_fr(x: &Fr) -> String {
@@ -229,29 +250,66 @@ impl Ledger {
     pub fn new(
         manifest: Manifest,
         manifest_id: [u8; 36],
-        vks: Vec<VerifyingKey<Bls12_381>>,
+        verifier: Arc<dyn ProofVerifier>,
     ) -> Self {
-        Self::try_new(manifest, manifest_id, vks).expect("valid manifest and verifying keys")
+        Self::try_new(manifest, manifest_id, verifier).expect("valid manifest for this client")
     }
 
-    /// Checks the manifest (regtest, protocol, version, issuer key) and that every VK hashes to the
-    /// `vk_sha256` pinned in the manifest.
+    /// Start-up checks (spec §8.5.4, §9): the manifest is a valid v0 manifest for regtest, and its
+    /// pins are the values this client derives from its own code: `vk_sha256` is the SHA256 of the
+    /// pinned text of `verifier`'s key, `poseidon_params_sha256` that of the Poseidon parameters.
     pub fn try_new(
         manifest: Manifest,
         manifest_id: [u8; 36],
-        vks: Vec<VerifyingKey<Bls12_381>>,
+        verifier: Arc<dyn ProofVerifier>,
     ) -> Result<Self, LedgerError> {
-        for (i, vk) in vks.iter().enumerate() {
-            let pinned = manifest
-                .vk_sha256(i as u8)
-                .map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}")))?;
-            if pbit_circuit::vk_id(vk) != pinned {
-                return Err(LedgerError::Manifest(format!(
-                    "vk {i} does not match vk_sha256 in the manifest"
-                )));
-            }
+        let m = |s: &str| LedgerError::Manifest(s.into());
+        if manifest.network != "regtest" {
+            return Err(m("only network = regtest is defined"));
         }
-        Self::with_verifier(manifest, manifest_id, Box::new(Groth16Verifier::new(vks)))
+        if manifest.protocol != "PBIT" || manifest.version != 0 {
+            return Err(m("protocol PBIT version 0 expected"));
+        }
+        // §9: formats, the fixed v0 parameters, including supply_cap <= 2^63 (§8.5.6), one
+        // verifying key with index 0 and the proof system this client implements
+        manifest
+            .validate()
+            .map_err(|e| LedgerError::Manifest(e.to_string()))?;
+        if manifest.poseidon_params_sha256 != hex::encode(poseidon_params_sha256()) {
+            return Err(m(
+                "poseidon_params_sha256 does not match this client's Poseidon parameters",
+            ));
+        }
+        let vk_id = manifest
+            .vk_sha256(VK_INDEX)
+            .map_err(|e| LedgerError::Manifest(format!("vk_sha256: {e}")))?;
+        if verifier.vk_id() != vk_id {
+            return Err(LedgerError::Manifest(format!(
+                "vk_sha256 does not match the verifying key of this client's circuit, whose \
+                 pinned text has SHA256 {} (spec §8.5.4)",
+                hex::encode(verifier.vk_id())
+            )));
+        }
+        let ix = manifest.issuer_xonly().map_err(|_| m("issuer_xonly"))?;
+        let issuer = XOnlyPublicKey::from_slice(&ix)
+            .map_err(|_| m("issuer_xonly is not a valid x-only key"))?;
+        let asset = pbit_core::note::asset_from_manifest_id(&manifest_id);
+        Ok(Ledger {
+            manifest,
+            manifest_id,
+            asset,
+            vk_id,
+            issuer,
+            verifier,
+            verify_threads: default_verify_threads(),
+            secp: Secp256k1::verification_only(),
+            tree: Tree::new(),
+            nullifiers: BTreeSet::new(),
+            minted: 0,
+            burned: 0,
+            blocks: Vec::new(),
+            records: Vec::new(),
+        })
     }
 
     /// Constructor with the manifest pin (spec §9, A REVIEW-of-C-code C1): `manifest_json` must be the
@@ -261,17 +319,21 @@ impl Ledger {
         manifest_json: &str,
         expected_sha256: &[u8; 32],
         manifest_id: [u8; 36],
-        vks: Vec<VerifyingKey<Bls12_381>>,
+        verifier: Arc<dyn ProofVerifier>,
     ) -> Result<Self, LedgerError> {
         check_manifest_pin(manifest_json, expected_sha256)?;
         let m = Manifest::from_canonical_json(manifest_json)
             .map_err(|e| LedgerError::Manifest(e.to_string()))?;
-        Self::try_new(m, manifest_id, vks)
+        Self::try_new(m, manifest_id, verifier)
     }
 
     /// Load a saved state and require that its manifest matches the configured pin.
-    pub fn load_pinned(path: &Path, expected_sha256: &[u8; 32]) -> anyhow::Result<Self> {
-        let l = Self::load(path)?;
+    pub fn load_pinned(
+        path: &Path,
+        expected_sha256: &[u8; 32],
+        verifier: Arc<dyn ProofVerifier>,
+    ) -> anyhow::Result<Self> {
+        let l = Self::load(path, verifier)?;
         if &l.manifest_sha256() != expected_sha256 {
             anyhow::bail!(
                 "state file manifest does not match the configured manifest SHA256 (spec §9 pin)"
@@ -285,60 +347,36 @@ impl Ledger {
         Sha256::digest(self.manifest.canonical_json().as_bytes()).into()
     }
 
-    /// Constructor with an explicit verifier. The public `new` uses the Groth16 verifier; other
-    /// verifiers are for rule tests that do not exercise the proof system.
-    pub fn with_verifier(
-        manifest: Manifest,
-        manifest_id: [u8; 36],
-        verifier: Box<dyn ProofVerifier>,
-    ) -> Result<Self, LedgerError> {
-        let m = |s: &str| LedgerError::Manifest(s.into());
-        if manifest.network != "regtest" {
-            return Err(m("only network = regtest is defined"));
+    /// The ord inscription id that holds `artifact` and the SHA256 its content must have (spec §9).
+    pub fn artifact_pin(&self, artifact: Artifact) -> (&str, [u8; 32]) {
+        let m = &self.manifest;
+        let (id, pin) = match artifact {
+            Artifact::VkText => {
+                let vk = &m.vks[usize::from(VK_INDEX)];
+                (&vk.vk_inscription, &vk.vk_sha256)
+            }
+            Artifact::PoseidonParams => (&m.poseidon_params_inscription, &m.poseidon_params_sha256),
+            Artifact::Spec => (&m.spec_inscription, &m.spec_sha256),
+            Artifact::Source => (&m.source_inscription, &m.source_sha256),
+        };
+        (id, hex32(pin))
+    }
+
+    /// Check the content of the inscription fetched for `artifact` against its pin (spec §9). The
+    /// pins of the verifying-key text and of the Poseidon parameters were compared at start-up with
+    /// what this client derives from its own code, so content that passes is, byte for byte, the
+    /// text this client uses. The ledger never needs a fetched artifact to run.
+    pub fn check_artifact(&self, artifact: Artifact, content: &[u8]) -> Result<(), LedgerError> {
+        let (id, pin) = self.artifact_pin(artifact);
+        let got: [u8; 32] = Sha256::digest(content).into();
+        if got != pin {
+            return Err(LedgerError::Manifest(format!(
+                "{artifact:?}: the content given for inscription {id} has SHA256 {}, the manifest pins {}",
+                hex::encode(got),
+                hex::encode(pin)
+            )));
         }
-        if manifest.protocol != "PBIT" || manifest.version != 0 {
-            return Err(m("protocol PBIT version 0 expected"));
-        }
-        // §9: formats and the fixed v0 parameters, including supply_cap <= 2^63 (§8.5.6)
-        manifest
-            .validate()
-            .map_err(|e| LedgerError::Manifest(e.to_string()))?;
-        if manifest.vks.len() != verifier.num_vks() {
-            return Err(m("number of verifying keys differs from the manifest"));
-        }
-        // spec 0.5 §9 (D B3): the Poseidon parameters compiled into this client must be the pinned ones
-        if manifest.poseidon_params_sha256 != hex::encode(poseidon_params_sha256()) {
-            return Err(m(
-                "poseidon_params_sha256 does not match this client's Poseidon parameters",
-            ));
-        }
-        let vk_ids = (0..manifest.vks.len() as u8)
-            .map(|i| {
-                manifest
-                    .vk_sha256(i)
-                    .map_err(|e| LedgerError::Manifest(format!("vk {i}: {e}")))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let ix = manifest.issuer_xonly().map_err(|_| m("issuer_xonly"))?;
-        let issuer = XOnlyPublicKey::from_slice(&ix)
-            .map_err(|_| m("issuer_xonly is not a valid x-only key"))?;
-        let asset = pbit_core::note::asset_from_manifest_id(&manifest_id);
-        Ok(Ledger {
-            manifest,
-            manifest_id,
-            asset,
-            vk_ids,
-            issuer,
-            verifier,
-            verify_threads: default_verify_threads(),
-            secp: Secp256k1::verification_only(),
-            tree: Tree::new(),
-            nullifiers: BTreeSet::new(),
-            minted: 0,
-            burned: 0,
-            blocks: Vec::new(),
-            records: Vec::new(),
-        })
+        Ok(())
     }
 
     /// Number of threads that verify the proofs of a block, one envelope at a time each (spec
@@ -513,8 +551,8 @@ impl Ledger {
         for plan in plans {
             report.rejected.extend(plan.rejected);
             for env in plan.envelopes {
-                let pre = verdicts.next().expect("one verdict slot per envelope");
-                self.apply_envelope(b.height, env, pre, &mut report, &mut undo);
+                let ahead = verdicts.next().expect("one verdict list per envelope");
+                self.apply_envelope(b.height, env, &ahead, &mut report, &mut undo);
             }
         }
         let inserted = undo.nfs_added.iter().map(|x| hex32(x)).collect();
@@ -545,7 +583,6 @@ impl Ledger {
             let id = |index| RecordId { txid, input, index };
             match decode_payload(&payload) {
                 Ok(recs) => plan.envelopes.push(Envelope {
-                    txid,
                     records: recs
                         .into_iter()
                         .enumerate()
@@ -600,44 +637,32 @@ impl Ledger {
         (staged, rejected)
     }
 
-    fn batches(staged: &Staged) -> Batches {
-        let mut vk_indices: Vec<u8> = staged.items.iter().map(|c| c.record.vk_index).collect();
-        vk_indices.sort_unstable();
-        vk_indices.dedup();
-        vk_indices
-            .into_iter()
-            .map(|vi| {
-                let items = staged.items.iter().filter(|c| c.record.vk_index == vi);
-                (vi, items.map(|c| (c.public, c.record.proof)).collect())
-            })
-            .collect()
-    }
-
-    /// V7 (deterministic batch weights seeded by the carrier txid).
-    fn verify_batches(&self, txid: &Txid, batches: &Batches) -> bool {
-        let txid = txid.to_byte_array();
-        batches
-            .iter()
-            .all(|(vi, items)| self.verifier.batch_verify(*vi, &txid, items))
-    }
-
-    /// Verdicts for every envelope of the block, in order, computed against the state before the
-    /// block. Workers take whole envelopes, so the proofs of one envelope stay on one thread.
-    fn preverify(&self, height: u32, plans: &[TxPlan]) -> Vec<Option<Verdict>> {
+    /// V7 ahead of the sequential pass, against the state before the block: for every envelope, in
+    /// order, the verdicts of the records that pass V1–V6 there, up to the first proof that does
+    /// not verify. Workers take whole envelopes, so the proofs of one envelope stay on one thread.
+    fn preverify(&self, height: u32, plans: &[TxPlan]) -> Vec<Vec<Verdict>> {
         let envs: Vec<&Envelope> = plans.iter().flat_map(|p| &p.envelopes).collect();
         let job = |e: &Envelope| {
-            let batches = Self::batches(&self.stage(height, &e.records).0);
-            (!batches.is_empty()).then(|| Verdict {
-                ok: self.verify_batches(&e.txid, &batches),
-                batches,
-            })
+            let mut verdicts = Vec::new();
+            for c in self.stage(height, &e.records).0.items {
+                let ok = self.verifier.verify(&c.public, &c.record.proof);
+                verdicts.push(Verdict {
+                    index: c.id.index,
+                    public: c.public,
+                    ok,
+                });
+                if !ok {
+                    break;
+                }
+            }
+            verdicts
         };
         let threads = self.verify_threads.min(envs.len());
         if threads <= 1 {
             return envs.into_iter().map(job).collect();
         }
         let next = AtomicUsize::new(0);
-        let mut out: Vec<Option<Verdict>> = envs.iter().map(|_| None).collect();
+        let mut out: Vec<Vec<Verdict>> = envs.iter().map(|_| Vec::new()).collect();
         std::thread::scope(|s| {
             let workers: Vec<_> = (0..threads)
                 .map(|_| {
@@ -660,29 +685,35 @@ impl Ledger {
         out
     }
 
+    /// V7 for one staged record: the verdict computed ahead if there is one for the same record and
+    /// the same public inputs, a verification on the calling thread otherwise.
+    fn proof_verifies(&self, c: &Checked, ahead: &[Verdict]) -> bool {
+        let known = ahead
+            .binary_search_by_key(&c.id.index, |v| v.index)
+            .ok()
+            .map(|i| &ahead[i])
+            .filter(|v| v.public == c.public);
+        match known {
+            Some(v) => v.ok,
+            None => self.verifier.verify(&c.public, &c.record.proof),
+        }
+    }
+
     /// V1–V8 for one envelope against the live state (spec §8.2.3: the all-or-nothing unit is the
-    /// envelope; it is staged on top of the envelopes already committed in this block).
+    /// envelope; it is staged on top of the envelopes already committed in this block). `ahead`
+    /// holds the verdicts of `preverify` for this envelope, in increasing record index.
     fn apply_envelope(
         &mut self,
         height: u32,
         env: Envelope,
-        pre: Option<Verdict>,
+        ahead: &[Verdict],
         report: &mut BlockReport,
         undo: &mut Undo,
     ) {
         let (staged, rejected) = self.stage(height, &env.records);
         report.rejected.extend(rejected);
-        if staged.items.is_empty() {
-            return;
-        }
-        let batches = Self::batches(&staged);
-        // an earlier envelope of the block can change which records pass V4/V5; the verdict computed
-        // ahead holds only for the same batches
-        let ok = match pre {
-            Some(v) if v.batches == batches => v.ok,
-            _ => self.verify_batches(&env.txid, &batches),
-        };
-        if !ok {
+        // V7: every proof must verify on its own, or the whole envelope is void
+        if !staged.items.iter().all(|c| self.proof_verifies(c, ahead)) {
             report
                 .rejected
                 .extend(staged.items.into_iter().map(|c| (c.id, Reject::BatchProof)));
@@ -743,9 +774,9 @@ impl Ledger {
         bytes: &[u8],
         staged: &Staged,
     ) -> Result<(Record, [Fr; 10]), Reject> {
-        // V1, V2 (strict decoding before any state lookup)
+        // V1, V2 (strict decoding before any state lookup; the proof stays opaque until V7)
         let record = Record::decode(bytes).map_err(|e| Reject::Decode(e.to_string()))?;
-        if record.vk_index as usize >= self.vk_ids.len() {
+        if record.vk_index != VK_INDEX {
             return Err(Reject::UnknownVk);
         }
         // V3
@@ -801,11 +832,7 @@ impl Ledger {
             }
         }
         // V6: M is recomputed from the record and the ledger's own chain
-        let ext = record.ext_hash(
-            &MAGIC_REGTEST,
-            &self.vk_ids[record.vk_index as usize],
-            &anchor_hash.to_byte_array(),
-        );
+        let ext = record.ext_hash(&MAGIC_REGTEST, &self.vk_id, &anchor_hash.to_byte_array());
         let public = record.public_inputs(anchor_root, self.asset, ext);
         Ok((record, public))
     }
@@ -919,12 +946,9 @@ impl Ledger {
 
     pub fn save(&self, path: &Path) -> anyhow::Result<()> {
         let saved = Saved {
-            format: "pbit-ledger-state-v1".into(),
+            format: STATE_FORMAT.into(),
             manifest: self.manifest.clone(),
             manifest_id: hex::encode(self.manifest_id),
-            vks: (0..self.verifier.num_vks() as u8)
-                .map(|i| hex::encode(self.verifier.vk_bytes(i)))
-                .collect(),
             blocks: self.blocks.clone(),
             records: self
                 .records
@@ -945,36 +969,26 @@ impl Ledger {
         Ok(())
     }
 
-    /// Load a state saved by `save`, with the Groth16 verifier built from the saved VKs.
-    pub fn load(path: &Path) -> anyhow::Result<Self> {
-        let saved: Saved = serde_json::from_slice(&std::fs::read(path)?)?;
-        let vks = saved
-            .vks
-            .iter()
-            .map(|h| pbit_circuit::vk_from_bytes(&hex::decode(h)?))
-            .collect::<anyhow::Result<Vec<_>>>()?;
+    /// Load a state saved by `save`. The manifest of the state goes through the start-up checks of
+    /// `try_new` against `verifier`. A state file holds no verifying key.
+    pub fn load(path: &Path, verifier: Arc<dyn ProofVerifier>) -> anyhow::Result<Self> {
+        let bytes = std::fs::read(path)?;
+        let SavedFormat { format } = serde_json::from_slice(&bytes)?;
+        if format != STATE_FORMAT {
+            anyhow::bail!(
+                "state file format {format:?} is not {STATE_FORMAT:?}: a state written for another \
+                 record version cannot be reused; sync again into a new state file"
+            );
+        }
+        let saved: Saved = serde_json::from_slice(&bytes)?;
         let mid = parse_manifest_id(&saved.manifest_id)?;
-        let l = Self::try_new(saved.manifest.clone(), mid, vks)?;
-        l.restore(saved)
-    }
-
-    /// Load with an explicit verifier (see `with_verifier`).
-    pub fn load_with_verifier(
-        path: &Path,
-        verifier: Box<dyn ProofVerifier>,
-    ) -> anyhow::Result<Self> {
-        let saved: Saved = serde_json::from_slice(&std::fs::read(path)?)?;
-        let mid = parse_manifest_id(&saved.manifest_id)?;
-        let l = Self::with_verifier(saved.manifest.clone(), mid, verifier)?;
+        let l = Self::try_new(saved.manifest.clone(), mid, verifier)?;
         l.restore(saved)
     }
 
     /// Rebuild tree, nullifiers and supply from the saved records and check them against the saved
     /// per-block roots, leaf counts and digests.
     fn restore(mut self, saved: Saved) -> anyhow::Result<Self> {
-        if saved.format != "pbit-ledger-state-v1" {
-            anyhow::bail!("unknown state format");
-        }
         let mut ri = 0;
         let recs: Vec<AppliedRecord> = saved
             .records
@@ -1064,9 +1078,14 @@ struct Saved {
     format: String,
     manifest: Manifest,
     manifest_id: String,
-    vks: Vec<String>,
     blocks: Vec<BlockMeta>,
     records: Vec<SavedRecord>,
+}
+
+/// The `format` field alone, read before the rest of a state file.
+#[derive(Deserialize)]
+struct SavedFormat {
+    format: String,
 }
 
 #[cfg(test)]

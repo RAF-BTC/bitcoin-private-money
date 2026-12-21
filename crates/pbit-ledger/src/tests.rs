@@ -1,8 +1,9 @@
 //! Ledger rule tests on synthetic blocks.
 //!
 //! Proofs: these tests exercise the ledger rules, not the proof system. `RegistryVerifier` accepts a
-//! (vk_index, public inputs, proof) triple only if the test registered it as valid; it never stands in
-//! for the Groth16 verifier outside this module (`Ledger::new` always uses `Groth16Verifier`).
+//! (public inputs, proof) pair only if the test registered it as valid. `ProofVerifier` is sealed, so
+//! this stand-in exists only inside this module: a ledger built by another crate always verifies
+//! with Halo 2, and `tests/real_halo2.rs` drives the ledger with real proofs.
 //! Tree, Poseidon, asset derivation and field encoding are the real pbit-core implementations.
 use super::*;
 use bitcoin::secp256k1::{Keypair, SecretKey};
@@ -11,13 +12,15 @@ use bitcoin::{
 };
 use pbit_core::encryption::CT_LEN;
 use pbit_core::field::fr_from_u64;
-use pbit_core::manifest::{AssetInfo, VkEntry};
-use pbit_core::record::{encode_payload, EXPIRY_NONE, PROOF_LEN};
+use pbit_core::manifest::{AssetInfo, VkEntry, SYSTEM_V0};
+use pbit_core::record::{encode_payload, EXPIRY_NONE, PROOF_LEN, RECORD_VERSION};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 const W: u32 = 2016; // anchor window fixed by v0 (spec §9)
 const CAP: u64 = 1000;
+/// `vk_id` of the stand-in verifier, pinned by the test manifest.
+const VK_ID: [u8; 32] = [0xab; 32];
 
 #[derive(Clone, Default)]
 struct RegistryVerifier {
@@ -25,8 +28,8 @@ struct RegistryVerifier {
     calls: Arc<AtomicUsize>,
 }
 
-fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
-    let mut k = vec![vk];
+fn key(public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
+    let mut k = Vec::new();
     for x in public {
         k.extend_from_slice(&fr_to_le(x));
     }
@@ -34,19 +37,15 @@ fn key(vk: u8, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> Vec<u8> {
     k
 }
 
+impl verify::sealed::Sealed for RegistryVerifier {}
+
 impl ProofVerifier for RegistryVerifier {
-    fn batch_verify(&self, vk_index: u8, _txid: &[u8; 32], items: &[verify::Item]) -> bool {
+    fn vk_id(&self) -> [u8; 32] {
+        VK_ID
+    }
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> bool {
         self.calls.fetch_add(1, Ordering::Relaxed);
-        let v = self.valid.lock().unwrap();
-        items
-            .iter()
-            .all(|(p, pr)| v.contains(&key(vk_index, p, pr)))
-    }
-    fn num_vks(&self) -> usize {
-        1
-    }
-    fn vk_bytes(&self, _: u8) -> Vec<u8> {
-        vec![]
+        self.valid.lock().unwrap().contains(&key(public, proof))
     }
 }
 
@@ -72,30 +71,23 @@ fn manifest() -> Manifest {
         poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        source_inscription: format!("{}i0", "04".repeat(32)),
+        source_sha256: hex::encode(Sha256::digest(b"source archive")),
         spec_inscription: format!("{}i0", "02".repeat(32)),
-        spec_sha256: "00".repeat(32),
+        spec_sha256: hex::encode(Sha256::digest(b"spec")),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
-            pk_sha256: "cd".repeat(32),
-            system: "test".into(),
+            system: SYSTEM_V0.into(),
             vk_inscription: format!("{}i0", "03".repeat(32)),
-            vk_sha256: "ab".repeat(32),
+            vk_sha256: hex::encode(VK_ID),
         }],
     }
 }
 
-fn generator_proof() -> [u8; PROOF_LEN] {
-    use ark_bls12_381::{g1, g2, G1Affine, G2Affine};
-    let a = G1Affine::new_unchecked(g1::G1_GENERATOR_X, g1::G1_GENERATOR_Y);
-    let b = G2Affine::new_unchecked(g2::G2_GENERATOR_X, g2::G2_GENERATOR_Y);
-    let mut out = Vec::new();
-    a.serialize_compressed(&mut out).unwrap();
-    b.serialize_compressed(&mut out).unwrap();
-    a.serialize_compressed(&mut out).unwrap();
-    out.try_into().unwrap()
+fn ledger(manifest: Manifest, reg: &RegistryVerifier) -> Result<Ledger, LedgerError> {
+    Ledger::try_new(manifest, [7u8; 36], Arc::new(reg.clone()))
 }
-use ark_serialize::CanonicalSerialize;
 
 fn bhash(chain: u8, h: u32) -> BlockHash {
     let mut x = Sha256::new();
@@ -132,7 +124,7 @@ struct Env {
 impl Env {
     fn new() -> Env {
         let reg = RegistryVerifier::default();
-        let l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(reg.clone())).unwrap();
+        let l = ledger(manifest(), &reg).unwrap();
         let mut e = Env {
             l,
             reg,
@@ -172,7 +164,7 @@ impl Env {
         self.nonce += 1;
         let n = self.nonce as u64 * 1000;
         let mut r = Record {
-            record_version: 0,
+            record_version: RECORD_VERSION,
             kind,
             vk_index: 0,
             anchor_height: anchor,
@@ -186,7 +178,8 @@ impl Env {
             .public_key()
             .serialize(),
             ct: [[1; CT_LEN], [2; CT_LEN], [3; CT_LEN]],
-            proof: generator_proof(),
+            // opaque to the ledger until V7 (spec §8.2 V2); the stand-in verifier keys on the bytes
+            proof: [self.nonce as u8; PROOF_LEN],
             v_pub_in: if kind == Kind::Mint { v_pub } else { 0 },
             v_pub_out: if kind == Kind::Burn { v_pub } else { 0 },
             issuer_sig: None,
@@ -214,9 +207,9 @@ impl Env {
 
     fn register(&self, r: &Record) {
         let (root, hash) = self.l.root_at(r.anchor_height).expect("anchor tracked");
-        let ext = r.ext_hash(&MAGIC_REGTEST, &[0xab; 32], &hash.to_byte_array());
+        let ext = r.ext_hash(&MAGIC_REGTEST, &VK_ID, &hash.to_byte_array());
         let p = r.public_inputs(root, self.l.asset(), ext);
-        self.reg.valid.lock().unwrap().insert(key(0, &p, &r.proof));
+        self.reg.valid.lock().unwrap().insert(key(&p, &r.proof));
     }
 
     fn prev(&self) -> u32 {
@@ -556,7 +549,7 @@ fn not_active_before_activation() {
     let reg = RegistryVerifier::default();
     let mut m = manifest();
     m.activation_height = 5;
-    let mut l = Ledger::with_verifier(m, [7u8; 36], Box::new(reg)).unwrap();
+    let mut l = ledger(m, &reg).unwrap();
     assert_eq!(l.start_height(), 4);
     assert!(l
         .try_apply_block(&BlockData {
@@ -592,7 +585,7 @@ fn reorg_of_two_blocks_matches_fresh_replay() {
 
     // branch B from block 2: different blocks 3, 4, 5; t2 is re-mined, t3 is not
     let mut b = Env {
-        l: Ledger::with_verifier(manifest(), [7u8; 36], Box::new(e.reg.clone())).unwrap(),
+        l: ledger(manifest(), &e.reg).unwrap(),
         reg: e.reg.clone(),
         chain: fork,
         tag: 1,
@@ -669,7 +662,7 @@ fn save_and_load_roundtrip() {
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("state.json");
     e.l.save(&p).unwrap();
-    let l2 = Ledger::load_with_verifier(&p, Box::new(e.reg.clone())).unwrap();
+    let l2 = Ledger::load(&p, Arc::new(e.reg.clone())).unwrap();
     assert_eq!(l2.digests(), e.l.digests());
     assert_eq!(l2.tree().root(), e.l.tree().root());
     assert_eq!((l2.minted(), l2.burned()), (500, 40));
@@ -679,7 +672,19 @@ fn save_and_load_roundtrip() {
     s["blocks"][1]["minted"] = serde_json::json!(5);
     s["blocks"][1]["digest"] = serde_json::json!("00".repeat(32));
     std::fs::write(&p, serde_json::to_vec(&s).unwrap()).unwrap();
-    assert!(Ledger::load_with_verifier(&p, Box::new(e.reg.clone())).is_err());
+    assert!(Ledger::load(&p, Arc::new(e.reg.clone())).is_err());
+    // a state file of another format (the Groth16 one was v1) is refused by name
+    e.l.save(&p).unwrap();
+    let mut s: serde_json::Value = serde_json::from_slice(&std::fs::read(&p).unwrap()).unwrap();
+    assert_eq!(s["format"], "pbit-ledger-state-v2");
+    assert!(
+        s.get("vks").is_none(),
+        "a state file holds no verifying key"
+    );
+    s["format"] = serde_json::json!("pbit-ledger-state-v1");
+    std::fs::write(&p, serde_json::to_vec(&s).unwrap()).unwrap();
+    let err = Ledger::load(&p, Arc::new(e.reg.clone())).err().unwrap();
+    assert!(err.to_string().contains("pbit-ledger-state-v1"), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -725,47 +730,136 @@ fn digest_definition_spec_0_5_8_4() {
     assert_ne!(acc3, acc2);
 }
 
+/// Spec §8.5.4 and §9: the ledger starts only if the manifest pins the Poseidon parameters and the
+/// verifying key that this client derives from its own code.
 #[test]
 fn startup_refuses_wrong_pins() {
+    let reg = RegistryVerifier::default();
+    let refused = |m: Manifest| match ledger(m, &reg) {
+        Err(LedgerError::Manifest(why)) => why,
+        _ => panic!("the manifest was accepted"),
+    };
+    assert!(ledger(manifest(), &reg).is_ok());
     let mut m = manifest();
     m.poseidon_params_sha256 = "00".repeat(32);
-    assert!(matches!(
-        Ledger::with_verifier(m, [7u8; 36], Box::new(RegistryVerifier::default())),
-        Err(LedgerError::Manifest(_))
-    ));
-    // the pinned value is the SHA256 of params/poseidon-bls12-381-v0.json
+    assert!(refused(m).contains("poseidon_params_sha256"));
+    // the pin of the Groth16 drafts: the export followed by one more newline
+    let mut m = manifest();
+    m.poseidon_params_sha256 = hex::encode(Sha256::digest(format!(
+        "{}\n",
+        pbit_core::poseidon::export_params_json()
+    )));
+    assert!(refused(m).contains("poseidon_params_sha256"));
+    // the pinned value is the SHA256 of params/poseidon-pallas-p128pow5t3-v0.json
     let file = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../params/poseidon-bls12-381-v0.json"
+        "/../../params/poseidon-pallas-p128pow5t3-v0.json"
     ))
     .unwrap();
     assert_eq!(
         <[u8; 32]>::from(Sha256::digest(&file)),
         poseidon_params_sha256()
     );
+    assert_eq!(
+        hex::encode(poseidon_params_sha256()),
+        "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112"
+    );
+    // a verifying key other than the one of this client's verifier
+    let mut m = manifest();
+    m.vks[0].vk_sha256 = "ac".repeat(32);
+    let why = refused(m);
+    assert!(why.contains("vk_sha256") && why.contains(&hex::encode(VK_ID)));
+    // spec §9 Δ13: exactly one vks entry, with index 0; Δ12: the v0 proof system only
+    let mut m = manifest();
+    m.vks.push(m.vks[0].clone());
+    assert!(refused(m).contains("exactly one entry"));
+    let mut m = manifest();
+    m.vks[0].index = 1;
+    assert!(refused(m).contains("index must be 0"));
+    let mut m = manifest();
+    m.vks[0].system = "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into();
+    assert!(refused(m).contains("unknown proof system"));
+    let mut m = manifest();
+    m.network = "signet".into();
+    assert!(refused(m).contains("regtest"));
 }
 
-/// D's AT1 (REVIEW-of-B-code B1): a record whose proof A is the point at infinity must be dropped
-/// alone in V2, not void the honest record carried in the same transaction.
+/// Spec §9: every artifact reached from the manifest is checked against its pin when it is fetched.
 #[test]
-fn at1_infinity_proof_point_is_dropped_alone() {
+fn fetched_artifacts_are_checked_against_their_pins() {
+    let e = Env::new();
+    let m = manifest();
+    assert_eq!(
+        e.l.artifact_pin(Artifact::VkText),
+        (m.vks[0].vk_inscription.as_str(), VK_ID)
+    );
+    assert_eq!(
+        e.l.artifact_pin(Artifact::PoseidonParams),
+        (
+            m.poseidon_params_inscription.as_str(),
+            poseidon_params_sha256()
+        )
+    );
+    assert_eq!(e.l.artifact_pin(Artifact::Spec).0, m.spec_inscription);
+    assert_eq!(e.l.artifact_pin(Artifact::Source).0, m.source_inscription);
+    let params = pbit_core::poseidon::export_params_json();
+    assert!(e
+        .l
+        .check_artifact(Artifact::PoseidonParams, params.as_bytes())
+        .is_ok());
+    assert!(e
+        .l
+        .check_artifact(Artifact::PoseidonParams, params.trim_end().as_bytes())
+        .is_err());
+    assert!(e.l.check_artifact(Artifact::Spec, b"spec").is_ok());
+    assert!(e.l.check_artifact(Artifact::Spec, b"spec\n").is_err());
+    assert!(e
+        .l
+        .check_artifact(Artifact::Source, b"source archive")
+        .is_ok());
+    let err = e.l.check_artifact(Artifact::Source, b"spec").unwrap_err();
+    assert!(err.to_string().contains(&m.source_inscription), "{err}");
+    assert!(e.l.check_artifact(Artifact::VkText, b"other text").is_err());
+}
+
+/// Spec §8.2 V1/V2 (Δ12): the proof is opaque until V7, so no proof bytes are dropped by decoding;
+/// record_version 0x00 (the Groth16 layout) is unknown, and such a record is ignored alone.
+#[test]
+fn version_00_is_ignored_and_any_proof_bytes_reach_v7() {
     let mut e = funded();
     let a = e.prev();
     let honest = e.record(Kind::Transfer, [10, 11], 0, a, true);
-    let other = e.record(Kind::Transfer, [12, 13], 0, a, true);
-    let mut bad = other.encode();
-    let mut inf = Vec::new();
-    ark_bls12_381::G1Affine::identity()
-        .serialize_compressed(&mut inf)
-        .unwrap();
-    bad[471..471 + 48].copy_from_slice(&inf);
-    let rep = e.mine(vec![carrier(1, &[vec![honest.encode(), bad]], 1000, 500)]);
-    assert_eq!(rep.accepted.len(), 1);
+    let mut v00 = e.record(Kind::Transfer, [12, 13], 0, a, true).encode();
+    v00[0] = 0x00;
+    // the 664-byte layout of record_version 0x00
+    let mut old_layout = v00[..471].to_vec();
+    old_layout.extend_from_slice(&[0x77; 192]);
+    old_layout.push(0x00);
+    let rep = e.mine(vec![carrier(
+        1,
+        &[vec![v00, honest.encode(), old_layout]],
+        1000,
+        500,
+    )]);
     assert_eq!(
         rejected(&rep),
-        vec![Reject::Decode("invalid curve point".into())]
+        vec![Reject::Decode("unsupported version or kind".into()); 2]
+    );
+    assert_eq!(
+        rep.accepted.iter().map(|id| id.index).collect::<Vec<_>>(),
+        vec![1]
     );
     assert!(e.l.is_spent(&fr_from_u64(10)) && !e.l.is_spent(&fr_from_u64(12)));
+    // all-zero and all-ones proofs decode; V7 decides, and voids the envelope they are in
+    let a = e.prev();
+    let neighbour = e.record(Kind::Transfer, [20, 21], 0, a, true);
+    for fill in [0x00u8, 0xff] {
+        let mut junk = e.record(Kind::Transfer, [30, 31], 0, a, false);
+        junk.proof = [fill; PROOF_LEN];
+        let rep = e.mine(vec![tx(1, &[&neighbour, &junk])]);
+        assert_eq!(rejected(&rep), vec![Reject::BatchProof; 2], "{fill:#04x}");
+    }
+    assert!(!e.l.is_spent(&fr_from_u64(20)));
 }
 
 #[test]
@@ -776,7 +870,7 @@ fn precheck_uses_the_apply_path() {
     let t = e.record(Kind::Transfer, [10, 11], 0, a, true);
     // public inputs equal those the test registered (same anchor root, asset, ext_hash)
     let p = e.l.precheck(&t, h).unwrap();
-    assert!(e.reg.valid.lock().unwrap().contains(&key(0, &p, &t.proof)));
+    assert!(e.reg.valid.lock().unwrap().contains(&key(&p, &t.proof)));
     let spent = e.record(Kind::Transfer, [1, 99], 0, a, true); // nf 1 spent by the mint
     assert_eq!(e.l.precheck(&spent, h), Err(Reject::NullifierSpent));
     let same = e.record(Kind::Transfer, [5, 5], 0, a, true);
@@ -842,11 +936,11 @@ fn mint_and_burn_near_u64_max() {
     let mut m = manifest();
     m.asset.supply_cap = (1u64 << 63) + 1;
     assert!(matches!(
-        Ledger::with_verifier(m.clone(), [7u8; 36], Box::new(reg.clone())),
+        ledger(m.clone(), &reg),
         Err(LedgerError::Manifest(_))
     ));
     m.asset.supply_cap = 1u64 << 63;
-    let l = Ledger::with_verifier(m, [7u8; 36], Box::new(reg.clone())).unwrap();
+    let l = ledger(m, &reg).unwrap();
     let mut e = Env {
         l,
         reg,
@@ -901,7 +995,7 @@ fn unavailable_block_halts_without_skipping() {
     let t = src.record(Kind::Transfer, [10, 11], 0, a, true);
     src.mine(vec![tx(1, &[&t])]); // 2
     src.mine(vec![]); // 3
-    let mut l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(src.reg.clone())).unwrap();
+    let mut l = ledger(manifest(), &src.reg).unwrap();
     let rep = l
         .sync_from(&HoleChain {
             inner: src.chain.clone(),
@@ -996,10 +1090,22 @@ fn manifest_pin_refuses_another_issuer() {
     assert!(check_manifest_pin(&ours.canonical_json(), &pin).is_ok());
     // a non-canonical rendering of our own manifest has another SHA256: refused too
     assert!(check_manifest_pin(&serde_json::to_string_pretty(&ours).unwrap(), &pin).is_err());
-    // the ledger reports the SHA256 of its own manifest (checked against the pin by load_pinned;
-    // load_pinned itself is exercised in tests/real_groth16.rs with real verifying keys)
-    let e = Env::new();
-    assert_eq!(e.l.manifest_sha256(), pin);
+    // the constructor and the loader with the pin refuse the other manifest and another pin
+    let reg = RegistryVerifier::default();
+    let new_pinned = |json: &str, pin: &[u8; 32]| {
+        Ledger::try_new_pinned(json, pin, [7u8; 36], Arc::new(reg.clone()))
+    };
+    assert!(new_pinned(&theirs.canonical_json(), &pin).is_err());
+    let l = new_pinned(&ours.canonical_json(), &pin).unwrap();
+    assert_eq!(l.manifest_sha256(), pin);
+    let dir = std::env::temp_dir().join(format!("pbit-ledger-pin-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("state.json");
+    l.save(&p).unwrap();
+    assert!(Ledger::load_pinned(&p, &pin, Arc::new(reg.clone())).is_ok());
+    let their_pin: [u8; 32] = Sha256::digest(theirs.canonical_json().as_bytes()).into();
+    assert!(Ledger::load_pinned(&p, &their_pin, Arc::new(reg.clone())).is_err());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// F URGENT 11, spec §8.5.3: a BURN with `v_pub_out = 0` is rejected in V5 even with a valid proof.
@@ -1014,9 +1120,9 @@ fn burn_with_zero_public_value_is_rejected() {
     assert!(!e.l.is_spent(&fr_from_u64(10)));
 }
 
-/// Spec §8.5.11: a verdict computed ahead of the sequential pass is reused only for the same batch.
-/// Here an earlier envelope spends a nullifier (the batch of the next envelope shrinks) and a MINT
-/// raises the supply for a later BURN (a batch appears that did not exist ahead).
+/// A block whose envelopes depend on each other: an earlier envelope spends a nullifier, so a record
+/// of the next envelope fails V4 in the sequential pass only, and a MINT raises the supply for a
+/// later BURN, which passes V5 in the sequential pass only.
 fn block_with_intra_block_dependencies(e: &mut Env) -> BlockReport {
     let a = e.prev();
     let first = e.record(Kind::Transfer, [10, 11], 0, a, true);
@@ -1032,19 +1138,102 @@ fn block_with_intra_block_dependencies(e: &mut Env) -> BlockReport {
     ])
 }
 
+/// Spec §8.5.11: verdicts are computed ahead of the sequential pass, per record. The sequential pass
+/// verifies only the records that had no verdict, so no proof is verified twice.
 #[test]
-fn verdicts_computed_ahead_are_reused_only_for_the_same_batch() {
-    let mut e = funded(); // supply 500
-    e.l.set_verify_threads(4);
-    let before = e.reg.calls.load(Ordering::Relaxed);
-    let rep = block_with_intra_block_dependencies(&mut e);
-    // the invalid proof of `conflict` voids the batch computed ahead for its envelope, not `honest`
-    assert_eq!(rejected(&rep), vec![Reject::NullifierSpent]);
-    assert_eq!(rep.accepted.len(), 4);
-    assert_eq!((e.l.minted(), e.l.burned()), (600, 550));
-    // ahead: first, {conflict, honest}, mint (the burn exceeds the supply before the block);
-    // sequential pass: {honest} and {burn}
-    assert_eq!(e.reg.calls.load(Ordering::Relaxed) - before, 5);
+fn verdicts_computed_ahead_are_per_record() {
+    for threads in [1, 4] {
+        let mut e = funded(); // supply 500
+        e.l.set_verify_threads(threads);
+        let calls = |e: &Env| e.reg.calls.load(Ordering::Relaxed);
+        let before = calls(&e);
+        let rep = block_with_intra_block_dependencies(&mut e);
+        // the invalid proof of `conflict` is never the reason `honest` is dropped: in the
+        // sequential pass `conflict` fails V4 and leaves the envelope
+        assert_eq!(rejected(&rep), vec![Reject::NullifierSpent]);
+        assert_eq!(rep.accepted.len(), 4);
+        assert_eq!((e.l.minted(), e.l.burned()), (600, 550));
+        // ahead: first, conflict (the envelope stops there), mint; the burn exceeds the supply
+        // before the block. Sequential pass: honest and burn. Five records, five verifications.
+        assert_eq!(calls(&e) - before, 5, "{threads}");
+
+        // an envelope whose staged set shrinks in the sequential pass keeps its verdicts: `dup`
+        // spends a nullifier of `one`, which an earlier envelope of the block commits
+        let a = e.prev();
+        let one = e.record(Kind::Transfer, [50, 51], 0, a, true);
+        let dup = e.record(Kind::Transfer, [50, 52], 0, a, true);
+        let two = e.record(Kind::Transfer, [60, 61], 0, a, true);
+        let three = e.record(Kind::Transfer, [70, 71], 0, a, true);
+        let junk = e.record(Kind::Transfer, [80, 81], 0, a, false);
+        let before = calls(&e);
+        let rep = e.mine(vec![
+            tx(1, &[&one]),
+            tx(2, &[&dup, &two, &three]),
+            tx(3, &[&dup, &two, &junk]),
+        ]);
+        assert_eq!(rep.accepted.len(), 3);
+        assert_eq!(
+            rejected(&rep),
+            vec![
+                Reject::NullifierSpent,
+                Reject::NullifierSpent,
+                Reject::NullifierSpent,
+                Reject::BatchProof
+            ]
+        );
+        // seven records in the block, seven verifications, all ahead
+        assert_eq!(calls(&e) - before, 7, "{threads}");
+    }
+}
+
+/// Spec §8.2 "Envelope size" (Δ13): 84 records per envelope is relay policy. An envelope of 840
+/// records, the size A mined, is applied whole, and one invalid proof voids all of it.
+#[test]
+fn envelope_with_hundreds_of_records() {
+    const N: u64 = 840;
+    let mut e = funded();
+    let a = e.prev();
+    let batch = |e: &mut Env, base: u64, invalid: Option<u64>| -> Vec<Vec<u8>> {
+        (0..N)
+            .map(|i| {
+                let nf = [base + 2 * i, base + 2 * i + 1];
+                e.record(Kind::Transfer, nf, 0, a, invalid != Some(i))
+                    .encode()
+            })
+            .collect()
+    };
+    let fee = |records: &[Vec<u8>]| records.iter().map(|r| r.len() as u64).sum::<u64>();
+    let good = batch(&mut e, 10_000, None);
+    let bad = batch(&mut e, 20_000, Some(N - 1));
+    let leaves = e.l.tree().len();
+    for threads in [1, 4] {
+        let mut l = ledger(manifest(), &e.reg).unwrap();
+        l.set_verify_threads(threads);
+        l.sync_from(&e.chain).unwrap();
+        let block = BlockData {
+            height: e.height(),
+            hash: bhash(0, e.height()),
+            prev: e.chain.blocks.last().unwrap().hash,
+            txs: vec![
+                carrier(1, std::slice::from_ref(&bad), fee(&bad), fee(&bad)),
+                carrier(2, std::slice::from_ref(&good), fee(&good), fee(&good)),
+            ],
+        };
+        let rep = l.apply_block(&block);
+        assert_eq!(rep.accepted.len() as u64, N, "{threads}");
+        assert!(rep
+            .accepted
+            .iter()
+            .all(|id| id.input == 0 && id.txid == block.txs[1].tx.compute_txid()));
+        assert_eq!(
+            rep.accepted.iter().map(|id| id.index).collect::<Vec<_>>(),
+            (0..N as u32).collect::<Vec<_>>()
+        );
+        assert_eq!(rejected(&rep), vec![Reject::BatchProof; N as usize]);
+        assert_eq!(l.tree().len(), leaves + 3 * N);
+        assert_eq!(l.num_nullifiers() as u64, 2 + 2 * N);
+        assert!(l.is_spent(&fr_from_u64(10_000)) && !l.is_spent(&fr_from_u64(20_000)));
+    }
 }
 
 #[test]
@@ -1066,7 +1255,7 @@ fn verification_threads_do_not_change_the_result() {
         .collect();
     reports.push(e.mine(txs));
     for threads in [1, 2, 8] {
-        let mut l = Ledger::with_verifier(manifest(), [7u8; 36], Box::new(e.reg.clone())).unwrap();
+        let mut l = ledger(manifest(), &e.reg).unwrap();
         l.set_verify_threads(threads);
         let sync = l.sync_from(&e.chain).unwrap();
         assert_eq!(
