@@ -78,8 +78,9 @@ pub fn verify(ctx: &VerifierContext, public: &[Fr; 10], proof: &[u8]) -> bool;
 - Returns `false` without panicking on the malformed inputs of the test suite: random bytes, flipped
   bits, truncations.
 - Runs on one thread: the work is done by a one-thread rayon pool owned by the calling thread, which
-  blocks meanwhile. One verification costs one thread of CPU whichever thread calls it. Readers
-  parallelise across envelopes by calling `verify` from several threads (spec §8.5.11).
+  blocks meanwhile. A caller that is a rayon worker blocks too and takes no other job of its pool.
+  One verification costs one thread of CPU whichever thread calls it. Readers parallelise across
+  envelopes by calling `verify` from several threads (spec §8.5.11).
 - An envelope is valid only if every proof in it verifies (spec §8.2.3):
   `items.iter().all(|(x, proof)| verify(&ctx, x, proof))`. Batch verification is not offered.
 
