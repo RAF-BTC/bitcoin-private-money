@@ -1,0 +1,102 @@
+cargo test --release --offline -- --nocapture --test-threads=1 --include-ignored
+(33 tests; the one that fails is the ignored test of finding 1, which states a property the code does not have)
+
+running 33 tests
+test core_decoding::decoders_do_not_panic ... ok
+test core_decoding::decoding_is_injective ... ok
+test core_decoding::each_field_element_of_a_record_must_be_canonical ... ok
+test core_decoding::epk_must_be_a_compressed_point ... ok
+test core_decoding::field_elements_decode_exactly_when_below_p ... ok
+test core_decoding::m_and_ext_hash_follow_the_spec ... ok
+test core_decoding::only_the_canonical_text_of_a_manifest_is_accepted ... ok
+test core_decoding::the_layout_is_that_of_spec_6_2 ... ok
+test core_decoding::the_manifest_carries_the_source_pins ... ok
+test core_decoding::the_mint_signature_covers_exactly_the_first_4703_bytes ... ok
+test core_decoding::variable_fields_have_exact_limits_and_minimal_lengths ... ok
+test core_decoding::versions_kinds_and_lengths ... ok
+test core_decoding::vks_is_exactly_one_entry_with_index_0 ... ok
+test forgeries::a_non_boolean_path_bit_is_the_only_thing_between_a_fake_note_and_the_anchor ... forged membership of a note of 50: ["Constraint 2 ('swap is bool') in gate 3 ('a' = b ⋅ swap + a ⋅ (1-swap)') is not satisfied in Region 22 ('swap') at offset 0"]
+ok
+test forgeries::the_dummy_exemption_reads_the_value_and_the_root ... ok
+test forgeries::the_opening_of_the_commitment_is_the_only_thing_between_7_and_1000 ... a note of 7 spent as 1000: ["Constraint 0 in gate 0 ('full round') is not satisfied in Region 18 ('permute state') at offset 35"]
+ok
+test forgeries::the_second_input_is_checked_like_the_first ... second input, a note of 50 that is not in the tree: ["Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 289 ('C4 anchor check 1') at offset 0"]
+second input, Bob's note of 40, opened with Alice's keys: ["Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 289 ('C4 anchor check 1') at offset 0"]
+second input, Alice's note of 7 with one path bit flipped: ["Constraint 0 ('C4') in gate 11 ('C4 anchor') is not satisfied in Region 289 ('C4 anchor check 1') at offset 0"]
+ok
+test forgeries::two_real_inputs_are_accepted ... ok
+test forgeries::with_two_dummies_the_anchor_is_free_in_the_circuit_and_bound_by_the_proof ... ok
+test layout::copy_constraints_wire_the_relation ... ok
+test layout::every_gate_is_enabled_on_the_rows_where_it_must_hold ... selector -> rows enabled: {0: 352, 1: 1232, 2: 44, 3: 32, 4: 368, 5: 1288, 6: 46, 7: 32, 8: 56, 9: 56, 11: 1, 12: 1, 13: 2, 14: 1, 15: 1, 16: 1}
+ok
+test layout::no_advice_cell_is_free ... 13885 advice cells, 0 free, 327.815436375s on 10 threads
+   870 cells noticed by: 0 ('full round')
+   264 cells noticed by: 0 ('full round') + 1 ('partial rounds')
+   186 cells noticed by: 0 ('full round') + copy
+  4796 cells noticed by: 1 ('partial rounds')
+     2 cells noticed by: 10 ('C11 asset reveal') + copy
+     3 cells noticed by: 11 ('C4 anchor') + copy
+     1 cells noticed by: 12 ('C13 distinct nullifiers')
+     2 cells noticed by: 12 ('C13 distinct nullifiers') + copy
+     1 cells noticed by: 13 ('C14 non-vacuity')
+     2 cells noticed by: 13 ('C14 non-vacuity') + copy
+     1 cells noticed by: 14 ('C12 ext_hash use')
+     1 cells noticed by: 14 ('C12 ext_hash use') + copy
+   352 cells noticed by: 2 ('pad-and-add') + copy
+    64 cells noticed by: 3 ('a' = b ⋅ swap + a ⋅ (1-swap)')
+    96 cells noticed by: 3 ('a' = b ⋅ swap + a ⋅ (1-swap)') + copy
+   904 cells noticed by: 4 ('full round')
+   276 cells noticed by: 4 ('full round') + 5 ('partial rounds')
+   200 cells noticed by: 4 ('full round') + copy
+  5014 cells noticed by: 5 ('partial rounds')
+   368 cells noticed by: 6 ('pad-and-add') + copy
+    64 cells noticed by: 7 ('a' = b ⋅ swap + a ⋅ (1-swap)')
+    96 cells noticed by: 7 ('a' = b ⋅ swap + a ⋅ (1-swap)') + copy
+     7 cells noticed by: 9 ('C10 conservation') + copy
+   259 cells noticed by: copy
+     7 cells noticed by: copy + lookup
+    49 cells noticed by: lookup
+ok
+test layout::no_equality_class_is_free ... 788 equality classes: 261 hold a public input or a constant, 527 of advice cells only, 0 of these move without a gate noticing
+ok
+test layout::the_included_circuit_is_the_protocol_circuit ... ok
+test ranges::a_word_outside_the_table_fails_the_lookup ... ok
+test ranges::each_value_has_its_own_range_check ... 2^64 + 5 as C2 v_in_0: only its range check fails; real proof rejected
+2^64 + 5 as C2 v_in_1: only its range check fails; real proof rejected
+2^64 + 5 as C6 v_out_0: only its range check fails; real proof rejected
+2^64 + 5 as C6 v_out_1: only its range check fails; real proof rejected
+2^64 + 5 as C6 v_out_2: only its range check fails; real proof rejected
+2^64 + 5 as C9 v_pub_in: only its range check fails; real proof rejected
+2^64 + 5 as C9 v_pub_out: only its range check fails; real proof rejected
+p - 100 as C2 v_in_0: only its range check fails; real proof rejected
+p - 100 as C2 v_in_1: only its range check fails; real proof rejected
+p - 100 as C6 v_out_0: only its range check fails; real proof rejected
+p - 100 as C6 v_out_1: only its range check fails; real proof rejected
+p - 100 as C6 v_out_2: only its range check fails; real proof rejected
+p - 100 as C9 v_pub_in: only its range check fails; real proof rejected
+p - 100 as C9 v_pub_out: only its range check fails; real proof rejected
+ok
+test ranges::the_upper_bound_is_accepted_everywhere ... ok
+test wrapper::a_blocking_wait_removes_the_nesting ... 400 proofs: blocking wait from rayon workers 619.483458ms (nesting 1, 0 bytes of stack); pbit_circuit::verify from 10 plain threads 619.081084ms
+ok
+test wrapper::degenerate_public_inputs_do_not_panic ... ok
+test wrapper::no_substituted_element_verifies_or_panics ... 923 substituted proofs: none verifies, none panics
+ok
+test wrapper::only_the_exact_length_verifies ... ok
+test wrapper::repeated_and_opposite_points_in_the_opening_do_not_panic ... 1012 proofs with a repeated or opposite point: none verifies, none panics
+ok
+test wrapper::verify_called_from_rayon_workers_does_not_nest ... pbit_circuit::verify from rayon workers, 400 proofs: deepest nesting 92, 100880 bytes of stack, 1.011987416s
+
+thread 'wrapper::verify_called_from_rayon_workers_does_not_nest' (37915097) panicked at src/wrapper.rs:236:5:
+assertion `left == right` failed
+  left: 92
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    wrapper::verify_called_from_rayon_workers_does_not_nest
+
+test result: FAILED. 32 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 373.39s

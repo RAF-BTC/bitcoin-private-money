@@ -1,0 +1,49 @@
+   Compiling review-wave5 v0.0.0 (acceptance/review-wave5)
+   Compiling pbit-circuit v0.0.1 (crates/pbit-circuit)
+    Finished `release` profile [optimized] target(s) in 9.24s
+     Running unittests src/lib.rs (target/release/build/review-wave5/841bfb6179538225/out/review_wave5-841bfb6179538225)
+
+running 33 tests
+test core_decoding::m_and_ext_hash_follow_the_spec ... ok
+test core_decoding::the_layout_is_that_of_spec_6_2 ... ok
+test core_decoding::epk_must_be_a_compressed_point ... ok
+test core_decoding::each_field_element_of_a_record_must_be_canonical ... ok
+test core_decoding::the_manifest_carries_the_source_pins ... ok
+test core_decoding::only_the_canonical_text_of_a_manifest_is_accepted ... ok
+test core_decoding::field_elements_decode_exactly_when_below_p ... ok
+test core_decoding::variable_fields_have_exact_limits_and_minimal_lengths ... ok
+test core_decoding::vks_is_exactly_one_entry_with_index_0 ... ok
+test core_decoding::versions_kinds_and_lengths ... ok
+test core_decoding::decoders_do_not_panic ... ok
+test layout::every_gate_is_enabled_on_the_rows_where_it_must_hold ... ok
+test core_decoding::the_mint_signature_covers_exactly_the_first_4703_bytes ... ok
+test core_decoding::decoding_is_injective ... ok
+test layout::copy_constraints_wire_the_relation ... ok
+test layout::the_included_circuit_is_the_protocol_circuit ... ok
+test forgeries::two_real_inputs_are_accepted ... ok
+test ranges::a_word_outside_the_table_fails_the_lookup ... ok
+test forgeries::a_non_boolean_path_bit_is_the_only_thing_between_a_fake_note_and_the_anchor ... ok
+test forgeries::with_two_dummies_the_anchor_is_free_in_the_circuit_and_bound_by_the_proof ... ok
+test ranges::the_upper_bound_is_accepted_everywhere ... ok
+test forgeries::the_opening_of_the_commitment_is_the_only_thing_between_7_and_1000 ... ok
+test wrapper::only_the_exact_length_verifies ... ok
+test wrapper::degenerate_public_inputs_do_not_panic ... ok
+test wrapper::verify_called_from_rayon_workers_does_not_nest ... ok
+test wrapper::a_blocking_wait_removes_the_nesting ... ok
+test forgeries::the_second_input_is_checked_like_the_first ... ok
+test layout::no_equality_class_is_free ... ok
+test wrapper::no_substituted_element_verifies_or_panics ... ok
+test forgeries::the_dummy_exemption_reads_the_value_and_the_root ... ok
+test wrapper::repeated_and_opposite_points_in_the_opening_do_not_panic ... ok
+test ranges::each_value_has_its_own_range_check ... ok
+test layout::no_advice_cell_is_free has been running for over 60 seconds
+test layout::no_advice_cell_is_free ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 294.84s
+
+   Doc-tests review_wave5
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
