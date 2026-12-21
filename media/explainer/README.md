@@ -18,7 +18,11 @@ Needs Node 22 or later and Chrome. The encoder uses AVFoundation, so it builds o
 ```sh
 node render.mjs --out /tmp/frames-en --lang en      # 2,580 PNG frames, about 40 s
 swiftc -O encode.swift -o /tmp/encode
-/tmp/encode /tmp/frames-en out/private-payment-en.mp4 30 6000000
+/tmp/encode /tmp/frames-en /tmp/silent-en.mp4 30 6000000
+node soundtrack.mjs /tmp/score.wav
+afconvert -f m4af -d aac -b 192000 /tmp/score.wav /tmp/score.m4a
+cp mux.swift /tmp/main.swift && swiftc -O /tmp/main.swift -o /tmp/mux
+/tmp/mux /tmp/silent-en.mp4 /tmp/score.m4a out/private-payment-en.mp4
 python3 strip_mp4.py out/private-payment-en.mp4     # clears times and handler names
 ```
 
@@ -26,6 +30,9 @@ On other systems encode the frames with any tool, for example
 `ffmpeg -framerate 30 -i f%05d.png -c:v libx264 -pix_fmt yuv420p -map_metadata -1 out.mp4`.
 
 `node render.mjs --out DIR --lang it --stills 12,31.8,46.5` writes single frames at those seconds.
+
+The soundtrack is synthesised by `soundtrack.mjs`, without samples, at the times of the events in
+`film.js`: if a scene moves there, its sounds must move too.
 
 The text uses Helvetica Neue and Menlo, which ship with macOS; elsewhere the browser falls back to
 Arial and its default monospace font and the layout shifts slightly.
