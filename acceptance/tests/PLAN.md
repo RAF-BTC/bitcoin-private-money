@@ -1,90 +1,85 @@
-# Piano di test eseguibile T01–T36 (spec PBIT-v0 DRAFT 0.2) — F
+# Piano di test eseguibile T01–T36 (spec PBIT-v0 DRAFT 0.13, Halo 2) — F
 
-Origine: `research/F-adversary/acceptance-plan.md` (T01–T29), adattato alla spec 0.2. T30–T36 sono nuovi e coprono le regole Δ2.
+Origine: `research/F-adversary/acceptance-plan.md` (T01–T29); T30–T36 coprono le regole Δ2. Questa versione sostituisce quella delle ondate Groth16, che resta nella cronologia (ultimo commit con Groth16: `109bc65`).
 
 ## Livelli e legenda
 
 | Livello | Cosa si osserva |
 |---|---|
-| Core | `testmempoolaccept` (mempool) e inclusione con `generateblock` (consenso) |
-| ord | ord 0.29.2 standard |
+| Core | `testmempoolaccept` (mempool) e inclusione con `generateblock` (consenso), Bitcoin Core 32.1 |
 | Rust | `pbit-ledger` di B |
 | Python | `acceptance/reader` di F |
 
-Esiti: **A** = accetta / include; **R** = rifiuta; **I** = ignora; codici del lettore Python come in `reader/ledger.py`.
+Esiti: **A** = accetta / include; **R** = rifiuta; **I** = ignora. I codici sono quelli di `reader/ledger.py`.
 
-Nei test live (`run_live.py`, `run_cross.py`) le prove sono **simulate** con una VK di test a trapdoor nota (`tools/fakevk.py`). Esercitano il ledger e snarkjs, ma non dimostrano nulla sul circuito di D. Lo scenario (`scenario/run_scenario.py`) usa invece prove **reali** del circuito di D (setup a una parte, insicuro per costruzione), verificate da F con snarkjs e da B con arkworks.
+Le prove dei casi L sono **vere**: le costruisce il wallet di test (`tools/wallet.py`) con il prover di D (`tools/f-circuit`), e il lettore le verifica con il proprio verificatore Python. Un record "con prova di un altro enunciato" porta una prova valida di D (`vectors/halo2/proofs.json`, `tx1_valid`): supera tutti i controlli economici e fallisce V7 solo all'equazione finale.
 
 Stato:
-- **eseguito** = test live su regtest F (`tests/run_live.py`, risultati in `results/live/live-results.json`) oppure test unitario (`tests/test_unit.py`);
-- **in attesa** = richiede binari non ancora consegnati;
-- **non applicabile** = fuori ambito per v0.
-
-## Nota sulla colonna ord
-
-ord 0.29.2 non riconosce l'envelope generico `PBIT` (non contiene il protocol id `ord`). L'esito atteso per ord è quindi **I** in tutti i test, salvo T21 (artefatti G5 inscritti come inscription ord). Non l'ho rieseguito test per test: A lo ha misurato sul caso D3 (`research/A-core/REPORT.md` §7).
+- **eseguito** = casi L su regtest (`tests/run_live.py`, `results/live/live-results.json`) e in memoria (`tests/test_ledger.py`), oppure test unitario;
+- **preliminare** = eseguito contro una copia del ledger di B ancora in lavorazione: va ripetuto sul codice consegnato;
+- **in attesa** = richiede `pbit` (C) o `pbit-relayer` (A);
+- **non applicabile** = fuori ambito per v0, o superato dal passaggio a Halo 2.
 
 ## Matrice
 
-| T | Caso | Core atteso | Rust atteso | Python atteso | Osservato (Core / Python) | Id live | Stato |
-|---|---|---|---|---|---|---|---|
-| T01 | prova alterata | A | R | R: `V2_PROOF_POINT` se il punto non è valido, `V7` se è valido ma sbagliato | A,A / `V2_PROOF_POINT`; A,A / `V7_BATCH_FAILED`; AT1 batch [onesto, A = ∞]: `ACCEPTED`, `V2_PROOF_POINT` | L03a, L03b, L24 | eseguito (Python); Rust concorde sui digest (`run_cross.py`, binario B delle 12:21:03) |
-| T02 | autorizzazione errata (v0: firma dell'emittente del MINT) | A | R `V5` | R `V5_MINT_SIG` | A,A / `V5_MINT_SIG` | L13 | eseguito (Python) |
-| T03 | radice ignota: `anchor_height` fuori finestra o futura | A | R `V3` | R `V3_ANCHOR_WINDOW` | A,A / `V3_ANCHOR_WINDOW` | L12 | eseguito (Python) |
-| T04a | nullifier già speso (replay del record) | A | R `V4` | R `V4_NF_SPENT` | A,A / `V4_NF_SPENT` | L06 | eseguito (Python) |
-| T04b | stesso nullifier in due record della stessa tx | A | il primo A, il secondo R senza annullare il primo | `ACCEPTED`, `V4_NF_SPENT` | A,A / come atteso | L07 | eseguito (Python) |
-| T04c | `nf_0 = nf_1` | A | R (C13 rende la prova impossibile; V4) | R `V4_NF_EQUAL` | A,A / `V4_NF_EQUAL` | L04 | eseguito (Python) |
-| T04d | `nf + r` | A | R `V2` | R `V2_NONCANONICAL` | A,A / `V2_NONCANONICAL` | L05 | eseguito (Python) |
-| T04e | due tx dello stesso blocco con lo stesso nullifier | A (il mempool accetta entrambe) | vince la prima nell'ordine del blocco | `ACCEPTED`, `V4_NF_SPENT` | A,A / come atteso | L09 | eseguito (Python) |
-| T05 | valore fuori intervallo | A | nessun testimone possibile (C2/C6/C9) | — | — | — | in attesa (prover di D; attacchi A2/A5 già eseguiti sul prototipo, `research/F-adversary/attack-D/`) |
-| T06 | asset diverso | A | R: `asset_pub ≠ asset` fa fallire V7 | R `V7` | — | — | in attesa (prova reale) |
-| T07a | byte del leaf alterato dopo la firma | **R per consenso** | — | — | misurato da A (`research/A-core/REPORT.md` §3) | — | eseguito da A |
-| T07b | ciphertext o output alterati dopo la prova | A | R `V7` | R `V7_BATCH_FAILED` | A,A / `V7_BATCH_FAILED` | L21 | eseguito (Python) |
-| T08 | record malformato: coda, kind ignoto, vk ignoto, troncato; payload con coda; push non minimale | A | R / I | `V1_FORMAT`, `V1_UNKNOWN_KIND`, `V1_UNKNOWN_VK`, `V1_FORMAT`; `ENVELOPE_PAYLOAD`; `ENVELOPE` | A,A / come atteso | L17, L17b, L20 | eseguito (Python) |
-| T08b | push da 521 B | **R** sia dal mempool sia in blocco | — | — | R,R ("Push value size limit exceeded") | L19 | eseguito (Core) |
-| T09a | replay su un'altra rete | A | R (magic diverso in M → V7) | R `V7` | — | — | **non applicabile**: la spec definisce un solo magic, quindi non c'è una seconda rete PBIT |
-| T09b | prova legata all'hash di blocco di un altro ramo | A | R `V7` | R `V7_BATCH_FAILED` | A,A / `V7_BATCH_FAILED` | L22 | eseguito (Python) |
-| T10 | record copiato in un'altra tx | A | R `V4` | R `V4_NF_SPENT` | come T04a | L06 | eseguito (Python) |
-| T11 | reorg di 2 blocchi con stato | segue la catena più lavorata | converge sulla nuova storia | digest del follower = lettore nuovo a ogni altezza; record dei blocchi orfani rimossi; record del nuovo ramo accettato | vero, vero, vero; B segue la reorg dal proprio stato (`rolled_back 2`) con digest uguali a F | L23, cross | eseguito (Python e Rust) |
-| T12 | riavvio a metà blocco | — | stato atomico dopo il riavvio | il lettore Python è senza stato persistente: rifà la sincronizzazione da zero (deterministica) | — | — | in attesa (Rust: `save`/`load` di B) |
-| T13 | ripristino del beneficiario da zero | — | — | — | Bob cancellato e ripristinato da 12 parole + altezza di nascita: 25 | scenario | eseguito (wallet C, prove reali D) |
-| T14 | relayer indisponibile | — | — | idempotente: un solo `ACCEPTED`, duplicati `V4_NF_SPENT` | — | `run_extra ext` (relayer) | **eseguito**: autopubblicazione e ripubblicazione nello stesso blocco ok; il secondo relayer rifiuta (`FeeNoteUnreadable`); il wallet ripubblica un record già minato (URGENT 18) |
-| T15 | privacy via fee: autopubblicazione contro relayer | — | — | — | — | `run_extra ext` | **eseguito**: in autopubblicazione la portante è finanziata da chi paga e le pubblicazioni dello stesso utente si collegano via resto; con relayer chi paga non compare |
-| T16 | ciphertext illeggibile | A | A (E1: valore bloccato, limite dichiarato) | A | — | — | in attesa (wallet C) |
-| T17 | uscita (BURN) senza operatore | A | A se `v_pub_out ≤ S` | `ACCEPTED` | A,A / `ACCEPTED` | L15b | eseguito (Python, prova simulata) |
-| T18 | falsificatore con trapdoor | A | A (indistinguibile) | conio accettato; le uscite si fermano a S | 2 TRANSFER arbitrari `ACCEPTED`; BURN = S `ACCEPTED`; BURN oltre S `V5_TURNSTILE` | L16a-c | eseguito (Python). Dimostra FC-FORGE-2/3: il danno massimo è l'intero S |
-| T19 | spam di record invalidi | A | tempo per blocco | `V7_BATCH_FAILED` per tutti; 55 s per 100 portanti (Python, non rappresentativo) | B: 4,7–5,3 µs/vB in batch, 28–39 µs/vB con 1 record per portante | `run_t19_t34` | **eseguito**: soglia di 10 µs/vB superata nel caso peggiore, su macchina carica; da ripetere a macchina scarica |
-| T20 | manifest o VK nuovi non autorizzati | A | I (§9: nessuna adozione automatica) | I: il lettore carica solo i manifest e le VK passati in configurazione | per costruzione | — | eseguito per costruzione (nessun codice di adozione) |
-| T21 | ricostruzione da manifest inscritto | — | — | byte riestratti = file = `/content` di ord; pin ok | wallet e B con l'id reale | `run_extra ext` | **eseguito**; lacuna: parametri e spec non sono raggiungibili dal manifest (URGENT 17) |
-| T22 | Runes | — | — | — | — | — | non applicabile in v0 (un solo nuovo asset) |
-| T23 | nodo pruned | — | — | `HALT` (codice 3) | B e wallet si fermano con messaggi fuorvianti | `run_extra t23` | **eseguito, fallisce come atteso**: mancano 633 blocchi (159 948 B) dalla nascita |
-| T24 | scenario 100 → 37/63 → 12/25 | — | 63, 25, 12 | digest uguali al Rust | 63/25/12 in entrambe le modalità (senza servizi; con relayer di A); digest uguali a ogni altezza | scenario | eseguito |
-| T25 | runestone difettoso | — | — | — | — | — | non applicabile in v0 |
-| T26 | byte OP_SUCCESS fuori da una push | **R mempool, A in blocco** | I | I (`ENVELOPE: non-push opcode 0x50`) | R,A / come atteso | L18 | eseguito (Core, Python) |
-| T27 | mutazione del circuito (range check) | — | la suite di D deve fallire sul mutante | — | — | `cargo test -p pbit-circuit` | **eseguito**: 22/22; mutanti C2/C6/C9, C4, C11, C13, C14 rilevati |
-| T28 | emissione non autorizzata | A | R | R `V5_MINT_SIG` | come T02 | L13 | eseguito (Python) |
-| T29 | record a valore zero | — | C14: nessuna prova possibile | — | — | — | in attesa (prover di D) |
-| T30 | V-1, tx portante sotto 1 sat/vB | A (0,5 sat/vB ≥ minrelay 0,1) | I per tutti i record | `V-1_FEE_FLOOR` | A,A / come atteso | L10 | eseguito (Python) |
-| T31 | batch tutto o niente nella tx portante | A | una prova invalida annulla tutti i record della tx | `V7_BATCH_FAILED_BY_OTHER`, `V7_BATCH_FAILED` | A,A / come atteso | L08 | eseguito (Python) |
-| T32 | ogni byte di M lega la prova | A | R `V7` | R | livello hash: 379/379 byte di M (TRANSFER, memo vuoto) cambiano `ext_hash` (test unitario); live: L21, L22 | L21, L22 | eseguito (Python) |
-| T33 | `expiry_height` superata | A | R | `V3_EXPIRED` | A,A / come atteso | L11 | eseguito (Python) |
-| T34 | finestra dell'anchor (W = 2016) | A | R | età 2016 `ACCEPTED`, 2017 `V3_ANCHOR_WINDOW` | B concorda (2023 altezze) | L12, `run_t19_t34` | **eseguito** |
-| T35 | supply cap e turnstile | A | R | `V5_SUPPLY_CAP`; `V5_TURNSTILE` | A,A / come atteso | L14, L15a | eseguito (Python) |
-| T36 | due lettori concordano a ogni altezza, reorg inclusa | — | digest uguali | digest uguali | Python (snarkjs) e Rust (arkworks) uguali su 34 altezze della catena di test (tutti i casi L01–L24 più reorg con stato) e su 17–19 altezze per corsa dello scenario con prove reali | L23, cross, scenario | eseguito |
+| T | Caso | Core | Python atteso e osservato | Id | Stato |
+|---|---|---|---|---|---|
+| T01 | prova alterata; prova valida di un altro record; primo punto all'infinito | A | `V7_PROOF_INVALID`; con un record onesto nello stesso envelope: `V7_ENVELOPE_VOID`, `V7_PROOF_INVALID` (la prova è opaca fino a V7, Δ12) | L03a, L03b, L24 | eseguito |
+| T02 | firma dell'emittente errata | A | `V5_MINT_SIG` | L13 | eseguito |
+| T03 | `anchor_height` = altezza di inclusione | A | `V3_ANCHOR_WINDOW` | L12 | eseguito |
+| T04a | nullifier già speso (replay) | A | `V4_NF_SPENT` | L06 | eseguito |
+| T04b | stesso nullifier in due record dello stesso envelope, o in due envelope della stessa tx | A | `ACCEPTED`, `V4_NF_SPENT` | L07, L27 | eseguito |
+| T04c | `nf_0 = nf_1` | A | `V4_NF_EQUAL`; il prover rifiuta il testimone (C13) | L04, L31 | eseguito |
+| T04d | `nf + p` | A | `V2_NONCANONICAL` | L05 | eseguito |
+| T04e | due tx dello stesso blocco con lo stesso nullifier | A | `ACCEPTED`, `V4_NF_SPENT` | L09 | eseguito |
+| T05 | valore creato dal nulla | A | il prover rifiuta (C10); lo stesso enunciato con la prova di un record onesto: `V7_PROOF_INVALID` | L31, L32 | eseguito; la solidità del circuito è materia di T27 |
+| T06 | asset diverso | A | MINT provato per l'asset di un altro manifest: `V7_PROOF_INVALID` | L30 | eseguito |
+| T07a | byte del leaf alterato dopo la firma | R per consenso | — | — | eseguito da A (`research/A-core/REPORT.md` §3) |
+| T07b | ciphertext alterato dopo la prova | A | `V7_PROOF_INVALID` | L21 | eseguito |
+| T07 | input P2WSH con template; input taproot con annex | R mempool, A in blocco | mai letti: nessun esito | L25, L25b | eseguito |
+| T08 | byte in coda, kind ignoto, vk_index ignoto, troncato; payload con coda; push non minimale; record 0x00 | A | `V1_FORMAT`, `V1_UNKNOWN_KIND`, `V1_UNKNOWN_VK`, `V1_FORMAT`; `ENVELOPE_PAYLOAD`; `ENVELOPE`; `V1_UNKNOWN_VERSION` ×2 con il record valido accanto `ACCEPTED` | L17, L17b, L20, L17c | eseguito |
+| T08b | push da 521 B | R mempool, R in blocco | — | L19 | eseguito (solo su nodo) |
+| T09a | replay su un'altra rete | — | — | — | non applicabile: un solo magic |
+| T09b | prova legata all'hash di blocco di un altro ramo; anchor spostato su un blocco con la stessa radice | A | `V7_PROOF_INVALID` | L22, L21d | eseguito |
+| T10 | record copiato in un'altra tx | A | `V4_NF_SPENT` | L06 | eseguito |
+| T11 | reorg di 2 blocchi con stato | segue la catena | follower = lettore nuovo a ogni altezza; record orfani rimossi; record del nuovo ramo accettato | L23, `run_cross` | eseguito (Python); preliminare (Rust: `rolled_back 2`, digest uguali) |
+| T12 | riavvio a metà blocco | — | il lettore Python non ha stato persistente | — | in attesa (Rust) |
+| T13 | ripristino del beneficiario da zero | — | — | scenario | in attesa |
+| T14 | relayer indisponibile | — | un solo `ACCEPTED`, duplicati `V4_NF_SPENT` | `run_extra ext` | in attesa |
+| T15 | privacy via fee | — | — | `run_extra ext` | in attesa |
+| T16 | ciphertext illeggibile | A | A (limite dichiarato, E1) | — | in attesa (wallet C) |
+| T17 | uscita (BURN) senza operatore | A | `ACCEPTED` con prova vera | L15b | eseguito |
+| T18 | falsificatore con trapdoor | — | — | — | non applicabile: Halo 2 non ha setup. Al suo posto L32: senza testimone nessuna prova |
+| T19 | spam di record invalidi | A | `V7_PROOF_INVALID`; 0,21 s per record (non rappresentativo) | `t19_cpubench`, `run_t19_t34`, `t19_worstcase` | preliminare, a macchina carica: da ripetere a macchina libera |
+| T20 | manifest o VK nuovi non autorizzati | — | il lettore usa solo il manifest dato in configurazione, fissato dal suo SHA256 | — | eseguito per costruzione |
+| T21 | ricostruzione dal solo id del manifest | — | 5 artefatti, pin tutti ok; 9 manifest o pin sbagliati rifiutati; chiave rigenerata dall'archivio del sorgente = `vk_sha256` | `run_t21`, `run_extra deploy` | eseguito |
+| T22, T25 | Runes | — | — | — | non applicabile in v0 |
+| T23 | nodo pruned | — | `HALT`, codice 3 | `run_extra t23`; in memoria: `test_ledger.TestHalt` | in attesa (CLI); eseguito in memoria |
+| T24 | scenario 100 → 37/63 → 12/25 | — | digest uguali al Rust | scenario | in attesa. Il verificatore accetta le tre prove di D per questo scenario (`test_vectors`) |
+| T26 | byte OP_SUCCESS fuori da una push | R mempool, A in blocco | I (`ENVELOPE: non-push opcode 0x50`) | L18 | eseguito |
+| T27 | mutazione del circuito | — | — | suite di D | revisione in corso (`acceptance/review-wave5/`) |
+| T28 | emissione non autorizzata; firma sull'intervallo del record 0x00 | A | `V5_MINT_SIG` | L13, L13b | eseguito |
+| T29 | record a valore zero | — | il prover rifiuta (C14) | L31 | eseguito |
+| T30 | tx portante sotto 1 sat/vB | A | `V-1_FEE_FLOOR`; lo stesso record a 1 sat/vB: `ACCEPTED` | L10, L10b | eseguito |
+| T31 | tutto o niente per envelope | A | `V7_ENVELOPE_VOID`, `V7_PROOF_INVALID` nei due ordini; l'altro envelope della stessa tx resta `ACCEPTED` | L08, L08b, L26, L28 | eseguito |
+| T32 | ogni byte di M lega la prova | A | 379/379 byte di M cambiano `ext_hash` (unitario); ciphertext, memo, `expiry_height`, anchor: `V7_PROOF_INVALID` | L21, L21b, L21c, L21d | eseguito |
+| T33 | `expiry_height` | A | inclusione a `expiry + 1`: `V3_EXPIRED`; a `expiry`: `ACCEPTED` | L11, L11b | eseguito |
+| T34 | finestra dell'anchor (W = 2016) | A | età 2016 `ACCEPTED`, 2017 `V3_ANCHOR_WINDOW` | `run_t19_t34` | preliminare (B concorde su 2.024 altezze) |
+| T35 | supply cap e turnstile | A | `V5_SUPPLY_CAP`; BURN oltre S `V5_TURNSTILE`; BURN = S `ACCEPTED`; con S = 0 `V5_TURNSTILE` | L14, L15a, L15b, L16b, L16c | eseguito |
+| T36 | due lettori concordi a ogni altezza | — | digest uguali | `run_cross`, scenario | preliminare: 2.081 altezze, 19 record accettati, 346 rifiutati, 0 differenze |
 
-Prova sufficiente per ogni test: hex della tx (`results/live/live-results.json` contiene esiti, block hash e reveal), log del lettore (`results/live/reader-log.jsonl`) e digest per altezza (`results/live/digests-*.txt`).
+Casi nuovi della bozza 0.13, senza numero T:
 
+| Regola | Caso | Id | Stato |
+|---|---|---|---|
+| Δ12, §6.2 | record 0x00 ignorato, nei due layout | L17c, `test_unit` | eseguito |
+| Δ12, §6.5 | firma del MINT su `record[0..4703]` | L13b, `test_unit` | eseguito |
+| Δ13, V7 | esattamente 10 input pubblici | `test_vectors.TestHalo2` | eseguito |
+| Δ13, §8.2 | nessun limite sui record di un envelope: 101 record, uno valido e 100 copie | L29 | eseguito |
+| Δ13, §9 | forma del manifest: 7 casi validi al limite, 54 da rifiutare | `test_unit`, `manifest_probe` | eseguito (Python); preliminare (Rust: 61 su 61 concordi) |
+| §8.5.1 | primo MINT con anchor un blocco prima dell'attivazione | L01 | eseguito |
+| §8.5.7 | prevout mancante, o blocco dell'anchor non registrato: arresto senza cambiare lo stato | `test_ledger.TestHalt` | eseguito |
 
-## Fase 11 (2026-12-20, spec 0.10, codice `e51aaeb`)
+## Cosa resta da eseguire
 
-Rieseguiti tutti: T14, T15, T19, T21, T23, T27, T34 eseguiti; T09a non applicabile. Esiti e difetti in `acceptance/README.md` (Stato) e in `research/F-adversary/REVIEW-wave3.md`. Nuovi casi:
-- L25 (input P2WSH);
-- L26–L28 (batch per envelope);
-- `cancel` (`results/extra/ext-self/cancel.json`);
-- `accept_unpaid` (`ext-relayer/t14.json` caso h);
-- PK sovvertita (`run_extra pkevil`);
-- manifest limite (`tests/manifest_probe.py`).
-
-## Verifica finale della wave 4 (2026-12-20, spec 0.11, codice `083c1c3`)
-
-Rieseguiti: unitari, live, `run_cross`, scenario, `ext` (T14, T15, T21, budget unpaid), PK sovvertita (varianti a e c), manifest limite (25 casi), T19 su `pbit-ledger` completo con default e `--threads 1/2/4`. Esiti in `acceptance/README.md` e in `research/F-adversary/REVIEW-wave4.md`.
+L'elenco con i comandi è in `acceptance/README.md`, sezione "Con i binari Rust".

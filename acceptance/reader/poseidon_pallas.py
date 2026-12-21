@@ -1,4 +1,4 @@
-"""Poseidon H_tag of spec PBIT-v0 DRAFT 0.12 (§2.1, §8.5.8). Python 3.9 stdlib only.
+"""Poseidon H_tag of spec PBIT-v0 (§2.1, §8.5.8). Python 3.9 stdlib only.
 
 Permutation P128Pow5T3 on the Pallas base field: width 3, rate 2, S-box x^5, R_F = 8, R_P = 56.
 Rounds, in order: 4 full, 56 partial, 4 full. Each round: add the round constants to every state
@@ -9,7 +9,12 @@ Sponge: initial state (0, 0, tag); the inputs, zero-padded to an even count, are
 time to state[0] and state[1], each time followed by the permutation; the output is state[0].
 
 The constants are regenerated here with the Grain LFSR (grain.p128pow5t3_pallas), not imported.
+The pinned parameter file is only compared with them (check_params_file).
 """
+import hashlib
+import json
+import re
+
 from . import grain
 from .pasta import P
 
@@ -63,3 +68,27 @@ def h(tag: str, xs):
     if len(xs) != ARITY[tag]:
         raise ValueError("arity mismatch for H_%s" % tag)
     return sponge(TAGS[tag], xs)
+
+
+_ELEMENT = re.compile(r"0x[0-9a-fA-F]{64}")
+
+
+def check_params_file(data: bytes, expected_sha256: str):
+    """Start-up pin of spec §9: the parameter file must hash to the manifest pin and must hold the
+    instance this reader computes with. Raises ValueError otherwise."""
+    if hashlib.sha256(data).hexdigest() != expected_sha256:
+        raise ValueError("Poseidon parameter file: SHA256 differs from poseidon_params_sha256")
+    try:
+        d = json.loads(data)
+        shape = (int(d["field_modulus"], 16), d["width"], d["rate"], d["capacity"], d["alpha"],
+                 d["full_rounds"], d["partial_rounds"])
+        rows = d["round_constants"], d["mds"]
+        if any(_ELEMENT.fullmatch(x) is None for part in rows for row in part for x in row):
+            raise ValueError("element encoding")
+        ark, mds = ([[int(x, 16) for x in row] for row in part] for part in rows)
+    except (ValueError, KeyError, TypeError):
+        raise ValueError("Poseidon parameter file: not in the format of spec §2.1")
+    if shape != (P, 3, 2, 1, 5, R_F, R_P) or d.get("tags") != TAGS:
+        raise ValueError("Poseidon parameter file: not the H_tag instance of spec §2.1")
+    if (ark, mds) != constants():
+        raise ValueError("Poseidon parameter file: constants differ from this reader's regeneration")

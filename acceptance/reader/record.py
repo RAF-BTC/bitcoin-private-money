@@ -1,17 +1,21 @@
 """Records, payload framing, envelope, message M and ext_hash (spec PBIT-v0 §6, §7.1).
 
-Written from spec/PBIT-v0.md DRAFT 0.2. Python 3.9 stdlib only. Decoding is strict: any deviation
-raises Reject with a reason code. Encoders exist only to build test vectors.
+Written from spec/PBIT-v0.md DRAFT 0.13 (record version 0x01). Python 3.9 stdlib only. Decoding is
+strict: any deviation raises Reject with a reason code. Encoders exist only to build test records.
 """
 import hashlib
 import struct
 
-from .field import R, NonCanonical, from_le32_canonical
+from .field import NonCanonical, from_le32_canonical
 
-MAGIC_REGTEST = bytes([0xFA, 0xBF, 0xB5, 0xDA])  # spec §1; byte order as in crates/pbit-core/src/lib.rs
+MAGIC_REGTEST = bytes([0xFA, 0xBF, 0xB5, 0xDA])
+RECORD_VERSION = 0x01
 KIND_TRANSFER, KIND_MINT, KIND_BURN = 1, 2, 3
-FIXED_LEN = 663
 CT_LEN = 89
+PROOF_OFFSET = 471
+PROOF_LEN = 4224
+TAIL_OFFSET = PROOF_OFFSET + PROOF_LEN          # 4695: start of the kind tail
+MINT_SIG_OFFSET = TAIL_OFFSET + 8               # 4703: issuer_sig signs record[0..4703]
 MEMO_MAX = 512
 DEST_MAX = 80
 EXPIRY_NONE = 0xFFFFFFFF
@@ -20,7 +24,7 @@ EXPIRY_NONE = 0xFFFFFFFF
 class Reject(Exception):
     def __init__(self, code, detail=""):
         super().__init__(code if not detail else "%s: %s" % (code, detail))
-        self.code = code
+        self.code, self.detail = code, detail
 
 # ------------------------------------------------------------------ CompactSize (minimal encoding REQUIRED)
 
@@ -67,26 +71,24 @@ class Record:
 
 
 def decode_record(raw: bytes) -> Record:
-    """V1 (format) + V2 (canonical field elements). Point validity (epk, proof) is checked by the ledger."""
-    if len(raw) < FIXED_LEN + 1:
+    """V1 (format, exact length for the kind), then V2 for the field elements. The epk point and
+    the vk_index are checked by the ledger; the proof stays opaque until V7."""
+    if len(raw) < 2:
+        raise Reject("V1_FORMAT", "short record")
+    if raw[0] != RECORD_VERSION:
+        raise Reject("V1_UNKNOWN_VERSION")
+    if raw[1] not in (KIND_TRANSFER, KIND_MINT, KIND_BURN):
+        raise Reject("V1_UNKNOWN_KIND")
+    if len(raw) < TAIL_OFFSET + 1:
         raise Reject("V1_FORMAT", "short record")
     r = Record()
     r.raw = raw
     r.version, r.kind, r.vk_index = raw[0], raw[1], raw[2]
-    if r.version != 0x00:
-        raise Reject("V1_UNKNOWN_VERSION")
-    if r.kind not in (KIND_TRANSFER, KIND_MINT, KIND_BURN):
-        raise Reject("V1_UNKNOWN_KIND")
     r.anchor_height, r.expiry_height = struct.unpack_from("<II", raw, 3)
-    try:
-        r.nf = [from_le32_canonical(raw[11 + 32 * i:43 + 32 * i]) for i in range(2)]
-        r.cm = [from_le32_canonical(raw[75 + 32 * i:107 + 32 * i]) for i in range(3)]
-    except NonCanonical:
-        raise Reject("V2_NONCANONICAL")
     r.epk = raw[171:204]
     r.ct = [raw[204 + CT_LEN * j:204 + CT_LEN * (j + 1)] for j in range(3)]
-    r.proof = raw[471:663]
-    off = FIXED_LEN
+    r.proof = raw[PROOF_OFFSET:TAIL_OFFSET]
+    off = TAIL_OFFSET
     r.v_pub_in = r.v_pub_out = 0
     r.issuer_sig = None
     r.dest = b""
@@ -94,7 +96,7 @@ def decode_record(raw: bytes) -> Record:
         if off + 72 > len(raw):
             raise Reject("V1_FORMAT", "short MINT tail")
         r.v_pub_in = struct.unpack_from("<Q", raw, off)[0]
-        r.issuer_sig = raw[off + 8:off + 72]
+        r.issuer_sig = raw[MINT_SIG_OFFSET:MINT_SIG_OFFSET + 64]
         off += 72
     elif r.kind == KIND_BURN:
         if off + 8 > len(raw):
@@ -104,13 +106,19 @@ def decode_record(raw: bytes) -> Record:
     r.memo, off = read_varbytes(raw, off, MEMO_MAX)
     if off != len(raw):
         raise Reject("V1_FORMAT", "trailing bytes")
+    try:
+        r.nf = [from_le32_canonical(raw[11 + 32 * i:43 + 32 * i]) for i in range(2)]
+        r.cm = [from_le32_canonical(raw[75 + 32 * i:107 + 32 * i]) for i in range(3)]
+    except NonCanonical:
+        raise Reject("V2_NONCANONICAL")
     return r
 
 
 def encode_record(kind, vk_index, anchor_height, expiry_height, nf, cm, epk, ct, proof,
-                  v_pub_in=0, v_pub_out=0, issuer_sig=b"\x00" * 64, dest=b"", memo=b"", version=0) -> bytes:
-    """Test-vector encoder. Field elements are given as 32-byte strings (to allow non-canonical tests)."""
-    assert len(nf) == 2 and len(cm) == 3 and len(epk) == 33 and len(ct) == 3 and len(proof) == 192
+                  v_pub_in=0, v_pub_out=0, issuer_sig=b"\x00" * 64, dest=b"", memo=b"",
+                  version=RECORD_VERSION) -> bytes:
+    """Test-record encoder. Field elements are given as 32-byte strings (to allow non-canonical tests)."""
+    assert len(nf) == 2 and len(cm) == 3 and len(epk) == 33 and len(ct) == 3 and len(proof) == PROOF_LEN
     b = bytes([version, kind, vk_index]) + struct.pack("<II", anchor_height, expiry_height)
     b += b"".join(nf) + b"".join(cm) + epk + b"".join(ct) + proof
     if kind == KIND_MINT:
@@ -121,7 +129,7 @@ def encode_record(kind, vk_index, anchor_height, expiry_height, nf, cm, epk, ct,
 
 
 def message_m(r: Record, magic: bytes, vk_id: bytes, anchor_block_hash: bytes) -> bytes:
-    """Spec §6.3. anchor_block_hash in internal byte order."""
+    """Spec §6.3. vk_id = SHA256 of the pinned verifying-key text; anchor_block_hash in internal byte order."""
     m = magic + bytes([r.version, r.kind]) + vk_id + struct.pack("<I", r.anchor_height) + anchor_block_hash
     m += struct.pack("<I", r.expiry_height) + r.epk + r.ct[0] + r.ct[1] + r.ct[2]
     if r.kind == KIND_MINT:
@@ -136,7 +144,8 @@ def ext_hash(m: bytes) -> int:
 
 
 def mint_sighash(raw: bytes) -> bytes:
-    return hashlib.sha256(b"PBIT/v0/mint" + raw[0:671]).digest()
+    """Spec §6.5: the issuer signs everything before the signature, record[0..4703]."""
+    return hashlib.sha256(b"PBIT/v0/mint" + raw[:MINT_SIG_OFFSET]).digest()
 
 
 def public_inputs(r: Record, anchor: int, asset: int, ext: int):
@@ -210,7 +219,7 @@ def parse_envelope(script: bytes):
 
 
 def tapscript_of_input(witness_hex, prevout_spk_hex=None):
-    """Spec 0.7 §7.1 (Δ7, E): only taproot script-path spends are read. The prevout scriptPubKey is
+    """Spec §7.1: only taproot script-path spends are read. The prevout scriptPubKey is
     witness v1 with a 32-byte program (OP_1 <32>), the witness has >= 2 elements, no annex (last element
     not starting with 0x50), and the last element is a control block (33 + 32k bytes, k <= 128, first
     byte & 0xfe == 0xc0). The tapscript is the second-to-last element. Anything else: None (not read).

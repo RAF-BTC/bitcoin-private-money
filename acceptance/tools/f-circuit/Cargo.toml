@@ -1,0 +1,17 @@
+[package]
+name = "f-circuit"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "F acceptance tool over D's pbit-circuit and pbit-core, used read-only: writes the pinned verifying-key text, proves witnesses built by the Python test wallet, and measures the CPU of rejecting invalid proofs (T19). The Python reader never calls it to verify."
+
+[workspace]
+
+[dependencies]
+pbit-circuit = { path = "../../../crates/pbit-circuit" }
+pbit-core = { path = "../../../crates/pbit-core" }
+hex = { version = "=0.4.3" }
+
+[profile.release]
+opt-level = 3
+debug = false

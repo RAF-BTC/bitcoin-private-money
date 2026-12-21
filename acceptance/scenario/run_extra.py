@@ -1,18 +1,24 @@
 """Extra acceptance runs with the real CLIs (C wallet, A relayer, B ledger) and F's reader:
 
-  ext  : T21 + T14 + T15. The manifest, the VK, the Poseidon params and the spec are inscribed with ord 0.29.2
-         on regtest; the readers and wallets use the REAL manifest inscription id and the artifacts
-         re-extracted from the chain by F's own ord-envelope parser (tools/ordenv.py). Every user has a
-         separate Bitcoin Core wallet, so T15 can say which UTXOs link whom.
+  ext  : T21 + T14 + T15. The manifest, the pinned VK text, the Poseidon params and the spec are inscribed
+         with the ord 0.29.2 wallet on regtest; the source archive is inscribed by the harness, because
+         that wallet refuses the `.xz` extension. The readers and wallets use the REAL manifest inscription
+         id and the artifacts re-extracted from the chain by F's own ord-envelope parser (reader/ordenv.py).
+         Every user has a separate Bitcoin Core wallet, so T15 can say which UTXOs link whom.
          mode self   : every record self-published;
          mode relayer: Bob's payments go through relayers; T14 = relayer down, then the same record is
                        republished by Bob himself, by a second relayer, by two relayers in the same block, and
                        again by Bob's wallet.
   t23  : restore from a pruned node (-prune=1 -fastprune, pruneblockchain). Expected: fails.
+  deploy : the deployment and T21 of `ext` alone, then F's reader starts from the chain-extracted artifacts.
+         It needs ord and tools/f-circuit, and none of the pbit binaries.
 
-Usage (from .; ports must be free; default rpc 18536, p2p 18546, ord 18526):
+Usage (from the repository root; ports must be free; default rpc 18536, p2p 18546, ord 18526):
   PBIT_BIN_DIR=<dir with pbit, pbit-ledger, pbit-relayer> python3 -m acceptance.scenario.run_extra ext --mode both
   PBIT_BIN_DIR=... python3 -m acceptance.scenario.run_extra t23
+  python3 -m acceptance.scenario.run_extra deploy
+The node, ord, the wallets and the relayers live under --workdir (default: a new temporary directory);
+only reports are written to results/extra/.
 """
 import argparse
 import hashlib
@@ -27,12 +33,13 @@ import sys
 import time
 import urllib.request
 
-from acceptance.reader import secp
-from acceptance.reader.ledger import Config, Ledger
-from acceptance.reader.main import sync_once
+from acceptance.reader import ordenv, record as rec, secp
+from acceptance.reader.bootstrap import bootstrap
 from acceptance.reader.rpc import RPC
 from acceptance.scenario import run_scenario as base
-from acceptance.tools import ordenv
+from acceptance.tests import run_live, run_t21
+from acceptance.tools import btc
+from acceptance.tools.chain import NodeChain
 
 ROOT = base.ROOT
 RES = os.path.join(ROOT, "acceptance", "results", "extra")
@@ -55,13 +62,16 @@ class Extra(base.Scenario):
         with socket.socket() as s:
             if s.connect_ex(("127.0.0.1", self.a.rpcport)) == 0:
                 raise Fail("port %d busy" % self.a.rpcport)
-        self.dir = os.path.join(RES, tag)
+        self.dir = os.path.join(self.work, tag)
         if os.path.exists(self.dir):
             shutil.rmtree(self.dir)
         os.makedirs(self.dir)
+        self.out = os.path.join(RES, tag)   # what stays in the repository: reports only
+        os.makedirs(self.out, exist_ok=True)
         self.datadir = os.path.join(self.dir, "regtest-node")
         env = dict(os.environ, RPCPORT=str(self.a.rpcport), P2PPORT=str(self.a.p2pport), DATADIR=self.datadir)
-        subprocess.run([os.path.join(ROOT, "infra", "regtest.sh"), "start", "extra-" + tag] + list(extra), env=env, check=True)
+        subprocess.run([os.path.join(ROOT, "infra", "regtest.sh"), "start", "extra-" + tag] + list(extra), env=env, check=True,
+                       stdout=subprocess.DEVNULL)
         self.rpc = RPC(self.a.rpcport, self.datadir)
         self.rpc.assert_regtest()
         self.cli("createwallet", "scenario")   # miner / faucet
@@ -131,22 +141,13 @@ class Extra(base.Scenario):
         super().stop()
 
     # ------------------------------------------------------------------ deployment
-    def deploy(self, use_ord, pk_override=None):
+    def deploy(self, use_ord):
         dep = os.path.join(self.dir, "deploy")
-        vk_id = self.sh([base.DEPLOY, base.SEED, dep]).strip()
-        self.vk_path, self.pk_path = os.path.join(dep, "vk.bin"), os.path.join(dep, "pk.bin")
-        if pk_override:   # pin whatever PK file is given (attack test): pk_sha256 = SHA256 of its bytes
-            shutil.copyfile(pk_override, self.pk_path)
-            open(os.path.join(dep, "pk_sha256.txt"), "w").write(hashlib.sha256(open(self.pk_path, "rb").read()).hexdigest())
-        self.params_path = base.PARAMS
-        spec_path = os.path.join(dep, "PBIT-v0.md")
-        shutil.copyfile(os.path.join(ROOT, "spec", "PBIT-v0.md"), spec_path)   # the exact bytes pinned below
-        params_copy = os.path.join(dep, "poseidon-bls12-381-v0.json")
-        shutil.copyfile(base.PARAMS, params_copy)
         ids = {}
         if use_ord:
+            self.write_deployment(dep, 0, {})   # the artifact files; the manifest is rewritten below with the real ids
             self.start_ord()
-            # `ord wallet create` prints the wallet mnemonic: discard it (charter: no seeds in logs)
+            # `ord wallet create` prints the wallet mnemonic: discard it (no seeds in logs)
             g = [ORD, "--chain", "regtest", "--bitcoin-rpc-url", "http://127.0.0.1:%d" % self.a.rpcport,
                  "--cookie-file", os.path.join(self.datadir, "regtest", ".cookie"), "--datadir", os.path.join(self.dir, "ord-data"),
                  "wallet", "--name", "ord", "--server-url", "http://127.0.0.1:%d" % self.a.ordport, "create"]
@@ -158,101 +159,76 @@ class Extra(base.Scenario):
             self.cli("sendtoaddress", addr, "2", wallet="scenario")
             self.mine(1)
             ids["vk"], _ = self.inscribe(self.vk_path)
-            ids["params"], _ = self.inscribe(params_copy)
-            ids["spec"], _ = self.inscribe(spec_path)
+            ids["params"], _ = self.inscribe(self.params_path)
+            ids["spec"], _ = self.inscribe(self.spec_path)
+            # ord 0.29.2 has no media type for .xz: the archive is inscribed by the harness as application/x-xz
+            source = run_t21.source_archive()
+            self.source_path = os.path.join(dep, "source.tar.xz")
+            with open(self.source_path, "wb") as f:
+                f.write(source)
+            inscriber = run_t21.Inscriber(NodeChain(RPC(self.a.rpcport, self.datadir, wallet="scenario")))
+            ids["source"] = inscriber.inscribe(run_t21.CONTENT_TYPES["source"], source)
+            ids["source_sha256"] = hashlib.sha256(source).hexdigest()
         act = int(self.cli("getblockcount")) + (2 if use_ord else 1)
-        manifest = {"activation_height": act, "anchor_window": 2016, "min_carrier_feerate": 1,
-                    "asset": {"decimals": 0, "issuer_xonly": secp.xonly(secp.point_mul(secp.G, base.ISSUER_K)).hex(),
-                              "name": "PBIT-TEST", "supply_cap": 21000000},
-                    "network": "regtest", "poseidon_params_sha256": hashlib.sha256(open(params_copy, "rb").read()).hexdigest(),
-                    "protocol": "PBIT", "spec_sha256": hashlib.sha256(open(spec_path, "rb").read()).hexdigest(), "version": 0,
-                    # spec 0.10 §9: every artifact reachable from the manifest (synthetic ids when ord is not used)
-                    "poseidon_params_inscription": ids.get("params", hashlib.sha256(b"F synthetic params").hexdigest() + "i0"),
-                    "spec_inscription": ids.get("spec", hashlib.sha256(b"F synthetic spec").hexdigest() + "i0"),
-                    "vks": [{"index": 0, "pk_sha256": open(os.path.join(dep, "pk_sha256.txt")).read().strip(),
-                             "system": "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1 (INSECURE single-party setup)",
-                             "vk_inscription": ids.get("vk", hashlib.sha256(b"F synthetic vk").hexdigest() + "i0"), "vk_sha256": vk_id}]}
-        text = json.dumps(manifest, sort_keys=True, separators=(",", ":"))
-        mpath = os.path.join(dep, "manifest.json")
-        open(mpath, "w").write(text)
+        self.write_deployment(dep, act, ids)
         if use_ord:
-            ids["manifest"], _ = self.inscribe(mpath)
+            ids["manifest"], _ = self.inscribe(self.manifest_path)
             t, i = ids["manifest"].split("i")
-            self.mid_hex = (bytes.fromhex(t)[::-1] + struct.pack("<I", int(i))).hex()
+            self.manifest_id = (bytes.fromhex(t)[::-1] + struct.pack("<I", int(i))).hex()
             assert int(self.cli("getblockcount")) + 1 == act
-            self.manifest_sha256 = hashlib.sha256(text.encode()).hexdigest()
-            self.t21(ids, {"vk": self.vk_path, "params": params_copy, "spec": spec_path, "manifest": mpath})
+            self.t21(ids)
         else:
-            self.mid_hex = (hashlib.sha256(text.encode()).digest() + struct.pack("<I", 0)).hex()
-            self.manifest_path = mpath
-            self.manifest_sha256 = hashlib.sha256(text.encode()).hexdigest()
-        self.manifest = json.loads(open(self.manifest_path).read())
+            self.manifest_id = (hashlib.sha256(self.manifest_text.encode()).digest() + struct.pack("<I", 0)).hex()
         self.ids = ids
-        self.deployments = {}
-        for w in list(USERS) + ["issuer"]:
-            p = os.path.join(dep, "deployment-%s.json" % w)
-            json.dump({"network": "regtest", "manifest_path": self.manifest_path, "manifest_id": self.mid_hex,
-                       "manifest_sha256": self.manifest_sha256, "vk_path": self.vk_path, "pk_path": self.pk_path, "rpc_url": "http://127.0.0.1:%d" % self.a.rpcport,
-                       "cookie_file": os.path.join(self.datadir, "regtest", ".cookie"), "core_wallet": "%s-btc" % w,
-                       "feerate_sat_vb": 2.0}, open(p, "w"), indent=1)
-            self.deployments[w] = p
+        self.deployments = {w: self.wallet_deployment(dep, "%s-btc" % w) for w in list(USERS) + ["issuer"]}
         self.deployment = self.deployments["alice"]
-        self.cur["deployment"] = {"manifest_sha256": hashlib.sha256(text.encode()).hexdigest(), "vk_id": vk_id,
-                                  "activation": act, "manifest_id_hex": self.mid_hex, "inscriptions": ids}
+        self.cur["deployment"] = {"manifest_sha256": self.manifest_sha256, "vk_id": self.vk_id, "activation": act,
+                                  "manifest_id_hex": self.manifest_id, "inscriptions": ids}
         self.mine(1 + CONF)
-        self.b_state = os.path.join(self.dir, "pbit-ledger.state")
+        self.L = self.B = None
 
-    def t21(self, ids, local):
-        """spec 0.10: starting from the manifest id and its SHA256 ALONE, reach VK, params and spec on the chain
-        (reader/bootstrap.py, F's own ord parser, node RPC only) and check every pin. Then cross-check each
-        artifact against the local file and ord's /content."""
-        from acceptance.reader.bootstrap import bootstrap
+    def t21(self, ids):
+        """Starting from the manifest id and its SHA256 ALONE, reach the pinned VK text, the parameters, the spec
+        and the source archive on the chain (reader/bootstrap.py, F's own ord parser, node RPC only) and check
+        every pin. Then compare each artifact with the local file and with ord's /content. What this does not
+        show: that the key encodes R_transfer (F URGENT 30). That needs the key rebuilt from the source archive:
+        `python3 -m acceptance.tests.run_t21 --rebuild-vk`."""
+        local = {"manifest": self.manifest_path, "vk": self.vk_path, "poseidon_params": self.params_path,
+                 "spec": self.spec_path, "source": self.source_path}
+        names = {"manifest": "manifest", "vk": "vk", "poseidon_params": "params", "spec": "spec", "source": "source"}
         out = {"inscriptions": ids, "checks": []}
         chain_dir = os.path.join(self.dir, "from-chain")
         os.makedirs(chain_dir)
-        m0, text0, vks0, params0, spec0, report = bootstrap(self.rpc, ids["manifest"], self.manifest_sha256)
+        art, report = bootstrap(self.rpc, ids["manifest"], self.manifest_sha256)
         out["bootstrap_from_manifest_id_only"] = report
-        self.step("T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
-                  all(r["ok"] for r in report) and len(report) == 4, json.dumps([(r["artifact"], r["bytes"]) for r in report]))
+        self.step("T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri, spec e sorgente, pin tutti ok",
+                  all(r["ok"] for r in report) and len(report) == 5, json.dumps([(r["artifact"], r["bytes"]) for r in report]))
         got = {}
-        for k, iid in ids.items():
+        for k, path in local.items():
+            iid = ids[names[k]]
             ct, body = ordenv.inscription_from_tx(self.rpc, iid)
             self.ord_synced()
             try:
-                via_ord = urllib.request.urlopen("http://127.0.0.1:%d/content/%s" % (self.a.ordport, iid), timeout=10).read()
+                via_ord = urllib.request.urlopen("http://127.0.0.1:%d/content/%s" % (self.a.ordport, iid), timeout=20).read()
             except Exception as e:
                 raise Fail("ord server /content/%s: %s" % (iid, e))
-            p = os.path.join(chain_dir, os.path.basename(local[k]))
-            open(p, "wb").write(body)
-            got[k] = p
-            same = body == open(local[k], "rb").read()
+            got[k] = os.path.join(chain_dir, os.path.basename(path))
+            with open(got[k], "wb") as f:
+                f.write(body)
+            same = body == run_live.read(path) == art[k]
             out["checks"].append({"artifact": k, "id": iid, "content_type": ct, "bytes": len(body),
                                   "sha256": hashlib.sha256(body).hexdigest(), "equals_local_file": same,
                                   "equals_ord_server_content": body == via_ord})
             self.step("T21 %s ricostruito dalla catena (%d B, %s)" % (k, len(body), ct), same and body == via_ord)
-        m = json.loads(open(got["manifest"]).read())
-        self.step("T21 pin vk_sha256 del manifest = SHA256 della VK inscritta",
-                  m["vks"][0]["vk_sha256"] == hashlib.sha256(open(got["vk"], "rb").read()).hexdigest())
-        self.step("T21 vk_inscription del manifest = id reale della VK", m["vks"][0]["vk_inscription"] == ids["vk"])
-        self.step("T21 pin poseidon_params_sha256 = SHA256 dei parametri inscritti",
-                  m["poseidon_params_sha256"] == hashlib.sha256(open(got["params"], "rb").read()).hexdigest())
-        self.step("T21 pin spec_sha256 = SHA256 della spec inscritta",
-                  m["spec_sha256"] == hashlib.sha256(open(got["spec"], "rb").read()).hexdigest())
-        self.step("T21 poseidon_params_inscription e spec_inscription del manifest = id reali",
-                  m["poseidon_params_inscription"] == ids["params"] and m["spec_inscription"] == ids["spec"])
-        out["manifest_fields_locating_artifacts"] = ["vks[%d].vk_inscription" % v["index"] for v in m["vks"]] + \
-            ["poseidon_params_inscription", "spec_inscription"]
-        out["not_on_chain"] = "proving key (off-chain artifact pinned by pk_sha256, spec 0.10 §9)"
-        json.dump(out, open(os.path.join(self.dir, "t21.json"), "w"), indent=1)
+        out["content_types_of_spec_7_3"] = {c["artifact"]: c["content_type"] == run_t21.CONTENT_TYPES[c["artifact"]] for c in out["checks"]}
+        out["not_shown_by_the_pins"] = "that the pinned key encodes R_transfer: rebuild it from the source archive (run_t21 --rebuild-vk)"
+        self.save("t21.json", out)
         # from here on wallets and readers use only the chain-extracted artifacts
-        self.manifest_path, self.vk_path, self.params_path = got["manifest"], got["vk"], got["params"]
+        self.manifest_path, self.vk_path, self.params_path = got["manifest"], got["vk"], got["poseidon_params"]
 
-    def py_ledger(self):
-        cfg = Config(self.manifest, self.mid_hex, {0: open(self.vk_path, "rb").read()}, params_file=self.params_path,
-                     manifest_sha256=self.manifest_sha256)
-        L = Ledger(cfg)
-        sync_once(L, self.rpc, open(os.devnull, "w"), open(os.devnull, "w"), max(0, cfg.activation - cfg.window))
-        return L
+    def save(self, name, data):
+        with open(os.path.join(self.out, name), "w") as f:
+            json.dump(data, f, indent=1)
 
     def init_wallets(self):
         self.homes = {w: os.path.join(self.dir, "home-" + w) for w in USERS}
@@ -314,7 +290,7 @@ class Extra(base.Scenario):
                 self.cancel_test(a)
             else:
                 self.t14(a)
-            json.dump(self.carriers, open(os.path.join(self.dir, "carriers.json"), "w"), indent=1)
+            self.save("carriers.json", self.carriers)
             self.t15(mode)
             self.cur["result"] = "ok"
         except Exception as e:  # Fail or unexpected: record it, never leave the node running
@@ -324,12 +300,7 @@ class Extra(base.Scenario):
             self.stop()
 
     def relayer(self, name, wallet, extra=()):
-        st = os.path.join(self.dir, name + "-state")
-        self.sh([base.RELAYER, "init", "--state", st, "--rpc-url", "http://127.0.0.1:%d" % self.a.rpcport,
-                 "--cookie", os.path.join(self.datadir, "regtest", ".cookie"), "--wallet", wallet,
-                 "--manifest", self.manifest_path, "--manifest-id", self.mid_hex, "--vk", self.vk_path, "--min-fee", "0"]
-                + self.manifest_sha_arg() + list(extra))
-        return st
+        return self.relayer_init(os.path.join(self.dir, name + "-state"), wallet, extra)
 
     def bob_payment(self, amount, raddr, tag):
         self.pbit("bob", "sync")
@@ -417,7 +388,7 @@ class Extra(base.Scenario):
         self.step("pagamento tramite relayer 2: 63/16/21", b == (63, 16, 21), str(b))
         self.readers_agree("dopo il pagamento tramite relayer 2")
         t14.append({"case": "h: accept_unpaid come lavoro gratuito", "result": self.unpaid_spam(r2)})
-        json.dump(t14, open(os.path.join(self.dir, "t14.json"), "w"), indent=1)
+        self.save("t14.json", t14)
 
     def wallet_republish(self, label, expect, pid=None):
         """The wallet keeps a payment in its outbox until FINAL_CONFIRMATIONS; can it publish it twice?"""
@@ -544,15 +515,12 @@ class Extra(base.Scenario):
         bal = self.pbit("bob", "balance")
         res["bob_balance_after_cancel"] = bal.strip().splitlines()[:4]
         # the record bytes are in the reveal witness the third party saw: it publishes them in its own envelope
-        from acceptance.reader import record as rec
-        from acceptance.tools import btc
         tx = json.loads(self.cli("decoderawtransaction", seen))
         payload = rec.parse_envelope(bytes.fromhex(tx["vin"][0]["txinwitness"][-2]))
-        third = btc.Publisher(RPC(self.a.rpcport, self.datadir, wallet="scenario"),
-                              int.from_bytes(hashlib.sha256(b"F third party").digest(), "big") % secp.N)
-        c = third.commit(payload)
-        hexr, txid, _, _ = third.reveal(c, feerate=2.0)
-        third.rpc.call("sendrawtransaction", hexr)
+        chain = NodeChain(RPC(self.a.rpcport, self.datadir, wallet="scenario"))
+        third = btc.Publisher(chain, int.from_bytes(hashlib.sha256(b"F third party").digest(), "big") % secp.N)
+        hexr, txid, _, _ = third.reveal(third.commit(payload), feerate=2.0)
+        chain.rpc.call("sendrawtransaction", hexr)
         self.mine(CONF)
         L = self.mark("cancel: un terzo ripubblica il record annullato")
         got = [x[4] for x in L.log if x[1] == txid]
@@ -561,7 +529,7 @@ class Extra(base.Scenario):
         self.step("il pagamento annullato viene eseguito da un terzo che ha visto la reveal (63/20/17)",
                   got == ["ACCEPTED"] and b == (63, 20, 17), "esiti %s saldi %s" % (got, b))
         self.readers_agree("dopo la ripubblicazione del terzo")
-        json.dump(res, open(os.path.join(self.dir, "cancel.json"), "w"), indent=1)
+        self.save("cancel.json", res)
 
     # ------------------------------------------------------------------ T15
     def owner(self, spk_hex, addr):
@@ -611,7 +579,7 @@ class Extra(base.Scenario):
             back = sorted({o["owner"] for o in r["commit_outputs"] + r["reveal_outputs"]} - {"nobody-in-test"})
             summary.append({"step": r["step"], "results": r["results"], "funded_by": payers, "outputs_back_to": back})
         out = {"mode": mode, "rows": rows, "observer_links": links, "summary": summary}
-        json.dump(out, open(os.path.join(self.dir, "t15.json"), "w"), indent=1)
+        self.save("t15.json", out)
         self.cur["t15_summary"] = summary
         self.cur["t15_links"] = links
         self.step("T15 analisi delle portanti (%d portanti, %d collegamenti)" % (len(rows), len(links)), True)
@@ -679,16 +647,12 @@ class Extra(base.Scenario):
             sy = subprocess.run([base.PBIT, "--home", self.homes["bob"], "sync"], capture_output=True, text=True)
             sb = subprocess.run([base.PBIT, "--home", self.homes["bob"], "balance"], capture_output=True, text=True)
             # (3) B's ledger from scratch
-            st = os.path.join(self.dir, "b-fresh.state")
-            bl = subprocess.run([base.LEDGER, "sync", "--rpc-url", "http://127.0.0.1:%d" % self.a.rpcport, "--cookie",
-                                 os.path.join(self.datadir, "regtest", ".cookie"), "--state", st, "--manifest-sha256", self.manifest_sha256,
-                                 "--manifest", self.manifest_path,
-                                 "--manifest-id", self.mid_hex, "--vk", self.vk_path], capture_output=True, text=True)
-            # (4) F's reader from scratch (spec 0.7 §8.5.7: must halt, not skip)
+            bl = subprocess.run(self.b_ledger(os.path.join(self.dir, "b-fresh.state")).sync_args(), capture_output=True, text=True)
+            # (4) F's reader from scratch (spec §8.5.7: must halt, not skip)
             fr = subprocess.run([sys.executable, "-m", "acceptance.reader.main", "sync", "--rpcport", str(self.a.rpcport),
                                  "--datadir", self.datadir, "--manifest", self.manifest_path, "--manifest-sha256", self.manifest_sha256,
-                                 "--manifest-id", self.mid_hex, "--vk", "0=" + self.vk_path, "--params", self.params_path,
-                                 "--digests", os.path.join(self.dir, "f-fresh-digests.txt")],
+                                 "--manifest-id", self.manifest_id, "--vk", self.vk_path, "--params", self.params_path,
+                                 "--digests", os.path.join(self.out, "f-fresh-digests.txt")],
                                 capture_output=True, text=True, cwd=ROOT)
             res = {"birth": self.birth, "activation": act, "tip_before_fill": tip0, "tip": tip1, "pruneblockchain_returned": ph,
                    "pruneheight": pruned_h, "record_heights": rec_heights, "envelope_leaf_bytes_with_records": rec_bytes,
@@ -702,7 +666,7 @@ class Extra(base.Scenario):
                    "bob_balance_after_restore": {"rc": sb.returncode, "out": (sb.stdout + sb.stderr).strip()[-400:]},
                    "b_ledger_fresh": {"rc": bl.returncode, "out": (bl.stdout + bl.stderr).strip()[-600:]},
                    "f_reader_fresh": {"rc": fr.returncode, "out": (fr.stdout + fr.stderr).strip()[-600:]}}
-            json.dump(res, open(os.path.join(self.dir, "t23.json"), "w"), indent=1)
+            self.save("t23.json", res)
             self.cur["t23"] = res
             self.step("T23 cliente già sincronizzato continua (Alice 63)", ok_alice == 63, str(ok_alice))
             self.step("T23 ripristino di Bob dal nodo pruned fallisce (atteso)",
@@ -717,52 +681,16 @@ class Extra(base.Scenario):
         finally:
             self.stop()
 
-    # ------------------------------------------------------------------ subverted proving key (live)
-    def pkevil(self):
-        """A deployment whose pinned PK is tools/f-attack-w3's evil PK (same VK as f-deploy seed 46): the
-        wallet loads it (pin over the file bytes and VK id both match), proves, and self-publishes."""
-        self.cur = {"mode": "pkevil", "variant": self.a.variant, "steps": []}
-        self.status["runs"]["pkevil"] = self.cur
+    def deploy_only(self):
+        self.cur = {"mode": "deploy", "steps": []}
+        self.status["runs"]["deploy"] = self.cur
         try:
-            self.start_node("pkevil-" + self.a.variant)
-            for w in list(USERS) + ["issuer"]:
-                self.btc_wallet(w + "-btc")
+            self.start_node("deploy")
             self.mine(1)
-            evil_dir = os.path.join(self.dir, "evil")
-            rep = json.loads(self.sh([os.path.join(ROOT, "acceptance", "tools", "target", "release", "f-attack-w3"), evil_dir, "--keep"]).strip().splitlines()[-1])
-            self.cur["attack_tool"] = rep
-            base.SEED  # f-deploy seed 46: the VK pinned below equals the evil PK's embedded VK
-            # variant a: delta_g1 = 0 + fingerprint wire (wave 3 attack); c: a_query[v_pub_in] shifted (passes
-            # pk_load_verified, breaks MINT proofs). "w3" = the wave-3 file pk-evil.bin (same as a).
-            name = {"w3": "pk-evil.bin"}.get(self.a.variant, "pk-evil-%s.bin" % self.a.variant)
-            self.deploy(use_ord=False, pk_override=os.path.join(evil_dir, name))
-            self.init_wallets()
-            issuer_home = os.path.join(self.dir, "home-issuer")
-            self.sh([base.PBIT, "--home", issuer_home, "init", "--deployment", self.deployments["issuer"], "--birth", str(self.birth)])
-            self.sh([base.PBIT, "--home", issuer_home, "sync"])
-            outs = []
-            for v in ("100", "50"):
-                r = subprocess.run([base.PBIT, "--home", issuer_home, "mint", "--issuer-key", "%064x" % base.ISSUER_K,
-                                    "--to", self.addr["alice"], v], capture_output=True, text=True)
-                outs.append({"rc": r.returncode, "out": (r.stdout + r.stderr).strip()[-300:]})
-                self.mine(1)
-            self.mine(CONF)
+            self.deploy(use_ord=True)
             L = self.py_ledger()
-            recs = []
-            for h, txid, ii, ri, res in L.log:
-                tx = self.rpc.call("getrawtransaction", txid, True)
-                from acceptance.reader import record as rec
-                payload = rec.parse_envelope(bytes.fromhex(tx["vin"][ii]["txinwitness"][-2]))
-                raw = rec.decode_payload(payload)[ri]
-                recs.append({"height": h, "txid": txid, "result": res, "proof_A": raw[471:471 + 48].hex()})
-            self.cur["wallet_mint_outputs"] = outs
-            self.cur["records_on_chain"] = recs
-            self.finding("PK sovvertito: il wallet di C non pubblica prove che non verificano",
-                         not any(r["result"].startswith("V7") for r in recs), json.dumps([(r["result"], r["proof_A"][:16]) for r in recs]))
-            same = len(recs) >= 2 and len({r["proof_A"] for r in recs}) == 1
-            self.finding("PK sovvertito: nessuna impronta del wallet nelle prove pubblicate", not same,
-                         "A identico nei %d record dello stesso wallet: %s" % (len(recs), same))
-            self.readers_agree("PK sovvertito")
+            self.step("il lettore F parte dagli artefatti letti dalla catena", len(L.digests) == 1 + CONF,
+                      "digest a %d altezze" % len(L.digests))
             self.cur["result"] = "ok"
         except Exception as e:
             self.cur["result"] = "FALLITO"
@@ -771,33 +699,35 @@ class Extra(base.Scenario):
             self.stop()
 
     def main(self):
-        missing = [p for p in (base.PBIT, base.RELAYER, base.LEDGER, base.DEPLOY, base.PARAMS, ORD) if not os.path.exists(p)]
+        binaries = () if self.a.cmd == "deploy" else (base.PBIT, base.RELAYER, base.LEDGER)
+        missing = [os.path.basename(p) for p in binaries + (base.F_CIRCUIT, base.PARAMS, ORD) if not os.path.exists(p)]
         if missing:
             print("NON ESEGUITO: mancano", missing)
             sys.exit(2)
-        self.status["binaries"] = {p: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(p)))
-                                   for p in (base.PBIT, base.RELAYER, base.LEDGER)}
+        self.status["binaries"] = {os.path.basename(p): time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(p)))
+                                   for p in binaries}
         if self.a.cmd == "t23":
             self.t23()
-        elif self.a.cmd == "pkevil":
-            self.pkevil()
+        elif self.a.cmd == "deploy":
+            self.deploy_only()
         else:
             for m in (["self", "relayer"] if self.a.mode == "both" else [self.a.mode]):
                 self.ext(m)
-                json.dump(self.status["runs"][m], open(os.path.join(RES, "status-ext-%s.json" % m), "w"), indent=1)
+                with open(os.path.join(RES, "status-ext-%s.json" % m), "w") as f:
+                    json.dump(self.status["runs"][m], f, indent=1)
         ok = all(r.get("result") == "ok" for r in self.status["runs"].values())
         self.status["result"] = "ESEGUITO" if ok else "FALLITO"
-        tag = self.a.cmd + ("-" + self.a.variant if self.a.cmd == "pkevil" else "")
-        json.dump(self.status, open(os.path.join(RES, "status-%s.json" % tag), "w"), indent=1)
+        with open(os.path.join(RES, "status-%s.json" % self.a.cmd), "w") as f:
+            json.dump(self.status, f, indent=1)
         sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["ext", "t23", "pkevil"])
+    ap.add_argument("cmd", choices=["ext", "t23", "deploy"])
     ap.add_argument("--rpcport", type=int, default=18536)
     ap.add_argument("--p2pport", type=int, default=18546)
     ap.add_argument("--ordport", type=int, default=18526)
     ap.add_argument("--mode", choices=["both", "self", "relayer"], default="both")
-    ap.add_argument("--variant", choices=["w3", "a", "c"], default="c", help="pkevil: which subverted PK")
+    ap.add_argument("--workdir", default=None, help="directory for the node, ord, the wallets and the relayers (default: a new temporary one)")
     Extra(ap.parse_args()).main()

@@ -1,4 +1,4 @@
-"""Independent regeneration of the Poseidon parameters (spec PBIT-v0 §2.1, open obligation §1.2 / §11.2).
+"""Independent regeneration of the Poseidon parameters (spec PBIT-v0 §2.1, §11.2).
 
 Written from the reference script of the Poseidon authors (generate_params_poseidon.sage, archived in
 acceptance/params/ with its SHA256), NOT from the Rust code. Python 3.9 stdlib only.
@@ -6,23 +6,20 @@ acceptance/params/ with its SHA256), NOT from the Rust code. Python 3.9 stdlib o
 Contents:
   * GrainLFSR             - the 80-bit Grain self-shrinking generator of the reference script;
   * round_constants       - (R_F + R_P) * t constants, rejection sampling of n-bit MSB-first integers;
-  * mds_first_candidate   - the first Cauchy matrix drawn from the LFSR (what ark-crypto-primitives
-                            find_poseidon_ark_and_mds(.., skip_matrices=0) returns, per spec §2.1);
+  * mds_first_candidate   - the first Cauchy matrix drawn from the LFSR;
   * mds_reference         - the reference procedure: redraw until distinct x/y, x_i + y_j != 0 and
                             algorithms 1-3 (infinitely-long subspace trails) all pass;
   * algorithm_1/2/3       - the three MDS security tests of the reference script, over F_p;
   * round_numbers         - the reference round-number search (with the eprint 2023/537 addition and
                             the security margin), to compare with the R_F/R_P fixed by the spec;
-  * p128pow5t3_pallas     - the instance of spec DRAFT 0.12 (Δ12): width 3 over the Pallas base field,
+  * p128pow5t3_pallas     - the instance of the spec (§2.1): width 3 over the Pallas base field,
                             the constants of Zcash Orchard and of halo2_poseidon 0.2.1.
 
-Every function takes the field modulus `p`; the default is the BLS12-381 scalar field of the drafts
-up to 0.11.
+Every function takes the field modulus `p`; the default is the field F of the spec.
 """
 import math
 
-from .field import R
-from .pasta import P as PALLAS_P
+from .pasta import P
 
 # --------------------------------------------------------------------------- Grain LFSR
 
@@ -59,7 +56,7 @@ class GrainLFSR:
         return v
 
 
-def round_constants(lfsr: GrainLFSR, n: int, t: int, r_f: int, r_p: int, p: int = R):
+def round_constants(lfsr: GrainLFSR, n: int, t: int, r_f: int, r_p: int, p: int = P):
     out = []
     for _ in range((r_f + r_p) * t):
         x = lfsr.random_bits(n)
@@ -69,11 +66,11 @@ def round_constants(lfsr: GrainLFSR, n: int, t: int, r_f: int, r_p: int, p: int 
     return out
 
 
-def _cauchy(xs, ys, p=R):
+def _cauchy(xs, ys, p=P):
     return [[pow((xi + yj) % p, p - 2, p) for yj in ys] for xi in xs]
 
 
-def mds_first_candidate(lfsr: GrainLFSR, n: int, t: int, p: int = R):
+def mds_first_candidate(lfsr: GrainLFSR, n: int, t: int, p: int = P):
     """First 2t draws reduced mod p, xs = first t, ys = next t, M[i][j] = 1/(x_i + y_j). No checks."""
     vals = [lfsr.random_bits(n) % p for _ in range(2 * t)]
     xs, ys = vals[:t], vals[t:]
@@ -86,7 +83,7 @@ def mds_first_candidate(lfsr: GrainLFSR, n: int, t: int, p: int = R):
     return _cauchy(xs, ys, p), xs, ys, checks
 
 
-def mds_reference(lfsr: GrainLFSR, n: int, t: int, p: int = R, max_tries: int = 50):
+def mds_reference(lfsr: GrainLFSR, n: int, t: int, p: int = P, max_tries: int = 50):
     """Reference generate_matrix(): redraw until create_mds_p accepts AND algorithms 1-3 pass.
     Returns (matrix, number_of_candidates_drawn, results_of_the_accepted_one)."""
     tries = 0
@@ -109,16 +106,16 @@ def mds_reference(lfsr: GrainLFSR, n: int, t: int, p: int = R, max_tries: int = 
 # --------------------------------------------------------------------------- linear algebra over F_p
 
 
-def mat_mul(a, b, p=R):
+def mat_mul(a, b, p=P):
     n, k, m = len(a), len(b), len(b[0])
     return [[sum(a[i][l] * b[l][j] for l in range(k)) % p for j in range(m)] for i in range(n)]
 
 
-def mat_vec(a, v, p=R):
+def mat_vec(a, v, p=P):
     return [sum(a[i][j] * v[j] for j in range(len(v))) % p for i in range(len(a))]
 
 
-def mat_pow(a, e, p=R):
+def mat_pow(a, e, p=P):
     n = len(a)
     res = [[1 if i == j else 0 for j in range(n)] for i in range(n)]
     base = [row[:] for row in a]
@@ -130,7 +127,7 @@ def mat_pow(a, e, p=R):
     return res
 
 
-def rref(rows, p=R):
+def rref(rows, p=P):
     """Reduced row echelon form; returns (rows, pivot_columns)."""
     m = [list(r) for r in rows if any(x % p for x in r)]
     m = [[x % p for x in r] for r in m]
@@ -157,7 +154,7 @@ def rref(rows, p=R):
     return m[:r], piv
 
 
-def right_kernel(a, ncols, p=R):
+def right_kernel(a, ncols, p=P):
     """Basis of {v : a v = 0}."""
     rows, piv = rref(a, p) if a else ([], [])
     free = [c for c in range(ncols) if c not in piv]
@@ -174,7 +171,7 @@ def right_kernel(a, ncols, p=R):
 class Subspace:
     """Subspace of F_p^t stored as an RREF basis (rows)."""
 
-    def __init__(self, vectors, t, p=R):
+    def __init__(self, vectors, t, p=P):
         self.t, self.p = t, p
         self.basis, _ = rref([list(v) for v in vectors], p) if vectors else ([], [])
 
@@ -216,7 +213,7 @@ def p_trim(a):
     return a
 
 
-def p_mod(a, m, p=R):
+def p_mod(a, m, p=P):
     a = p_trim([x % p for x in a])
     m = p_trim([x % p for x in m])
     inv_lead = pow(m[-1], p - 2, p)
@@ -229,7 +226,7 @@ def p_mod(a, m, p=R):
     return a
 
 
-def p_mul(a, b, p=R):
+def p_mul(a, b, p=P):
     if not a or not b:
         return []
     out = [0] * (len(a) + len(b) - 1)
@@ -239,12 +236,12 @@ def p_mul(a, b, p=R):
     return p_trim(out)
 
 
-def p_sub(a, b, p=R):
+def p_sub(a, b, p=P):
     n = max(len(a), len(b))
     return p_trim([((a[i] if i < len(a) else 0) - (b[i] if i < len(b) else 0)) % p for i in range(n)])
 
 
-def p_powmod(base, e, m, p=R):
+def p_powmod(base, e, m, p=P):
     res = [1]
     base = p_mod(base, m, p)
     while e:
@@ -255,7 +252,7 @@ def p_powmod(base, e, m, p=R):
     return res
 
 
-def p_gcd(a, b, p=R):
+def p_gcd(a, b, p=P):
     a, b = p_trim(list(a)), p_trim(list(b))
     while b:
         a, b = b, p_mod(a, b, p)
@@ -265,7 +262,7 @@ def p_gcd(a, b, p=R):
     return a
 
 
-def char_poly(a, p=R):
+def char_poly(a, p=P):
     """Faddeev-LeVerrier (p > n). Returns monic coefficients low -> high."""
     n = len(a)
     c = [0] * (n + 1)
@@ -281,7 +278,7 @@ def char_poly(a, p=R):
     return c
 
 
-def roots_in_field(f, p=R):
+def roots_in_field(f, p=P):
     """All roots in F_p of a polynomial (distinct roots), via gcd with x^p - x and equal-degree splitting."""
     f = p_trim([x % p for x in f])
     if len(f) <= 1:
@@ -311,7 +308,7 @@ def roots_in_field(f, p=R):
     return sorted(set(out))
 
 
-def _p_div_exact(a, b, p=R):
+def _p_div_exact(a, b, p=P):
     a = list(a)
     out = [0] * (len(a) - len(b) + 1)
     iv = pow(b[-1], p - 2, p)
@@ -325,7 +322,7 @@ def _p_div_exact(a, b, p=R):
     return p_trim(out)
 
 
-def is_irreducible(f, p=R):
+def is_irreducible(f, p=P):
     """Rabin test for a monic polynomial of small degree."""
     f = p_trim([x % p for x in f])
     d = len(f) - 1
@@ -347,7 +344,7 @@ def is_irreducible(f, p=R):
 # --------------------------------------------------------------------------- reference algorithms 1-3 (s = 1)
 
 
-def _generate_vectorspace(round_num, m_round, t, p=R):
+def _generate_vectorspace(round_num, m_round, t, p=P):
     s = 1
     if round_num == 0:
         return Subspace([unit(i, t) for i in range(t)], t, p)
@@ -358,7 +355,7 @@ def _generate_vectorspace(round_num, m_round, t, p=R):
     return Subspace([[0] * s + v for v in ker], t, p)
 
 
-def algorithm_1(m, t, p=R):
+def algorithm_1(m, t, p=P):
     s = 1
     r = (t - s) // s
     m_round = [mat_pow(m, j + 1, p) for j in range(t + 1)]
@@ -382,7 +379,7 @@ def algorithm_1(m, t, p=R):
     return (True, 0)
 
 
-def algorithm_2(m, t, p=R):
+def algorithm_2(m, t, p=P):
     # s = 1, I = {0}: the Krylov space of e_0 under M must reach dimension t
     IS = Subspace([unit(0, t)], t, p)
     v = unit(0, t)
@@ -396,14 +393,14 @@ def algorithm_2(m, t, p=R):
             return (False, IS.dim)
 
 
-def algorithm_3(m, t, p=R):
+def algorithm_3(m, t, p=P):
     for r in range(2, 4 * t + 1):
         if not algorithm_2(mat_pow(m, r, p), t, p)[0]:
             return (False, r)
     return (True, None)
 
 
-def minimal_poly_irreducible_up_to(m, t, l, p=R):
+def minimal_poly_irreducible_up_to(m, t, l, p=P):
     """Extra check (not in the reference script): char poly of M^i irreducible (hence = minimal poly,
     maximal degree) for i = 1..l. Reported, not used for acceptance."""
     out = []
@@ -433,7 +430,7 @@ def _sat_inequiv_alpha(p_bits, field_size, t, r_f, r_p, alpha, m_sec):
     return (r_f >= r_f_max) and (cost_gb4 >= m_sec)
 
 
-def round_numbers(t, p=R, field_size=255, alpha=5, m_sec=128, security_margin=True):
+def round_numbers(t, p=P, field_size=255, alpha=5, m_sec=128, security_margin=True):
     """find_FD_round_numbers with the S-box cost function; replicates the reference loop literally
     (including the in-loop update of R_P_t when the security margin is applied)."""
     p_bits = math.log2(p)
@@ -459,8 +456,8 @@ def p128pow5t3_pallas():
     by rejection sampling, then the first Cauchy matrix from six draws reduced mod p."""
     t, r_f, r_p, n = 3, 8, 56, 255
     lfsr = GrainLFSR(field=1, sbox=0, n=n, t=t, r_f=r_f, r_p=r_p)
-    flat = round_constants(lfsr, n, t, r_f, r_p, PALLAS_P)
-    mds, xs, ys, checks = mds_first_candidate(lfsr, n, t, PALLAS_P)
+    flat = round_constants(lfsr, n, t, r_f, r_p, P)
+    mds, xs, ys, checks = mds_first_candidate(lfsr, n, t, P)
     if mds is None or not checks["distinct"]:
         raise ArithmeticError("the first MDS candidate is not a Cauchy matrix")
     return [flat[i * t:(i + 1) * t] for i in range(r_f + r_p)], mds

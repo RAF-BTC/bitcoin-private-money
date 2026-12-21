@@ -1,8 +1,12 @@
-"""T19 microbenchmark: CPU time of D's pbit_circuit::verify (one proof) and batch_verify (n proofs) on
-invalid proofs made of valid curve points (tools/f-spam-bench). CPU = user + sys of the child process
-(/usr/bin/time -l), minus the same run in mode "gen" (input generation only). Single thread.
-The load average is sampled every second during the whole run.
-Usage (from the repo root): python3 -m acceptance.tests.t19_cpubench <vk.bin> [--reps 5]
+"""T19 microbenchmark: CPU time of D's pbit_circuit::verify on invalid proofs (tools/f-circuit bench).
+
+The input is a valid proof (D's vector tx1) checked against statements that differ in `ext_hash`:
+every check decodes all points and scalars and fails only at the final equation, which is the
+most a spammer can make a verifier pay per record. CPU = user + sys of the child process
+(/usr/bin/time -l), minus the same run in mode "gen" (start-up, key derivation, no verification).
+`pbit_circuit::verify` runs on one thread. The load average is sampled during the whole run.
+
+Usage (from the repository root): python3 -m acceptance.tests.t19_cpubench [--reps 5] [--tag X]
 """
 import argparse
 import json
@@ -10,56 +14,67 @@ import os
 import re
 import statistics
 import subprocess
+import tempfile
 import threading
 import time
 
+from acceptance.tools.wallet import F_CIRCUIT
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-BENCH = os.path.join(ROOT, "acceptance", "tools", "target", "release", "f-spam-bench")
 OUT = os.path.join(ROOT, "acceptance", "results", "T19")
+# vB of carrier per record, measured by A on regtest (spec §7.2): alone in its envelope, and as one more record of a batch.
+VB_PER_RECORD = {"one_record_per_carrier": 1286, "further_record_in_an_envelope": 1181.53}
 
 
-def cpu(vk, mode, k, threads="1"):
-    env = dict(os.environ, RAYON_NUM_THREADS=threads)
-    r = subprocess.run(["/usr/bin/time", "-l", BENCH, vk, "mode=" + mode, str(k)], capture_output=True, text=True, env=env)
+def cpu(mode, n, path):
+    r = subprocess.run(["/usr/bin/time", "-l", F_CIRCUIT, "bench", mode, str(n), path], capture_output=True, text=True)
     m = re.search(r"([\d.]+) real\s+([\d.]+) user\s+([\d.]+) sys", r.stderr)
-    return float(m.group(2)) + float(m.group(3)), float(m.group(1))
+    if r.returncode != 0 or not m:
+        raise RuntimeError(r.stderr[-500:])
+    return float(m.group(2)) + float(m.group(3)), float(m.group(1)), json.loads(r.stdout)["rejected"]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("vk")
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
+    with open(os.path.join(ROOT, "vectors", "halo2", "proofs.json")) as f:
+        case = next(c for c in json.load(f)["cases"] if c["name"] == "tx1_valid")
     samples, stop = [], threading.Event()
 
     def sampler():
         while not stop.is_set():
-            samples.append((round(time.time(), 1), os.getloadavg()[0]))
+            samples.append(os.getloadavg()[0])
             time.sleep(1.0)
+    out = {"load_before": os.getloadavg(), "ncpu": os.cpu_count(), "vB_per_record": VB_PER_RECORD, "rows": []}
     th = threading.Thread(target=sampler, daemon=True)
-    out = {"load_before": os.getloadavg(), "ncpu": os.cpu_count(), "rows": []}
     th.start()
-    for k in (1, 16, 128, 512):
-        row = {"k": k, "threads": 1}
-        for mode in ("gen", "ind", "bat", "bat1"):
-            runs = [cpu(a.vk, mode, k) for _ in range(a.reps)]
-            row[mode + "_cpu_s"] = sorted(x[0] for x in runs)
-            row[mode + "_wall_s"] = sorted(x[1] for x in runs)
-        g = statistics.median(row["gen_cpu_s"])
-        row["individual_cpu_us_per_proof"] = round((statistics.median(row["ind_cpu_s"]) - g) * 1e6 / k, 1)
-        row["batch_cpu_us_per_proof"] = round((statistics.median(row["bat_cpu_s"]) - g) * 1e6 / k, 1)
-        row["batch_of_one_cpu_us_per_proof"] = round((statistics.median(row["bat1_cpu_s"]) - g) * 1e6 / k, 1)
-        row["load_1min_now"] = os.getloadavg()[0]
-        print(json.dumps({x: row[x] for x in ("k", "individual_cpu_us_per_proof", "batch_cpu_us_per_proof", "batch_of_one_cpu_us_per_proof", "load_1min_now")}), flush=True)
-        out["rows"].append(row)
-    stop.set()
-    th.join()
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+        f.write("\n".join([case["proof_hex"]] + case["public_le"]) + "\n")
+        f.flush()
+        try:
+            for n in (16, 128, 512):
+                row = {"n": n}
+                for mode in ("gen", "verify"):
+                    runs = [cpu(mode, n, f.name) for _ in range(a.reps)]
+                    row[mode + "_cpu_s"] = sorted(x[0] for x in runs)
+                    row[mode + "_wall_s"] = sorted(x[1] for x in runs)
+                    row[mode + "_rejected"] = runs[0][2]
+                per = (statistics.median(row["verify_cpu_s"]) - statistics.median(row["gen_cpu_s"])) * 1e6 / n
+                row["cpu_us_per_proof"] = round(per, 1)
+                row["cpu_us_per_vB"] = {k: round(per / v, 2) for k, v in VB_PER_RECORD.items()}
+                row["load_1min_now"] = os.getloadavg()[0]
+                print(json.dumps({k: row[k] for k in ("n", "verify_rejected", "cpu_us_per_proof", "cpu_us_per_vB", "load_1min_now")}), flush=True)
+                out["rows"].append(row)
+        finally:
+            stop.set()
+            th.join()
     out["load_after"] = os.getloadavg()
-    out["load_1min_during"] = {"min": min(s[1] for s in samples), "max": max(s[1] for s in samples),
-                               "median": statistics.median(s[1] for s in samples), "n": len(samples)}
+    out["load_1min_during"] = {"min": min(samples), "max": max(samples), "median": statistics.median(samples), "n": len(samples)}
     os.makedirs(OUT, exist_ok=True)
-    json.dump(out, open(os.path.join(OUT, "bench-rust-cpu%s.json" % a.tag), "w"), indent=1)
+    with open(os.path.join(OUT, "bench-halo2-cpu%s.json" % a.tag), "w") as f:
+        json.dump(out, f, indent=1)
     print(json.dumps({"load_before": out["load_before"], "during": out["load_1min_during"], "after": out["load_after"]}))
 
 

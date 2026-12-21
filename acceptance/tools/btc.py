@@ -1,12 +1,14 @@
 """Test-only Bitcoin helpers for F acceptance (regtest): bech32m, taproot script-path commit/reveal with
 a PBIT envelope, BIP341 sighash. Written from BIP341/BIP350; validated against the BIP341 test vectors
 (tests/test_unit.py). Python 3.9 stdlib only. Keys are ephemeral test keys.
+
+Funding and mining go through a chain object (tools/chain.py): a regtest node or an in-memory chain.
 """
 import hashlib
 import struct
 
 from acceptance.reader import secp
-from acceptance.reader.record import build_envelope_script, write_varint
+from acceptance.reader.record import build_envelope_script, read_varint, write_varint
 
 NUMS_X = 0x50929B74C1A04954B78B4B6035E97A5E078A5A0F28EC96D547BFEE9ACE803AC0
 
@@ -94,6 +96,44 @@ def txid_of(raw_nowit: bytes) -> str:
     return hashlib.sha256(hashlib.sha256(raw_nowit).digest()).digest()[::-1].hex()
 
 
+def parse_tx(raw: bytes) -> dict:
+    """Decode a serialized transaction (with or without witness)."""
+    version = struct.unpack_from("<i", raw, 0)[0]
+    off = 4
+    segwit = raw[4:6] == b"\x00\x01"
+    if segwit:
+        off = 6
+    n, off = read_varint(raw, off)
+    vins = []
+    for _ in range(n):
+        txid = raw[off:off + 32][::-1].hex()
+        vout = struct.unpack_from("<I", raw, off + 32)[0]
+        sl, off = read_varint(raw, off + 36)
+        vins.append((txid, vout, struct.unpack_from("<I", raw, off + sl)[0]))
+        off += sl + 4
+    n, off = read_varint(raw, off)
+    vouts = []
+    for _ in range(n):
+        value = struct.unpack_from("<q", raw, off)[0]
+        sl, off = read_varint(raw, off + 8)
+        vouts.append((value, raw[off:off + sl]))
+        off += sl
+    witnesses = []
+    if segwit:
+        for _ in vins:
+            items, off = read_varint(raw, off)
+            w = []
+            for _ in range(items):
+                ln, off = read_varint(raw, off)
+                w.append(raw[off:off + ln])
+                off += ln
+            witnesses.append(w)
+    locktime = struct.unpack_from("<I", raw, off)[0]
+    stripped = ser_tx(version, vins, vouts, locktime)
+    return {"version": version, "vins": vins, "vouts": vouts, "locktime": locktime, "witnesses": witnesses,
+            "txid": txid_of(stripped), "weight": 3 * len(stripped) + len(raw)}
+
+
 def sighash_taproot(version, vins, vouts, locktime, spent, idx, hash_type=0, leaf=None, annex=None):
     """BIP341 signature message; spent = [(value_sat, spk)] for every input; leaf = tapscript (ext_flag 1)."""
     sha = lambda b: hashlib.sha256(b).digest()
@@ -120,74 +160,68 @@ def sighash_taproot(version, vins, vouts, locktime, spent, idx, hash_type=0, lea
 
 
 class Publisher:
-    """Self-publication of a raw PBIT payload on regtest (commit via the node wallet, reveal signed here)."""
+    """Publication of a raw PBIT payload: a commit output funded by the chain object, a reveal signed here."""
 
-    def __init__(self, rpc, seckey: int):
-        self.rpc = rpc
+    def __init__(self, chain, seckey: int):
+        self.chain = chain
         self.k = seckey
         self.xonly = secp.xonly(secp.point_mul(secp.G, seckey))
 
     def commit(self, payload: bytes, amount_sat=20000, leaf_override: bytes = None):
         leaf = leaf_override if leaf_override is not None else build_envelope_script(self.xonly, payload)
-        # spec 0.4 Delta3 (A W4): internal key = signing key, so an unrevealed commit can be swept by key path
+        # The internal key is the signing key (spec §7.2), so an unrevealed commit can be swept by key path.
         spk, control = commit_spk_and_control(leaf, int.from_bytes(self.xonly, "big"))
-        addr = segwit_address("bcrt", 1, spk[2:])
-        txid = self.rpc.call("sendtoaddress", addr, "%.8f" % (amount_sat / 1e8))
-        tx = self.rpc.call("getrawtransaction", txid, True)
-        n = next(o["n"] for o in tx["vout"] if o["scriptPubKey"]["hex"] == spk.hex())
+        txid, n = self.chain.fund(spk, amount_sat)
         return {"txid": txid, "vout": n, "value": amount_sat, "spk": spk, "leaf": leaf, "control": control}
 
-    def reveal(self, c, feerate=2.0, dest_spk: bytes = None, annex: bytes = None):
-        if dest_spk is None:
-            a = self.rpc.call("getnewaddress", "", "bech32")
-            dest_spk = bytes.fromhex(self.rpc.call("getaddressinfo", a)["scriptPubKey"])
-        vins = [(c["txid"], c["vout"], 0xFFFFFFFD)]
-        wit_len = 1 + 65 + len(write_varint(len(c["leaf"]))) + len(c["leaf"]) + 34 + (len(annex) + 1 if annex else 0)
-        base = 4 + 1 + 41 + 1 + 8 + 1 + len(dest_spk) + 4
-        vsize = -(-(base * 4 + 2 + wit_len) // 4)
+    def reveal(self, c, feerate=2.0, annex: bytes = None):
+        return self.reveal_multi([c], feerate, annex)
+
+    def reveal_multi(self, cs, feerate=2.0, annex: bytes = None):
+        """One reveal spending several commits: one envelope per input. Returns (raw hex, txid, fee, vsize)."""
+        dest_spk = self.chain.dest_spk()
+        vins = [(c["txid"], c["vout"], 0xFFFFFFFD) for c in cs]
+        spent = [(c["value"], c["spk"]) for c in cs]
+        wit = sum(1 + 65 + len(write_varint(len(c["leaf"]))) + len(c["leaf"]) + 34 for c in cs)
+        wit += len(cs) * (len(annex) + 1) if annex else 0
+        base = 4 + 1 + 41 * len(cs) + 1 + 8 + 1 + len(dest_spk) + 4
+        vsize = -(-(base * 4 + 2 + wit) // 4)
         fee = int(-(-vsize * feerate // 1))
-        vouts = [(c["value"] - fee, dest_spk)]
-        sh, _ = sighash_taproot(2, vins, vouts, 0, [(c["value"], c["spk"])], 0, 0, leaf=c["leaf"], annex=annex)
-        sig = secp.schnorr_sign(sh, self.k)
-        w = [sig, c["leaf"], c["control"]] + ([annex] if annex else [])
-        raw = ser_tx(2, vins, vouts, 0, [w])
+        vouts = [(sum(c["value"] for c in cs) - fee, dest_spk)]
+        ws = []
+        for i, c in enumerate(cs):
+            sh, _ = sighash_taproot(2, vins, vouts, 0, spent, i, 0, leaf=c["leaf"], annex=annex)
+            ws.append([secp.schnorr_sign(sh, self.k), c["leaf"], c["control"]] + ([annex] if annex else []))
+        raw = ser_tx(2, vins, vouts, 0, ws)
         return raw.hex(), txid_of(ser_tx(2, vins, vouts, 0)), fee, vsize
 
 
-def reveal_multi(pub, cs, feerate=2.0, dest_spk: bytes = None):
-    """One reveal spending several commits of `pub` (one envelope per input, spec 0.7 §8.2.3 tests)."""
-    if dest_spk is None:
-        a = pub.rpc.call("getnewaddress", "", "bech32")
-        dest_spk = bytes.fromhex(pub.rpc.call("getaddressinfo", a)["scriptPubKey"])
-    vins = [(c["txid"], c["vout"], 0xFFFFFFFD) for c in cs]
-    spent = [(c["value"], c["spk"]) for c in cs]
-    wit = sum(1 + 65 + len(write_varint(len(c["leaf"]))) + len(c["leaf"]) + 34 for c in cs)
-    base = 4 + 1 + 41 * len(cs) + 1 + 8 + 1 + len(dest_spk) + 4
-    vsize = -(-(base * 4 + 2 + wit) // 4)
-    fee = int(-(-vsize * feerate // 1))
-    vouts = [(sum(c["value"] for c in cs) - fee, dest_spk)]
-    ws = []
-    for i, c in enumerate(cs):
-        sh, _ = sighash_taproot(2, vins, vouts, 0, spent, i, 0, leaf=c["leaf"])
-        ws.append([secp.schnorr_sign(sh, pub.k), c["leaf"], c["control"]])
-    raw = ser_tx(2, vins, vouts, 0, ws)
-    return raw.hex(), txid_of(ser_tx(2, vins, vouts, 0)), fee, vsize
-
-
-def p2wsh_carrier(rpc, template: bytes, amount_sat=20000, feerate=2.0):
+def p2wsh_carrier(chain, template: bytes, amount_sat=20000, feerate=2.0):
     """A P2WSH input whose second-to-last witness element is a PBIT envelope template (witnessScript
-    OP_DROP OP_1). Third parties can replace that element: spec 0.7 §7.1 says readers never read it.
-    Non-standard (witness item > 80 bytes): mine it with generateblock."""
+    OP_DROP OP_1). Third parties can replace that element: spec §7.1 says readers never read it.
+    Non-standard (witness item > 80 bytes): it is mined directly. Returns (raw hex, txid)."""
     ws = b"\x75\x51"
     spk = b"\x00\x20" + hashlib.sha256(ws).digest()
-    txid = rpc.call("sendtoaddress", segwit_address("bcrt", 0, spk[2:]), "%.8f" % (amount_sat / 1e8))
-    tx = rpc.call("getrawtransaction", txid, True)
-    n = next(o["n"] for o in tx["vout"] if o["scriptPubKey"]["hex"] == spk.hex())
-    a = rpc.call("getnewaddress", "", "bech32")
-    dest = bytes.fromhex(rpc.call("getaddressinfo", a)["scriptPubKey"])
+    txid, n = chain.fund(spk, amount_sat)
+    dest = chain.dest_spk()
     vins = [(txid, n, 0xFFFFFFFD)]
     vsize = -(-((4 + 1 + 41 + 1 + 8 + 1 + len(dest) + 4) * 4 + 2 + 1 + 3 + len(template) + 1 + len(ws)) // 4)
     fee = int(-(-vsize * feerate // 1))
     vouts = [(amount_sat - fee, dest)]
     raw = ser_tx(2, vins, vouts, 0, [[template, ws]])
-    return txid, raw.hex(), txid_of(ser_tx(2, vins, vouts, 0))
+    return raw.hex(), txid_of(ser_tx(2, vins, vouts, 0))
+
+
+def ord_envelope_script(xonly_key: bytes, content_type: str, body: bytes) -> bytes:
+    """A tapscript with one ord inscription, in the form ord itself writes (test inscriptions for T21)."""
+    def push(d):
+        n = len(d)
+        if n <= 75:
+            return bytes([n]) + d
+        if n <= 255:
+            return b"\x4c" + bytes([n]) + d
+        return b"\x4d" + n.to_bytes(2, "little") + d
+    s = b"\x20" + xonly_key + b"\xac\x00\x63" + push(b"ord") + push(b"\x01") + push(content_type.encode()) + b"\x00"
+    for k in range(0, len(body), 520):
+        s += push(body[k:k + 520])
+    return s + b"\x68"

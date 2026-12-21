@@ -1,9 +1,9 @@
-"""Independent regeneration of the Poseidon constants of spec DRAFT 0.12 (§2.1 open obligation, §11.2).
+"""Independent regeneration of the Poseidon constants of the spec (§2.1, §11.2).
 
 P128Pow5T3 on the Pallas base field: width 3, R_F = 8, R_P = 56, x^5. The constants are produced by
 grain.py (written from the reference script of the Poseidon authors) and compared with
   * the constants of halo2_poseidon 0.2.1, exported by acceptance/tools/f-halo2-vectors;
-  * the file D exports to params/ (--compare), once it exists.
+  * the file D exports to params/ (--compare), which the manifest pins.
 
 Usage (from the repository root):
   python3 -m acceptance.reader.regen_params_pallas [--compare params/poseidon-pallas-p128pow5t3-v0.json]
@@ -42,6 +42,9 @@ def main():
     ark, mds = grain.p128pow5t3_pallas()
     a1, a2, a3 = grain.algorithm_1(mds, T, P), grain.algorithm_2(mds, T, P), grain.algorithm_3(mds, T, P)
     rf_ref, rp_ref = grain.round_numbers(T, P, 255)
+    lfsr = grain.GrainLFSR(field=1, sbox=0, n=255, t=T, r_f=R_F, r_p=R_P)
+    grain.round_constants(lfsr, 255, T, R_F, R_P, P)
+    mds_ref, drawn, _ = grain.mds_reference(lfsr, 255, T, P)
     script = os.path.join(HERE, "params", "generate_params_poseidon.reference.sage")
     report = {
         "generated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -49,6 +52,7 @@ def main():
         "reference_script_sha256": hashlib.sha256(open(script, "rb").read()).hexdigest(),
         "round_constants": len(ark) * T,
         "mds_first_candidate_passes_reference_tests": bool(a1[0] and a2[0] and a3[0]),
+        "reference_mds_procedure": {"candidates_drawn": drawn, "equals_first_candidate": mds_ref == mds},
         "algorithm_1": list(a1), "algorithm_2": list(a2), "algorithm_3": list(a3),
         "charpoly_of_M^i_irreducible_i_1_to_2t": grain.minimal_poly_irreducible_up_to(mds, T, 2 * T, P),
         "reference_round_numbers_M128_with_margin": {"R_F": rf_ref, "R_P": rp_ref},
@@ -103,6 +107,7 @@ def main():
         f.write("\n")
     print(json.dumps(report, indent=2, sort_keys=True))
     ok = (report["mds_first_candidate_passes_reference_tests"] and report["spec_vs_reference_rounds"] == "equal"
+          and report["reference_mds_procedure"] == {"candidates_drawn": 1, "equals_first_candidate": True}
           and all(report["comparison_with_halo2_poseidon_0.2.1"][k] for k in ("rounds_equal", "round_constants_equal", "mds_equal"))
           and all(v for k, v in report["comparison_with_D_export"].items() if k.endswith("_equal")))
     raise SystemExit(0 if ok else 1)

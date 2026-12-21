@@ -4,7 +4,8 @@ Rewrites, in every text file of acceptance/ and research/F-adversary/ that git w
 untracked-but-not-ignored): the repository root -> repo-relative paths, the user's home -> "~", the
 temporary/scratch folders -> "<scratchpad>" / "<tmp>". Nothing is computed from constants: the paths
 come from the running environment, so the script itself contains no user or host name.
-Usage (from the repo root): python3 -m acceptance.tools.sanitize [--check]
+Usage (from the repo root): python3 -m acceptance.tools.sanitize [--check] [path ...]
+With paths, only the files under them are examined.
 """
 import os
 import re
@@ -17,10 +18,10 @@ HOME = os.path.expanduser("~")
 AREAS = ["acceptance", os.path.join("research", "F-adversary")]
 
 
-def files():
+def files(areas):
     out = set()
     for args in (["ls-files"], ["ls-files", "--others", "--exclude-standard"]):
-        r = subprocess.run(["git", "-C", ROOT] + args + ["--"] + AREAS, capture_output=True, text=True, check=True)
+        r = subprocess.run(["git", "-C", ROOT] + args + ["--"] + areas, capture_output=True, text=True, check=True)
         out.update(x for x in r.stdout.splitlines() if x)
     return sorted(out)
 
@@ -41,8 +42,9 @@ def rules():
 
 def main():
     check = "--check" in sys.argv
+    paths = [a for a in sys.argv[1:] if a != "--check"]
     rs, dirty = rules(), []
-    for f in files():
+    for f in files(paths or AREAS):
         p = os.path.join(ROOT, f)
         # never rewrite code (its regexes would match themselves): only data, logs and documents
         if f.endswith((".py", ".rs", ".cjs", ".toml", ".lock")) or not os.path.isfile(p) or os.path.getsize(p) > 20_000_000:

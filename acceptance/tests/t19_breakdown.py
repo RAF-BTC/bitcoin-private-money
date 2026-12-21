@@ -1,55 +1,65 @@
 """T19 breakdown: where pbit-ledger spends CPU on a block of 100 one-record carriers.
-Layouts (100 carriers each, same size): V7 (junk proof, everything else valid), V3 (anchor in the future,
-junk proof), V2 (non-canonical nullifier), framing (payload that does not decode).
-Usage (from the repo root, node F on 18506): PBIT_BIN_DIR=... python3 -m acceptance.tests.t19_breakdown
+Layouts (100 carriers each, same size): V7 (valid proof of another statement, everything else valid),
+V3 (anchor in the future), V2 (non-canonical nullifier), V1 (record version 0x00), framing (payload
+that does not decode).
+Usage (from the repository root):
+  PBIT_BIN_DIR=... python3 -m acceptance.tests.t19_breakdown --rpcport PORT --datadir DIR [--tag X]
 """
+import argparse
 import json
 import os
-import statistics
 
 from acceptance.reader import record as rec
-from acceptance.reader.field import R
-from acceptance.reader.rpc import RPC
-from acceptance.tests import run_t19_t34 as t
+from acceptance.reader.pasta import P
+from acceptance.tests import run_cross, run_live, run_t19_t34 as t
+from acceptance.tools.wallet import fe, le
 
 N = 100
 
 
 def main():
-    rpc = RPC(18506, t.DATADIR, wallet="f")
-    rpc.assert_regtest()
-    run = t.Run(rpc, N, 5)
+    ap = argparse.ArgumentParser()
+    run_live.node_arguments(ap)
+    ap.add_argument("--tag", default="", help="suffix of the result file")
+    a = ap.parse_args()
+    run = t.Run(a, N, 5)
     H = run.H
-    res = {"load_before": os.getloadavg(), "ledger_binary_mtime": os.path.getmtime(t.BIN)}
+    res = {"load_before": os.getloadavg(), "ledger_binary": run_cross.binary_label()}
 
     def carriers(make):
         def mine():
-            cs = [H.pub.commit(make()) for _ in range(N)]
-            H.rpc.call("generateblock", H.addr, [c["txid"] for c in cs])
+            cs = [H.commit(make(), feerate=1.0) for _ in range(N)]
+            run.chain.mine()
             revs = [H.pub.reveal(c, feerate=1.0) for c in cs]
-            blk = H.rpc.call("generateblock", H.addr, [r[0] for r in revs])["hash"]
-            vs = sum(H.rpc.call("getrawtransaction", r[1], True)["vsize"] for r in revs)
-            return {"n_records": N, "reveal_vsize_total": vs, "block": blk}
+            run.chain.mine([r[0] for r in revs])
+            return {"n_records": N, "reveal_vsize_total": run.vsize([r[1] for r in revs])}
         return mine
 
-    tip = lambda: rpc.call("getblockcount")
+    def empty():
+        run.chain.mine()
+        return {"n_records": 0, "reveal_vsize_total": 0}
+
     layouts = {
-        "empty": lambda: {"n_records": 0, "reveal_vsize_total": 0, "block": H.rpc.call("generateblock", H.addr, [])["hash"]},
-        "V7_junk_proof": carriers(lambda: rec.encode_payload([H.make(proof="junk")])),
-        "V3_future_anchor": carriers(lambda: rec.encode_payload([H.make(anchor_height=tip() + 50, proof="junk")])),
-        "V2_noncanonical_nf": carriers(lambda: rec.encode_payload([H.make(
-            nf_bytes=[(H.fe("nc") + R).to_bytes(32, "little"), H.fe("o").to_bytes(32, "little")], proof="junk")])),
-        "framing_error": carriers(lambda: b"\x01\xfd\x98\x02" + H.make(proof="junk")[:600]),
+        "empty": empty,
+        "V7_proof_of_another_statement": carriers(lambda: rec.encode_payload([H.junk()])),
+        "V3_future_anchor": carriers(lambda: rec.encode_payload([H.junk(anchor_height=H.tip() + 50)])),
+        "V2_noncanonical_nf": carriers(lambda: rec.encode_payload([H.junk(nf_bytes=[(P + 1).to_bytes(32, "little"), le(fe("o"))])])),
+        "V1_record_version_00": carriers(lambda: rec.encode_payload([b"\x00" + H.junk()[1:]])),
+        "framing_error": carriers(lambda: b"\x01\xfd\x58\x13" + H.junk()[:4600]),
     }
-    for name, mine in layouts.items():
-        r = run.time_block("T19b " + name, mine, f_sync=False)
-        res[name] = {k: r[k] for k in ("b_cpu_s", "b_cpu_median_s", "b_verbose_last_line", "reveal_vsize_total", "load_avg")}
+    try:
+        for name, mine in layouts.items():
+            r = run.time_block("T19b " + name, mine, f_sync=False)
+            res[name] = {k: r[k] for k in ("b_cpu_s", "b_cpu_median_s", "b_verbose_last_line", "reveal_vsize_total", "load_avg")}
+    finally:
+        run.prover.close()
     base = res["empty"]["b_cpu_median_s"]
     for name in layouts:
         if name != "empty":
             res[name]["b_us_per_carrier"] = round((res[name]["b_cpu_median_s"] - base) * 1e6 / N, 1)
     res["load_after"] = os.getloadavg()
-    json.dump(res, open(os.path.join(t.OUT, "t19-breakdown.json"), "w"), indent=1)
+    with open(os.path.join(t.OUT, "t19-breakdown%s.json" % a.tag), "w") as f:
+        json.dump(res, f, indent=1)
     print(json.dumps({k: v.get("b_us_per_carrier") for k, v in res.items() if isinstance(v, dict)}))
 
 
