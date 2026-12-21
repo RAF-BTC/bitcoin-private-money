@@ -1,0 +1,74 @@
+warning: unused workspace dependency `ark-bls12-381`
+  --> Cargo.toml:14:1
+   |
+14 | ark-bls12-381 = { version = "=0.6.0", features = ["curve"] }
+   | ^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-bls12-381`
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-ff`
+  --> Cargo.toml:19:1
+   |
+19 | ark-ff = { version = "=0.6.0", features = ["parallel", "std", "asm"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ff`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-serialize`
+  --> Cargo.toml:21:1
+   |
+21 | ark-serialize = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-serialize`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 10 warnings
+    Finished `release` profile [optimized] target(s) in 0.30s
+build rc=0

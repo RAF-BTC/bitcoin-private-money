@@ -1,0 +1,183 @@
+# Scripts used for the T19 measurements of wave 5 (agent B). They were run from the repository root;
+# the regtest nodes and all working files lived in a temporary directory outside the repository.
+# Order: run_set.sh <set> <rounds> <spam_block deploy options> deploys, mines, checks, then calls time_set.sh;
+# time_set.sh <set> <rounds> repeats the timing alone; summary.py computes medians, CPU per record and per vB.
+# Logs: t19-<set>.log is the deployment of a set followed by its first timing pass; t19-<set>-runN.log
+# are later timing passes of the same block. measure.sh waited for a quiet machine and sampled the busiest
+# other process from t19-worst-run5.log and t19-dense-run2.log on; before that it only timed the runs.
+# t19-summary.log holds the output of summary.py.
+
+==================== node.sh ====================
+#!/bin/zsh
+# usage: node.sh <name>|stop : run my regtest node on the chain of set <name> (stops the one running)
+set -eu
+S=${0:A:h:h}
+if [ -f $S/nodes/current.pid ] && kill -0 $(cat $S/nodes/current.pid) 2>/dev/null; then
+  PID=$(cat $S/nodes/current.pid)
+  bitcoin-cli -regtest -datadir=$(cat $S/nodes/current.dir) -rpcport=18631 stop >/dev/null
+  while kill -0 $PID 2>/dev/null; do sleep 0.3; done
+fi
+rm -f $S/nodes/current.pid $S/nodes/current.dir
+[ "$1" = stop ] && exit 0
+mkdir -p $S/nodes/$1
+bitcoind -regtest -datadir=$S/nodes/$1 -rpcport=18631 -listen=0 -connect=0 -server=1 -daemon -dbcache=300 >/dev/null
+echo $S/nodes/$1 > $S/nodes/current.dir
+until bitcoin-cli -regtest -datadir=$S/nodes/$1 -rpcport=18631 -rpcwait getblockcount >/dev/null 2>&1; do sleep 0.3; done
+cp $S/nodes/$1/regtest/bitcoind.pid $S/nodes/current.pid
+bitcoin-cli -regtest -datadir=$S/nodes/$1 -rpcport=18631 loadwallet spam >/dev/null 2>&1 || true
+
+==================== run_set.sh ====================
+#!/bin/zsh
+# usage: run_set.sh <name> <rounds> <deploy options...>   (from the repository root)
+# Deploys one set of records on the regtest node, mines them in one block S, mines an empty
+# sibling block E at the same height, then alternates the node tip between E and S and times
+# `pbit-ledger sync` of that single block from a saved state, for each --threads configuration.
+set -eu
+NAME=$1; ROUNDS=$2; shift 2
+S=${0:A:h:h}; D=$S/t19/$NAME
+L=target/release/pbit-ledger; X=target/release/examples/spam_block
+export PBIT_RPC_URL=http://127.0.0.1:18631 PBIT_COOKIE=$S/nodes/$NAME/regtest/.cookie
+bc() { bitcoin-cli -regtest -datadir=$S/nodes/$NAME -rpcport=18631 "$@" }
+$S/t19/node.sh $NAME
+
+echo "## set $NAME: spam_block deploy $*"
+echo "date_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) cpu=$(sysctl -n machdep.cpu.brand_string) cores=$(sysctl -n hw.ncpu) perf_cores=$(sysctl -n hw.perflevel0.physicalcpu) eff_cores=$(sysctl -n hw.perflevel1.physicalcpu)"
+echo "bitcoind=$(bitcoind --version | head -1) tree=$(git rev-parse --short HEAD)+working-tree default_threads=4"
+echo "load_before=$(sysctl -n vm.loadavg)"
+$X deploy --rpc-url $PBIT_RPC_URL --cookie $PBIT_COOKIE --dir $D "$@"
+echo "## first sync (state at the block before the measured one)"
+$L sync --rpc-url $PBIT_RPC_URL --cookie $PBIT_COOKIE --state $D/state.json --manifest $D/manifest.json \
+  --manifest-id $(cat $D/manifest.id) --manifest-sha256 $(cat $D/manifest.sha256)
+echo "## spam_block mine"
+$X mine --rpc-url $PBIT_RPC_URL --cookie $PBIT_COOKIE --dir $D | tee $D/mine.json
+SPAM=$(python3 -c 'import sys,json; print(json.load(open(sys.argv[1]))["hash"])' $D/mine.json)
+echo "## verdicts of the measured block (sync --verbose)"
+cp $D/state.json $D/check.json
+$L sync --rpc-url $PBIT_RPC_URL --cookie $PBIT_COOKIE --state $D/check.json --manifest-sha256 $(cat $D/manifest.sha256) --verbose > $D/verbose.txt
+head -1 $D/verbose.txt
+grep '^  reject' $D/verbose.txt | awk '{print $NF}' | sort | uniq -c | sed 's/^ */rejects: /'
+tail -1 $D/verbose.txt
+$L state --state $D/check.json
+rm -f $D/check.json
+bc invalidateblock $SPAM
+EMPTY=$(bc generateblock "$(cat $D/address)" '[]' | python3 -c 'import sys,json; print(json.load(sys.stdin)["hash"])')
+echo $SPAM > $D/spam.hash; echo $EMPTY > $D/empty.hash
+[ $ROUNDS -gt 0 ] && $S/t19/time_set.sh $NAME $ROUNDS
+
+==================== time_set.sh ====================
+#!/bin/zsh
+# usage: time_set.sh <name> <rounds>   (from the repository root; the set must be deployed)
+# Alternates the node tip between the empty block E and the measured block S of the set, both at
+# the same height on the same parent, and times `pbit-ledger sync` of that single block from the
+# saved state, once per round for each --threads configuration.
+set -eu
+NAME=$1; ROUNDS=$2
+S=${0:A:h:h}; D=$S/t19/$NAME
+export PBIT_RPC_URL=http://127.0.0.1:18631 PBIT_COOKIE=$S/nodes/$NAME/regtest/.cookie
+bc() { bitcoin-cli -regtest -datadir=$S/nodes/$NAME -rpcport=18631 "$@" }
+CONFIGS=(${=PBIT_CONFIGS:-1 2 default 10})
+$S/t19/node.sh $NAME
+SPAM=$(cat $D/spam.hash); EMPTY=$(cat $D/empty.hash)
+# after a switch the node validates the new tip and refills its mempool: let it finish
+tip() { bc invalidateblock $1; bc reconsiderblock $2; [ "$(bc getbestblockhash)" = "$2" ]; sleep 4 }
+echo "## timing of set $NAME: empty block $EMPTY, measured block $SPAM, same height, same starting state"
+echo "date_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ) cpu=$(sysctl -n machdep.cpu.brand_string) cores=$(sysctl -n hw.ncpu) perf_cores=$(sysctl -n hw.perflevel0.physicalcpu) eff_cores=$(sysctl -n hw.perflevel1.physicalcpu) default_threads=4"
+echo "load_before=$(sysctl -n vm.loadavg)"
+r=1
+while [ $r -le $ROUNDS ]; do
+  echo "# round $r"
+  tip $SPAM $EMPTY
+  $S/t19/measure.sh $D empty 1 $CONFIGS
+  tip $EMPTY $SPAM
+  $S/t19/measure.sh $D $NAME 1 $CONFIGS
+  r=$((r+1))
+done
+echo "load_after=$(sysctl -n vm.loadavg)"
+
+==================== measure.sh ====================
+#!/bin/zsh
+# usage: measure.sh <dir> <label> <runs> <config>...
+# Each run: wait until no other process of the machine is busy, copy <dir>/state.json, sync it to
+# the node tip under /usr/bin/time -l, print one line. A config is the value of --threads, or
+# "default" for no flag. While a run lasts, the busiest other process is sampled twice a second
+# (ps %CPU, a decaying average); runs with a busy neighbour are marked by that field.
+set -eu
+D=$1; LABEL=$2; RUNS=$3; shift 3
+L=target/release/pbit-ledger
+QUIET_PCT=25
+busiest() {
+  ps -Ao pcpu,comm -r | awk 'NR>1 {n=split($2,a,"/"); if (a[n]!="pbit-ledger" && a[n]!="(pbit-ledger)" && a[n]!="bitcoind" && a[n]!="ps" && a[n]!="awk") {print $1 ":" a[n]; exit}}'
+}
+wait_quiet() {
+  local i=0
+  while [ $i -lt ${PBIT_QUIET_WAIT:-450} ]; do
+    [ ${$(busiest)%%.*} -lt $QUIET_PCT ] && return 0
+    sleep 2; i=$((i+1))
+  done
+  return 0
+}
+for CFG in "$@"; do
+  FLAG=()
+  [ "$CFG" = default ] || FLAG=(--threads $CFG)
+  i=1
+  while [ $i -le $RUNS ]; do
+    wait_quiet
+    cp $D/state.json $D/tmp.json
+    LOAD=$(sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}')
+    : > $D/busy.txt
+    ( while :; do busiest >> $D/busy.txt; sleep 0.5; done ) &
+    SAMPLER=$!
+    /usr/bin/time -l $L sync --rpc-url $PBIT_RPC_URL --cookie $PBIT_COOKIE --state $D/tmp.json \
+      --manifest-sha256 $(cat $D/manifest.sha256) $FLAG >$D/out.json 2>$D/time.txt
+    kill $SAMPLER 2>/dev/null; wait $SAMPLER 2>/dev/null || true
+    BUSY=$(sort -t: -k1,1 -g -r $D/busy.txt | head -1)
+    awk -v l=$LABEL -v c=$CFG -v i=$i -v load=$LOAD -v busy="${BUSY:-0:none}" '
+      / real / {real=$1; user=$3; sys=$5}
+      /maximum resident set size/ {rss=$1}
+      END {printf "%s threads=%s run=%s real_s=%s user_s=%s sys_s=%s cpu_s=%.2f max_rss_bytes=%s load1=%s busiest_other_process_during_run=%s\n", l, c, i, real, user, sys, user+sys, rss, load, busy}' $D/time.txt
+    rm -f $D/tmp.json $D/tmp.tmp
+    i=$((i+1))
+  done
+done
+
+==================== summary.py ====================
+"""usage: summary.py <label> <deploy.json> <log>...
+CPU per record and per vB of one set, from every run of the logs and from the quiet runs only
+(busiest other process below 25% CPU while the run lasted; runs without that sample count as not quiet)."""
+import json, re, statistics, sys
+label, deploy, logs = sys.argv[1], sys.argv[2], sys.argv[3:]
+d = json.load(open(deploy))
+QUIET = 25.0
+rows = {}
+for log in logs:
+    for line in open(log):
+        m = re.match(r"(\S+) threads=(\S+) run=\d+ real_s=(\S+) user_s=(\S+) sys_s=(\S+) cpu_s=(\S+) max_rss_bytes=(\S+) load1=(\S+)(?: busiest_other_process_during_run=([0-9.]+))?", line)
+        if m:
+            busy = float(m.group(9)) if m.group(9) else 1e9
+            rows.setdefault((m.group(1), m.group(2)), []).append(
+                {"wall": float(m.group(3)), "cpu": float(m.group(6)), "rss": int(m.group(7)), "busy": busy})
+med = lambda rs, k: statistics.median(r[k] for r in rs)
+def stats(v, e):
+    cpu = med(v, "cpu") - med(e, "cpu")
+    best = min(r["cpu"] for r in v) - med(e, "cpu")
+    worst = max(r["cpu"] for r in v) - med(e, "cpu")
+    per_vb = lambda c: round(c * 1e6 / d["reveal_vsize_total"], 2)
+    return {"runs": len(v), "empty_runs": len(e), "cpu_s_median": med(v, "cpu"), "cpu_s_min": min(r["cpu"] for r in v),
+            "cpu_s_max": max(r["cpu"] for r in v), "empty_cpu_s_median": med(e, "cpu"),
+            "wall_s_median": med(v, "wall"), "empty_wall_s_median": med(e, "wall"),
+            "cpu_ms_per_record": round(cpu * 1e3 / d["records"], 3),
+            "cpu_us_per_vB": per_vb(cpu), "cpu_us_per_vB_min": per_vb(best), "cpu_us_per_vB_max": per_vb(worst),
+            "wall_ms_per_record": round((med(v, "wall") - med(e, "wall")) * 1e3 / d["records"], 3),
+            "max_rss_mb": round(max(r["rss"] for r in v) / 1e6, 1)}
+out = {"set": label, "records": d["records"], "reveal_vsize_total": d["reveal_vsize_total"],
+       "reveal_vsize_per_record": round(d["reveal_vsize_per_record"], 2), "logs": [l.split("/")[-1] for l in logs], "threads": {}}
+for (lab, cfg), v in rows.items():
+    if lab != label:
+        continue
+    e = rows[("empty", cfg)]
+    entry = {"all_runs": stats(v, e)}
+    qv, qe = [r for r in v if r["busy"] < QUIET], [r for r in e if r["busy"] < QUIET]
+    if qv and qe:
+        entry["quiet_runs"] = stats(qv, qe)
+    out["threads"][cfg] = entry
+print(json.dumps(out, indent=1))

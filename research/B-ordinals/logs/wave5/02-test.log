@@ -1,0 +1,187 @@
+warning: unused workspace dependency `ark-bls12-381`
+  --> Cargo.toml:14:1
+   |
+14 | ark-bls12-381 = { version = "=0.6.0", features = ["curve"] }
+   | ^^^^^^^^^^^^^
+   |
+   = note: `cargo::unused_workspace_dependencies` is set to `warn` by default
+help: consider removing the workspace dependency `ark-bls12-381`
+warning: unused workspace dependency `ark-crypto-primitives`
+  --> Cargo.toml:16:1
+   |
+16 | ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
+   | ^^^^^^^^^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-crypto-primitives`
+warning: unused workspace dependency `ark-ec`
+  --> Cargo.toml:20:1
+   |
+20 | ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ec`
+warning: unused workspace dependency `ark-ff`
+  --> Cargo.toml:19:1
+   |
+19 | ark-ff = { version = "=0.6.0", features = ["parallel", "std", "asm"] }
+   | ^^^^^^
+   |
+help: consider removing the workspace dependency `ark-ff`
+warning: unused workspace dependency `ark-groth16`
+  --> Cargo.toml:15:1
+   |
+15 | ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-groth16`
+warning: unused workspace dependency `ark-r1cs-std`
+  --> Cargo.toml:17:1
+   |
+17 | ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-r1cs-std`
+warning: unused workspace dependency `ark-relations`
+  --> Cargo.toml:18:1
+   |
+18 | ark-relations = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-relations`
+warning: unused workspace dependency `ark-serialize`
+  --> Cargo.toml:21:1
+   |
+21 | ark-serialize = { version = "=0.6.0", features = ["std"] }
+   | ^^^^^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-serialize`
+warning: unused workspace dependency `ark-snark`
+  --> Cargo.toml:23:1
+   |
+23 | ark-snark = { version = "=0.6.0" }
+   | ^^^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-snark`
+warning: unused workspace dependency `ark-std`
+  --> Cargo.toml:22:1
+   |
+22 | ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
+   | ^^^^^^^
+   |
+help: consider removing the workspace dependency `ark-std`
+warning: workspace (manifest) generated 10 warnings
+    Finished `release` profile [optimized] target(s) in 0.04s
+     Running unittests src/lib.rs (target/release/build/pbit-core/6e5a15370fedabb0/out/pbit_core-6e5a15370fedabb0)
+
+running 44 tests
+test encryption::tests::layout_matches_spec ... ok
+test encryption::tests::invalid_epk_is_rejected ... ok
+test address::tests::non_zero_padding_is_rejected ... ok
+test address::tests::roundtrip_and_length ... ok
+test address::tests::malformed_addresses_are_rejected ... ok
+test encryption::tests::unknown_version_and_non_canonical_asset_are_rejected ... ok
+test field::tests::canonical_roundtrip_and_rejection ... ok
+test address::tests::canonical_vectors ... ok
+test field::tests::mod_order_reduction_for_every_length ... ok
+test field::tests::modulus_constant_is_the_pallas_base_modulus ... ok
+test field::tests::sha256_253_bits ... ok
+test encryption::tests::roundtrip_each_recipient_opens_only_its_outputs ... ok
+test manifest::tests::canonical_matches_spec_shape ... ok
+test encryption::tests::any_altered_byte_is_rejected ... ok
+test manifest::tests::inscription_id_bytes ... ok
+test encryption::tests::sender_shared_secret_equals_recipient_shared_secret ... ok
+test manifest::tests::only_the_v0_proof_system_is_accepted ... ok
+test note::tests::commit_key_for_payload_is_per_payload ... ok
+test manifest::tests::fixed_v0_parameters ... ok
+test manifest::tests::vks_has_exactly_one_entry_with_index_0 ... ok
+test note::tests::secp_reduction ... ok
+test note::tests::zero_reduction_uses_the_fallback_label ... ok
+test poseidon::tests::arity_and_domain_separation ... ok
+test manifest::tests::required_fields_and_formats ... ok
+test note::tests::note_nullifier_binds_key_and_note ... ok
+test poseidon::tests::exported_values_are_the_library_constants ... ok
+test note::tests::keys_deterministic_and_distinct ... ok
+test encryption::tests::canonical_vectors ... ok
+test poseidon::tests::sponge_matches_library_constant_length ... ok
+test poseidon::tests::params_file_is_the_export ... ok
+test poseidon::tests::wrong_arity_panics - should panic ... ok
+test record::tests::message_m_layout ... ok
+test record::tests::mint_sighash_covers_the_prefix_before_the_signature ... ok
+test record::tests::other_record_versions_are_unknown ... ok
+test record::tests::payload_framing ... ok
+test record::tests::proof_bytes_are_not_interpreted ... ok
+test record::tests::rejects ... ok
+test record::tests::roundtrip_all_kinds ... ok
+test record::tests::sizes_and_offsets_match_spec ... ok
+test record::tests::canonical_vectors ... ok
+test merkle::tests::wrong_path_fails ... ok
+test poseidon::tests::manual_permutation_from_exported_params_matches_hash ... ok
+test poseidon::tests::library_constants_match_the_library_generator ... ok
+test merkle::tests::append_root_path_truncate ... ok
+
+test result: ok. 44 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/lib.rs (target/release/build/pbit-ledger/e195378efc218086/out/pbit_ledger-e195378efc218086)
+
+running 31 tests
+test tests::default_verification_threads_are_at_most_four ... ok
+test tests::burn_with_zero_public_value_is_rejected ... ok
+test tests::digest_definition_spec_0_5_8_4 ... ok
+test tests::a1_same_nullifier_twice_in_one_record ... ok
+test tests::a2d_mint_without_valid_signature ... ok
+test tests::duplicate_record_in_a_batch_drops_only_itself ... ok
+test tests::fetched_artifacts_are_checked_against_their_pins ... ok
+test tests::apply_block_handles_a_competing_block_at_the_tip ... ok
+test tests::burn_over_supply_turnstile ... ok
+test tests::a1b_double_spend_same_tx_and_same_block ... ok
+test tests::manifest_pin_refuses_another_issuer ... ok
+test tests::not_active_before_activation ... ok
+test tests::envelopes_on_non_taproot_inputs_are_ignored ... ok
+test tests::fee_floor_drops_every_record_of_the_carrier ... ok
+test tests::malformed_records_and_framing ... ok
+test tests::proof_is_bound_to_the_anchor_branch_and_root ... ok
+test tests::invalid_proof_voids_its_transaction_only ... ok
+test tests::anchor_window_and_expiry ... ok
+test tests::mint_cap_including_staged_records ... ok
+test tests::mint_and_burn_near_u64_max ... ok
+test tests::precheck_uses_the_apply_path ... ok
+test tests::startup_refuses_wrong_pins ... ok
+test tests::unavailable_block_halts_without_skipping ... ok
+test tests::two_envelopes_one_invalid_only_the_valid_one_passes ... ok
+test tests::version_00_is_ignored_and_any_proof_bytes_reach_v7 ... ok
+test tests::transfer_accepted_and_tree_updated ... ok
+test tests::reorg_of_two_blocks_matches_fresh_replay ... ok
+test tests::save_and_load_roundtrip ... ok
+test tests::verdicts_computed_ahead_are_per_record ... ok
+test tests::verification_threads_do_not_change_the_result ... ok
+test tests::envelope_with_hundreds_of_records ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.57s
+
+     Running unittests src/main.rs (target/release/build/pbit-ledger/f3f45668bbf69af6/out/pbit_ledger-f3f45668bbf69af6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/real_halo2.rs (target/release/build/pbit-ledger/00f2a01ee51ef996/out/real_halo2-00f2a01ee51ef996)
+
+running 2 tests
+test startup_pins_and_artifacts ... ok
+test mint_transfer_transfer_with_real_proofs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+   Doc-tests pbit_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests pbit_ledger
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+test rc=0

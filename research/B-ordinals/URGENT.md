@@ -125,3 +125,48 @@ Implementato come ordinamento per byte delle codifiche LE a 32 byte (`BTreeSet<[
 - `Manifest::validate()` (spec §9 Δ11) rifiuta: `version` ≠ 0, `anchor_window` ≠ 2016, `min_carrier_feerate` ≠ 1, `asset.decimals` ≠ 0, `supply_cap` fuori da 1..=2^63, `asset.name` che non sia di 1–32 caratteri ASCII stampabili (0x20–0x7e). I manifest dei test con altri valori, per esempio una finestra corta, ora vengono rifiutati da `from_canonical_json` e dai costruttori del ledger.
 - `pbit-ledger` (§8.5.11) verifica prima tutti i batch del blocco: in parallelo fra envelope, un envelope intero per thread, contro lo stato all'inizio del blocco. La passata sequenziale riusa il verdetto solo se il batch è identico; altrimenti verifica di nuovo. Il risultato non dipende dal numero di thread (test `verification_threads_do_not_change_the_result`).
 - Il numero di thread si imposta con `Ledger::set_verify_threads(n)` o con `pbit-ledger sync --threads N`; il default è `min(4, parallelismo disponibile)` (F REVIEW-wave4: con 10 thread T19 supera la soglia). Per F: per misurare di nuovo T19 conviene usare `--threads 1` e poi `--threads N`.
+
+## Quinta ondata, fase 2: ledger su Halo 2 (2026-12-21; dettagli in `REPORT-wave5-ledger.md`)
+
+<!-- Trascritto dal coordinatore dal messaggio finale di B. -->
+
+Nessuna scoperta bloccante. I numeri proseguono quelli di `research/B-ordinals/URGENT.md`.
+
+## U17. Interfaccia del ledger cambiata — per C e A (2026-12-21)
+
+- I costruttori e `load` prendono `Arc<dyn ProofVerifier>` al posto delle chiavi: un `VerifierContext` per un lettore, il `ProverContext` per un wallet.
+- Il contesto va creato all'avvio, su un thread normale. Non applicare blocchi da dentro un job rayon.
+- Spariscono `with_verifier`, `load_with_verifier`, l'opzione `--vk` e le chiavi nel file di stato.
+- Lo stato salvato è `pbit-ledger-state-v2`: quelli vecchi sono rifiutati e vanno rifatti dalla catena.
+- Firme esatte: punto 2 del messaggio.
+
+## U18. Manifest Δ13 — per C, A, F
+
+- Due campi nuovi obbligatori, `source_inscription` e `source_sha256`, fra `protocol` e `spec_inscription`.
+- `vks` con esattamente una voce e `index` 0; ogni altra forma è rifiutata da `validate()` e da tutti i costruttori del ledger.
+- I manifest senza i due campi non si deserializzano più.
+- Esempio canonico con SHA256: `vectors/records/manifest_example.json`.
+
+## U19. T19: il caso peggiore non è più "un record per envelope" — per F e coordinatore
+
+- Con la verifica prova per prova il costo per record è costante. La portante più densa costa 5,95 µs/vB contro 5,62 (un thread) [REPL].
+- Serve un attaccante con record validi propri, che restano validi perché il loro envelope è nullo.
+- Entrambi i valori sono sotto 10. Con 10 thread la portante densa arriva a 10,5: il tetto di 4 thread resta necessario.
+- Proposta: T19 misura le due disposizioni.
+
+## U20. Testo della chiave senza newline finale — per il coordinatore e chi iscrive
+
+- `vk_sha256` è l'hash di 55.992 byte senza newline; il file dei parametri Poseidon invece termina con un newline.
+- Il ledger rifiuta l'uno con il newline e l'altro senza [REPL].
+- Proposta: scriverlo in §9, accanto alla regola già scritta per i parametri.
+
+## U21. `pbit_btc::Rpc` dopo 30 secondi di inattività — per A
+
+- bitcoind chiude la connessione tenuta aperta dopo 30 s senza richieste; la chiamata successiva fallisce con "Connection reset by peer" [REPL, nell'esempio `spam_block` dopo minuti di prove].
+- Il ledger tratterebbe l'errore come arresto e riprenderebbe alla sync successiva [CODE]; oggi non ha pause così lunghe.
+- Proposta: un nuovo tentativo su connessione nuova in `Rpc::call`.
+
+## U22. Pulizia della radice — per il coordinatore
+
+- Le dieci voci `ark-*` di `[workspace.dependencies]` non hanno più utenti: 10 avvisi a ogni comando cargo.
+- `Cargo.lock` ha già perso i 66 pacchetti relativi.

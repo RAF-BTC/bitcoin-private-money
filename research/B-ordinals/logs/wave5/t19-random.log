@@ -1,0 +1,52 @@
+## set random: spam_block deploy --envelopes 780 --per-envelope 1 --valid 0 --per-tx 20 --proof random
+date_utc=2026-12-20T23:52:11Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6
+bitcoind=Bitcoin Core daemon version v32.1.0 bitcoind tree=b7c4c69+working-tree default_threads=4
+load_before={ 22.35 16.78 13.80 }
+{
+  "activation_height": 102,
+  "anchor_height": 101,
+  "carriers": 39,
+  "envelopes": 780,
+  "envelopes_per_carrier": 20,
+  "junk_proof": "random bytes",
+  "largest_carrier_weight": 100882,
+  "records": 780,
+  "records_per_envelope": 1,
+  "reveal_vsize_per_record": 1261.05,
+  "reveal_vsize_total": 983619,
+  "reveal_weight_total": 3934398,
+  "valid_mints_per_envelope": 0
+}
+## first sync (state at the block before the measured one)
+{"applied":2,"digest":"05bd59bea85cafbadae85a5192db357cdb9c1af8935373a211154791b1740b7d","halted":null,"hash":"1941de3eb7a80e62bc6286aa9082b0800289463fc68a00ab833d148becf15105","rolled_back":0,"tip":102}
+## spam_block mine
+{
+  "block_weight": 3935330,
+  "hash": "731ef03bd930df1a470282ff67abd0d1241480bc1897ac27c15e5c5ad474f5f7",
+  "height": 103,
+  "reveals": 39
+}
+## verdicts of the measured block (sync --verbose)
+103 731ef03bd930df1a470282ff67abd0d1241480bc1897ac27c15e5c5ad474f5f7 4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b accepted=0 rejected=780
+rejects: 780 BatchProof
+{"applied":1,"digest":"4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b","halted":null,"hash":"731ef03bd930df1a470282ff67abd0d1241480bc1897ac27c15e5c5ad474f5f7","rolled_back":0,"tip":103}
+{"burned":0,"digest":"4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b","hash":"731ef03bd930df1a470282ff67abd0d1241480bc1897ac27c15e5c5ad474f5f7","leaf_count":0,"minted":0,"nullifiers":0,"records":0,"root":"be165f6ff4a2e7fe8b9d6fce27782f59e9d529ef746ad772e9307e4fccc3de29","supply":0,"tip":103}
+## timing of set random: empty block 7016f35e32e67630178b457fe9c769644c3a987969167f70f91d07ae3c6811c2, measured block 731ef03bd930df1a470282ff67abd0d1241480bc1897ac27c15e5c5ad474f5f7, same height, same starting state
+date_utc=2026-12-20T23:52:21Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6 default_threads=4
+load_before={ 23.62 17.23 13.99 }
+# round 1
+empty threads=1 run=1 real_s=1.05 user_s=1.31 sys_s=0.01 cpu_s=1.32 max_rss_bytes=12124160 load1=22.28 busiest_other_process_during_run=877.2:review_wave5-841bfb6179538225
+empty threads=default run=1 real_s=0.23 user_s=1.15 sys_s=0.05 cpu_s=1.20 max_rss_bytes=12189696 load1=20.37 busiest_other_process_during_run=95.0:review_wave5-841bfb6179538225
+random threads=1 run=1 real_s=0.49 user_s=1.21 sys_s=0.05 cpu_s=1.26 max_rss_bytes=63111168 load1=17.87 busiest_other_process_during_run=6.7:mdmclient
+random threads=default run=1 real_s=0.43 user_s=1.24 sys_s=0.06 cpu_s=1.30 max_rss_bytes=63143936 load1=17.87 busiest_other_process_during_run=4.8:Python
+# round 2
+empty threads=1 run=1 real_s=0.18 user_s=1.05 sys_s=0.04 cpu_s=1.09 max_rss_bytes=12337152 load1=16.60 busiest_other_process_during_run=15.7:mdworker_shared
+empty threads=default run=1 real_s=0.18 user_s=1.04 sys_s=0.04 cpu_s=1.08 max_rss_bytes=12238848 load1=16.60 busiest_other_process_during_run=5.9:mdworker_shared
+random threads=1 run=1 real_s=0.49 user_s=1.20 sys_s=0.05 cpu_s=1.25 max_rss_bytes=63127552 load1=15.43 busiest_other_process_during_run=4.4:Python
+random threads=default run=1 real_s=0.41 user_s=1.23 sys_s=0.06 cpu_s=1.29 max_rss_bytes=63307776 load1=14.35 busiest_other_process_during_run=4.5:Python
+# round 3
+empty threads=1 run=1 real_s=0.20 user_s=1.04 sys_s=0.04 cpu_s=1.08 max_rss_bytes=12304384 load1=13.36 busiest_other_process_during_run=24.0:node
+empty threads=default run=1 real_s=0.19 user_s=1.05 sys_s=0.04 cpu_s=1.09 max_rss_bytes=12337152 load1=11.77 busiest_other_process_during_run=6.5:Google
+random threads=1 run=1 real_s=0.49 user_s=1.22 sys_s=0.05 cpu_s=1.27 max_rss_bytes=62750720 load1=10.99 busiest_other_process_during_run=6.0:node
+random threads=default run=1 real_s=0.44 user_s=1.22 sys_s=0.06 cpu_s=1.28 max_rss_bytes=63176704 load1=10.99 busiest_other_process_during_run=4.0:Python
+load_after={ 10.99 17.32 15.09 }

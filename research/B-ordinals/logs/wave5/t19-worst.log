@@ -1,0 +1,80 @@
+## set worst: spam_block deploy --envelopes 780 --per-envelope 1 --valid 0 --per-tx 20
+date_utc=2026-12-20T23:20:23Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6
+bitcoind=Bitcoin Core daemon version v32.1.0 bitcoind tree=b7c4c69+working-tree default_threads=4
+load_before={ 6.61 8.29 5.20 }
+{
+  "activation_height": 102,
+  "anchor_height": 101,
+  "carriers": 39,
+  "envelopes": 780,
+  "envelopes_per_carrier": 20,
+  "junk_proof": "real proof of another statement",
+  "largest_carrier_weight": 100882,
+  "records": 780,
+  "records_per_envelope": 1,
+  "reveal_vsize_per_record": 1261.05,
+  "reveal_vsize_total": 983619,
+  "reveal_weight_total": 3934398,
+  "valid_mints_per_envelope": 0
+}
+## first sync (state at the block before the measured one)
+{"applied":2,"digest":"05bd59bea85cafbadae85a5192db357cdb9c1af8935373a211154791b1740b7d","halted":null,"hash":"1bdd16f016caf7aaf8ecddfa92889111cf5550577e3fd108318a23928b0de281","rolled_back":0,"tip":102}
+## spam_block mine
+{
+  "block_weight": 3935330,
+  "hash": "27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768",
+  "height": 103,
+  "reveals": 39
+}
+## verdicts of the measured block (sync --verbose)
+103 27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768 4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b accepted=0 rejected=780
+rejects: 780 BatchProof
+{"applied":1,"digest":"4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b","halted":null,"hash":"27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768","rolled_back":0,"tip":103}
+{"burned":0,"digest":"4a3642a4247de2f248249236b48dc55fada4c28d3aa6ce3aadde33d99424123b","hash":"27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768","leaf_count":0,"minted":0,"nullifiers":0,"records":0,"root":"be165f6ff4a2e7fe8b9d6fce27782f59e9d529ef746ad772e9307e4fccc3de29","supply":0,"tip":103}
+## timing: empty block 6eba898de1afbf74e0a94ad5829f9e0c2178f98ea79f1ddecefe4d4aa81feda2, measured block 27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768, same height, same starting state
+# round 1
+empty threads=1 run=1 real_s=0.21 user_s=1.08 sys_s=0.04 cpu_s=1.12 max_rss_bytes=12206080 load1=7.60
+empty threads=2 run=1 real_s=0.20 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=12386304 load1=7.60
+empty threads=default run=1 real_s=0.22 user_s=1.05 sys_s=0.04 cpu_s=1.09 max_rss_bytes=12271616 load1=7.60
+empty threads=10 run=1 real_s=0.21 user_s=1.02 sys_s=0.04 cpu_s=1.06 max_rss_bytes=12419072 load1=7.60
+worst threads=1 run=1 real_s=6.07 user_s=6.66 sys_s=0.05 cpu_s=6.71 max_rss_bytes=64749568 load1=7.60
+worst threads=2 run=1 real_s=3.12 user_s=6.59 sys_s=0.05 cpu_s=6.64 max_rss_bytes=65470464 load1=7.23
+worst threads=default run=1 real_s=1.78 user_s=6.66 sys_s=0.06 cpu_s=6.72 max_rss_bytes=67944448 load1=6.89
+worst threads=10 run=1 real_s=1.21 user_s=9.86 sys_s=0.06 cpu_s=9.92 max_rss_bytes=78790656 load1=6.89
+# round 2
+empty threads=1 run=1 real_s=0.17 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12107776 load1=6.89
+empty threads=2 run=1 real_s=0.18 user_s=0.99 sys_s=0.03 cpu_s=1.02 max_rss_bytes=11780096 load1=6.89
+empty threads=default run=1 real_s=0.18 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11649024 load1=6.89
+empty threads=10 run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=11714560 load1=6.89
+worst threads=1 run=1 real_s=5.82 user_s=6.50 sys_s=0.05 cpu_s=6.55 max_rss_bytes=64077824 load1=6.89
+worst threads=2 run=1 real_s=3.16 user_s=6.66 sys_s=0.05 cpu_s=6.71 max_rss_bytes=66928640 load1=6.14
+worst threads=default run=1 real_s=2.11 user_s=7.40 sys_s=0.05 cpu_s=7.45 max_rss_bytes=70008832 load1=6.14
+worst threads=10 run=1 real_s=1.45 user_s=9.65 sys_s=0.08 cpu_s=9.73 max_rss_bytes=78495744 load1=6.05
+# round 3
+empty threads=1 run=1 real_s=0.19 user_s=1.03 sys_s=0.03 cpu_s=1.06 max_rss_bytes=12255232 load1=6.05
+empty threads=2 run=1 real_s=0.21 user_s=1.03 sys_s=0.04 cpu_s=1.07 max_rss_bytes=12337152 load1=6.05
+empty threads=default run=1 real_s=0.21 user_s=1.04 sys_s=0.05 cpu_s=1.09 max_rss_bytes=12369920 load1=6.05
+empty threads=10 run=1 real_s=0.20 user_s=1.04 sys_s=0.03 cpu_s=1.07 max_rss_bytes=12238848 load1=6.05
+worst threads=1 run=1 real_s=6.55 user_s=6.86 sys_s=0.10 cpu_s=6.96 max_rss_bytes=64569344 load1=6.05
+worst threads=2 run=1 real_s=3.48 user_s=6.96 sys_s=0.09 cpu_s=7.05 max_rss_bytes=67043328 load1=6.20
+worst threads=default run=1 real_s=2.15 user_s=7.85 sys_s=0.07 cpu_s=7.92 max_rss_bytes=66863104 load1=6.75
+worst threads=10 run=1 real_s=1.44 user_s=10.40 sys_s=0.07 cpu_s=10.47 max_rss_bytes=80117760 load1=6.61
+# round 4
+empty threads=1 run=1 real_s=0.19 user_s=1.05 sys_s=0.04 cpu_s=1.09 max_rss_bytes=12402688 load1=6.61
+empty threads=2 run=1 real_s=0.20 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=11976704 load1=6.61
+empty threads=default run=1 real_s=0.19 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=12173312 load1=6.61
+empty threads=10 run=1 real_s=0.19 user_s=1.04 sys_s=0.04 cpu_s=1.08 max_rss_bytes=12337152 load1=6.61
+worst threads=1 run=1 real_s=6.51 user_s=6.88 sys_s=0.06 cpu_s=6.94 max_rss_bytes=64978944 load1=6.61
+worst threads=2 run=1 real_s=5.35 user_s=8.61 sys_s=0.06 cpu_s=8.67 max_rss_bytes=67551232 load1=6.32
+worst threads=default run=1 real_s=2.57 user_s=8.91 sys_s=0.07 cpu_s=8.98 max_rss_bytes=70991872 load1=7.25
+worst threads=10 run=1 real_s=1.65 user_s=10.55 sys_s=0.07 cpu_s=10.62 max_rss_bytes=79331328 load1=7.07
+# round 5
+empty threads=1 run=1 real_s=0.23 user_s=1.14 sys_s=0.04 cpu_s=1.18 max_rss_bytes=12451840 load1=7.07
+empty threads=2 run=1 real_s=0.26 user_s=1.11 sys_s=0.03 cpu_s=1.14 max_rss_bytes=12419072 load1=7.07
+empty threads=default run=1 real_s=0.24 user_s=1.14 sys_s=0.03 cpu_s=1.17 max_rss_bytes=12337152 load1=7.07
+empty threads=10 run=1 real_s=0.22 user_s=1.09 sys_s=0.04 cpu_s=1.13 max_rss_bytes=12402688 load1=7.07
+worst threads=1 run=1 real_s=6.00 user_s=6.64 sys_s=0.06 cpu_s=6.70 max_rss_bytes=64700416 load1=7.07
+worst threads=2 run=1 real_s=3.14 user_s=6.62 sys_s=0.05 cpu_s=6.67 max_rss_bytes=66207744 load1=6.36
+worst threads=default run=1 real_s=2.07 user_s=7.78 sys_s=0.06 cpu_s=7.84 max_rss_bytes=69648384 load1=6.36
+worst threads=10 run=1 real_s=2.39 user_s=11.06 sys_s=0.08 cpu_s=11.14 max_rss_bytes=76644352 load1=6.25
+load_after={ 6.25 7.84 5.30 }

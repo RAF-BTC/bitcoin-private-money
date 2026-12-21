@@ -1,0 +1,46 @@
+## set big: spam_block deploy --envelopes 1 --per-envelope 800 --valid 800 --per-tx 1
+date_utc=2026-12-21T00:07:30Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6
+bitcoind=Bitcoin Core daemon version v32.1.0 bitcoind tree=b7c4c69+working-tree default_threads=4
+load_before={ 4.82 18.08 17.94 }
+{
+  "activation_height": 102,
+  "anchor_height": 101,
+  "carriers": 1,
+  "envelopes": 1,
+  "envelopes_per_carrier": 1,
+  "junk_proof": "real proof of another statement",
+  "largest_carrier_weight": 3839239,
+  "records": 800,
+  "records_per_envelope": 800,
+  "reveal_vsize_per_record": 1199.7625,
+  "reveal_vsize_total": 959810,
+  "reveal_weight_total": 3839239,
+  "valid_mints_per_envelope": 800
+}
+## first sync (state at the block before the measured one)
+{"applied":2,"digest":"05bd59bea85cafbadae85a5192db357cdb9c1af8935373a211154791b1740b7d","halted":null,"hash":"131da658efea0df805b2a7db7abd0efc1bbb2044190004dd4f5550d50cc96ab6","rolled_back":0,"tip":102}
+## spam_block mine
+{
+  "block_weight": 3840171,
+  "hash": "506d662d83c195d044fb4e75f7eeb05fe9e1fd776523bbb5163be69040f15b0a",
+  "height": 103,
+  "reveals": 1
+}
+## verdicts of the measured block (sync --verbose)
+103 506d662d83c195d044fb4e75f7eeb05fe9e1fd776523bbb5163be69040f15b0a f49f622a31de50b1594978a452f8ae593ea42d1af165208d4ea54f02571a03cb accepted=800 rejected=0
+{"applied":1,"digest":"f49f622a31de50b1594978a452f8ae593ea42d1af165208d4ea54f02571a03cb","halted":null,"hash":"506d662d83c195d044fb4e75f7eeb05fe9e1fd776523bbb5163be69040f15b0a","rolled_back":0,"tip":103}
+{"burned":0,"digest":"f49f622a31de50b1594978a452f8ae593ea42d1af165208d4ea54f02571a03cb","hash":"506d662d83c195d044fb4e75f7eeb05fe9e1fd776523bbb5163be69040f15b0a","leaf_count":2400,"minted":800,"nullifiers":1600,"records":800,"root":"880fd6bab55d9c47573c8b3b1b2ac94de8639d1d4820fc778e9298d6102ccb1b","supply":800,"tip":103}
+## timing of set big: empty block 509532ecc5908a089ab7948a8d681e83fab88144463088fbd442c007172ab741, measured block 506d662d83c195d044fb4e75f7eeb05fe9e1fd776523bbb5163be69040f15b0a, same height, same starting state
+date_utc=2026-12-21T00:10:52Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6 default_threads=4
+load_before={ 7.49 13.08 15.82 }
+# round 1
+empty threads=1 run=1 real_s=0.18 user_s=1.02 sys_s=0.03 cpu_s=1.05 max_rss_bytes=11993088 load1=5.35 busiest_other_process_during_run=1.6:Claude
+empty threads=default run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12189696 load1=5.35 busiest_other_process_during_run=1.8:Claude
+big threads=1 run=1 real_s=6.64 user_s=7.38 sys_s=0.05 cpu_s=7.43 max_rss_bytes=76333056 load1=5.35 busiest_other_process_during_run=7.5:node
+big threads=default run=1 real_s=6.64 user_s=7.37 sys_s=0.05 cpu_s=7.42 max_rss_bytes=76365824 load1=4.68 busiest_other_process_during_run=46.9:Google
+# round 2
+empty threads=1 run=1 real_s=0.19 user_s=1.06 sys_s=0.04 cpu_s=1.10 max_rss_bytes=12369920 load1=4.20 busiest_other_process_during_run=5.0:node
+empty threads=default run=1 real_s=0.19 user_s=1.06 sys_s=0.04 cpu_s=1.10 max_rss_bytes=11829248 load1=4.20 busiest_other_process_during_run=24.4:Google
+big threads=1 run=1 real_s=6.63 user_s=7.38 sys_s=0.05 cpu_s=7.43 max_rss_bytes=76431360 load1=4.02 busiest_other_process_during_run=24.6:node
+big threads=default run=1 real_s=6.65 user_s=7.41 sys_s=0.06 cpu_s=7.47 max_rss_bytes=76726272 load1=3.86 busiest_other_process_during_run=67.0:node
+load_after={ 3.79 10.90 14.80 }

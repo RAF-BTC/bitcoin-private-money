@@ -1,0 +1,67 @@
+## timing of set worst: empty block 6eba898de1afbf74e0a94ad5829f9e0c2178f98ea79f1ddecefe4d4aa81feda2, measured block 27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768, same height, same starting state
+date_utc=2026-12-20T23:28:44Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6 default_threads=4
+load_before={ 6.72 6.33 5.46 }
+# round 1
+empty threads=1 run=1 real_s=0.19 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=12435456 load1=6.26 busiest_other_process=100.0:Python
+empty threads=2 run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12124160 load1=6.26 busiest_other_process=99.7:Python
+empty threads=default run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11862016 load1=6.26 busiest_other_process=4.5:Application
+empty threads=10 run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=12042240 load1=6.26 busiest_other_process=2.4:node
+worst threads=1 run=1 real_s=5.82 user_s=6.50 sys_s=0.05 cpu_s=6.55 max_rss_bytes=64208896 load1=5.92 busiest_other_process=3.6:Google
+worst threads=2 run=1 real_s=3.11 user_s=6.59 sys_s=0.04 cpu_s=6.63 max_rss_bytes=65519616 load1=5.60 busiest_other_process=4.5:node
+worst threads=default run=1 real_s=1.76 user_s=6.75 sys_s=0.06 cpu_s=6.81 max_rss_bytes=68354048 load1=5.40 busiest_other_process=3.3:Google
+worst threads=10 run=1 real_s=1.27 user_s=9.91 sys_s=0.06 cpu_s=9.97 max_rss_bytes=77185024 load1=5.40 busiest_other_process=3.0:bitcoind
+# round 2
+empty threads=1 run=1 real_s=0.17 user_s=1.03 sys_s=0.03 cpu_s=1.06 max_rss_bytes=11976704 load1=5.76 busiest_other_process=1.2:ord
+empty threads=2 run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11960320 load1=5.76 busiest_other_process=1.3:Application
+empty threads=default run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11747328 load1=5.76 busiest_other_process=0.8:ord
+empty threads=10 run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=11829248 load1=5.76 busiest_other_process=1.2:Google
+worst threads=1 run=1 real_s=9.88 user_s=9.88 sys_s=0.10 cpu_s=9.98 max_rss_bytes=63520768 load1=6.26 busiest_other_process=41.1:XprotectService
+worst threads=2 run=1 real_s=6.34 user_s=10.39 sys_s=0.05 cpu_s=10.44 max_rss_bytes=64634880 load1=6.93 busiest_other_process=216.0:rustc
+worst threads=default run=1 real_s=2.20 user_s=8.24 sys_s=0.07 cpu_s=8.31 max_rss_bytes=70369280 load1=7.14 busiest_other_process=99.0:rustc
+worst threads=10 run=1 real_s=1.52 user_s=10.90 sys_s=0.08 cpu_s=10.98 max_rss_bytes=80527360 load1=7.14 busiest_other_process=100.0:rustc
+# round 3
+empty threads=1 run=1 real_s=0.19 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=12402688 load1=6.72 busiest_other_process=99.8:rustc
+empty threads=2 run=1 real_s=0.19 user_s=1.03 sys_s=0.03 cpu_s=1.06 max_rss_bytes=12353536 load1=6.72 busiest_other_process=100.0:rustc
+empty threads=default run=1 real_s=0.19 user_s=1.03 sys_s=0.03 cpu_s=1.06 max_rss_bytes=12173312 load1=6.72 busiest_other_process=97.2:rustc
+empty threads=10 run=1 real_s=0.19 user_s=1.05 sys_s=0.03 cpu_s=1.08 max_rss_bytes=12206080 load1=6.72 busiest_other_process=93.1:rustc
+worst threads=1 run=1 real_s=11.78 user_s=9.93 sys_s=0.09 cpu_s=10.02 max_rss_bytes=61702144 load1=6.35 busiest_other_process=55.1:mds
+worst threads=2 run=1 real_s=5.96 user_s=10.24 sys_s=0.08 cpu_s=10.32 max_rss_bytes=64323584 load1=11.27 busiest_other_process=75.0:rustc
+worst threads=default run=1 real_s=2.22 user_s=8.37 sys_s=0.06 cpu_s=8.43 max_rss_bytes=70385664 load1=11.12 busiest_other_process=99.0:rustc
+worst threads=10 run=1 real_s=1.60 user_s=11.19 sys_s=0.08 cpu_s=11.27 max_rss_bytes=79904768 load1=11.12 busiest_other_process=97.5:rustc
+# round 4
+empty threads=1 run=1 real_s=0.76 user_s=1.33 sys_s=0.01 cpu_s=1.34 max_rss_bytes=11747328 load1=10.47 busiest_other_process=668.8:rustc
+empty threads=2 run=1 real_s=0.82 user_s=1.26 sys_s=0.01 cpu_s=1.27 max_rss_bytes=11780096 load1=10.47 busiest_other_process=651.2:rustc
+empty threads=default run=1 real_s=0.33 user_s=1.29 sys_s=0.04 cpu_s=1.33 max_rss_bytes=12058624 load1=12.12 busiest_other_process=428.7:rustc
+empty threads=10 run=1 real_s=0.24 user_s=1.22 sys_s=0.04 cpu_s=1.26 max_rss_bytes=11976704 load1=12.12 busiest_other_process=182.6:rustc
+worst threads=1 run=1 real_s=10.59 user_s=9.24 sys_s=0.08 cpu_s=9.32 max_rss_bytes=65945600 load1=11.63 busiest_other_process=251.0:rustc
+worst threads=2 run=1 real_s=9.71 user_s=11.11 sys_s=0.06 cpu_s=11.17 max_rss_bytes=65273856 load1=12.67 busiest_other_process=909.1:rustc
+worst threads=default run=1 real_s=5.08 user_s=10.62 sys_s=0.05 cpu_s=10.67 max_rss_bytes=69648384 load1=16.84 busiest_other_process=523.2:pbit_circuit-bc4ad34e85f5104e
+worst threads=10 run=1 real_s=3.59 user_s=11.37 sys_s=0.05 cpu_s=11.42 max_rss_bytes=76234752 load1=18.22 busiest_other_process=765.6:pbit_circuit-bc4ad34e85f5104e
+# round 5
+empty threads=1 run=1 real_s=0.90 user_s=1.30 sys_s=0.01 cpu_s=1.31 max_rss_bytes=12075008 load1=18.60 busiest_other_process=862.5:pbit_circuit-bc4ad34e85f5104e
+empty threads=2 run=1 real_s=0.83 user_s=1.21 sys_s=0.01 cpu_s=1.22 max_rss_bytes=12140544 load1=18.60 busiest_other_process=815.2:pbit_circuit-bc4ad34e85f5104e
+empty threads=default run=1 real_s=0.79 user_s=1.24 sys_s=0.00 cpu_s=1.24 max_rss_bytes=11993088 load1=18.79 busiest_other_process=887.6:pbit_circuit-bc4ad34e85f5104e
+empty threads=10 run=1 real_s=0.68 user_s=1.26 sys_s=0.02 cpu_s=1.28 max_rss_bytes=12091392 load1=18.79 busiest_other_process=854.8:pbit_circuit-bc4ad34e85f5104e
+worst threads=1 run=1 real_s=8.22 user_s=8.35 sys_s=0.14 cpu_s=8.49 max_rss_bytes=64339968 load1=17.53 busiest_other_process=28.2:node
+worst threads=2 run=1 real_s=3.35 user_s=7.03 sys_s=0.06 cpu_s=7.09 max_rss_bytes=66371584 load1=16.52 busiest_other_process=732.1:review_wave5-cf715134f6eb8be0
+worst threads=default run=1 real_s=1.89 user_s=7.35 sys_s=0.06 cpu_s=7.41 max_rss_bytes=67403776 load1=15.84 busiest_other_process=8.7:node
+worst threads=10 run=1 real_s=1.38 user_s=10.73 sys_s=0.07 cpu_s=10.80 max_rss_bytes=80084992 load1=15.84 busiest_other_process=1.9:Google
+# round 6
+empty threads=1 run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12058624 load1=13.64 busiest_other_process=25.7:Google
+empty threads=2 run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12042240 load1=13.64 busiest_other_process=9.4:Google
+empty threads=default run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11780096 load1=13.64 busiest_other_process=3.4:Google
+empty threads=10 run=1 real_s=0.17 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11763712 load1=13.64 busiest_other_process=2.1:Google
+worst threads=1 run=1 real_s=5.76 user_s=6.53 sys_s=0.05 cpu_s=6.58 max_rss_bytes=63750144 load1=12.71 busiest_other_process=10.2:node
+worst threads=2 run=1 real_s=3.14 user_s=6.60 sys_s=0.05 cpu_s=6.65 max_rss_bytes=66224128 load1=11.85 busiest_other_process=2.0:Google
+worst threads=default run=1 real_s=3.90 user_s=10.45 sys_s=0.13 cpu_s=10.58 max_rss_bytes=70402048 load1=11.85 busiest_other_process=44.8:Python
+worst threads=10 run=1 real_s=3.04 user_s=11.56 sys_s=0.09 cpu_s=11.65 max_rss_bytes=72417280 load1=12.66 busiest_other_process=59.8:rustc
+# round 7
+empty threads=1 run=1 real_s=0.22 user_s=1.17 sys_s=0.04 cpu_s=1.21 max_rss_bytes=12435456 load1=12.95 busiest_other_process=100.0:rustc
+empty threads=2 run=1 real_s=0.23 user_s=1.19 sys_s=0.04 cpu_s=1.23 max_rss_bytes=12238848 load1=12.95 busiest_other_process=98.4:rustc
+empty threads=default run=1 real_s=0.26 user_s=1.23 sys_s=0.04 cpu_s=1.27 max_rss_bytes=12337152 load1=12.95 busiest_other_process=99.3:rustc
+empty threads=10 run=1 real_s=0.25 user_s=1.23 sys_s=0.04 cpu_s=1.27 max_rss_bytes=12206080 load1=12.95 busiest_other_process=92.5:rustc
+worst threads=1 run=1 real_s=6.95 user_s=7.71 sys_s=0.07 cpu_s=7.78 max_rss_bytes=64634880 load1=13.52 busiest_other_process=602.8:rustc
+worst threads=2 run=1 real_s=3.39 user_s=7.11 sys_s=0.06 cpu_s=7.17 max_rss_bytes=66568192 load1=12.67 busiest_other_process=100.0:rustc
+worst threads=default run=1 real_s=2.22 user_s=8.30 sys_s=0.06 cpu_s=8.36 max_rss_bytes=70107136 load1=12.38 busiest_other_process=100.0:rustc
+worst threads=10 run=1 real_s=1.52 user_s=10.83 sys_s=0.08 cpu_s=10.91 max_rss_bytes=80658432 load1=12.38 busiest_other_process=99.8:rustc
+load_after={ 12.38 9.63 7.03 }

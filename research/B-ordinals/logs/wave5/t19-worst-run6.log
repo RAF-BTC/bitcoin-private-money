@@ -1,0 +1,39 @@
+## timing of set worst: empty block 6eba898de1afbf74e0a94ad5829f9e0c2178f98ea79f1ddecefe4d4aa81feda2, measured block 27019db39b73b08ca6bb47736778148fd5bd43b38fbb931fbb54c90c27803768, same height, same starting state
+date_utc=2026-12-21T14:58:39Z cpu=Apple M4 cores=10 perf_cores=4 eff_cores=6 default_threads=4
+load_before={ 2.36 2.20 2.15 }
+# round 1
+empty threads=1 run=1 real_s=1.26 user_s=1.19 sys_s=0.01 cpu_s=1.20 max_rss_bytes=12025856 load1=2.45 busiest_other_process_during_run=90.3:Python
+empty threads=default run=1 real_s=0.21 user_s=1.07 sys_s=0.04 cpu_s=1.11 max_rss_bytes=12107776 load1=6.89 busiest_other_process_during_run=2.5:Google
+empty threads=10 run=1 real_s=0.17 user_s=1.02 sys_s=0.03 cpu_s=1.05 max_rss_bytes=12238848 load1=6.89 busiest_other_process_during_run=7.2:node
+worst threads=1 run=1 real_s=6.00 user_s=6.64 sys_s=0.07 cpu_s=6.71 max_rss_bytes=64782336 load1=6.42 busiest_other_process_during_run=244.1:f-circuit
+worst threads=default run=1 real_s=1.77 user_s=6.70 sys_s=0.06 cpu_s=6.76 max_rss_bytes=68075520 load1=4.42 busiest_other_process_during_run=21.0:WindowServer
+worst threads=10 run=1 real_s=1.35 user_s=9.71 sys_s=0.09 cpu_s=9.80 max_rss_bytes=77643776 load1=4.42 busiest_other_process_during_run=49.4:Google
+# round 2
+empty threads=1 run=1 real_s=0.17 user_s=1.02 sys_s=0.03 cpu_s=1.05 max_rss_bytes=12009472 load1=4.86 busiest_other_process_during_run=17.2:Google
+empty threads=default run=1 real_s=0.18 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11894784 load1=4.86 busiest_other_process_during_run=11.7:Google
+empty threads=10 run=1 real_s=0.18 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=12075008 load1=4.86 busiest_other_process_during_run=9.3:Google
+worst threads=1 run=1 real_s=6.00 user_s=6.63 sys_s=0.08 cpu_s=6.71 max_rss_bytes=64815104 load1=7.00 busiest_other_process_during_run=32.0:Google
+worst threads=default run=1 real_s=2.33 user_s=7.94 sys_s=0.06 cpu_s=8.00 max_rss_bytes=67534848 load1=6.47 busiest_other_process_during_run=267.9:f-circuit
+worst threads=10 run=1 real_s=1.30 user_s=9.76 sys_s=0.09 cpu_s=9.85 max_rss_bytes=79380480 load1=4.89 busiest_other_process_during_run=18.1:WindowServer
+# round 3
+empty threads=1 run=1 real_s=0.19 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=11862016 load1=4.74 busiest_other_process_during_run=18.8:WindowServer
+empty threads=default run=1 real_s=0.18 user_s=1.00 sys_s=0.03 cpu_s=1.03 max_rss_bytes=11862016 load1=4.74 busiest_other_process_during_run=14.4:Google
+empty threads=10 run=1 real_s=0.18 user_s=0.99 sys_s=0.03 cpu_s=1.02 max_rss_bytes=11763712 load1=4.74 busiest_other_process_during_run=12.1:Google
+worst threads=1 run=1 real_s=6.08 user_s=6.75 sys_s=0.07 cpu_s=6.82 max_rss_bytes=64782336 load1=4.44 busiest_other_process_during_run=99.6:duetexpertd
+worst threads=default run=1 real_s=1.82 user_s=6.73 sys_s=0.09 cpu_s=6.82 max_rss_bytes=67502080 load1=4.73 busiest_other_process_during_run=18.8:duetexpertd
+worst threads=10 run=1 real_s=1.35 user_s=10.06 sys_s=0.18 cpu_s=10.24 max_rss_bytes=77545472 load1=4.73 busiest_other_process_during_run=17.5:node
+# round 4
+empty threads=1 run=1 real_s=0.18 user_s=1.02 sys_s=0.04 cpu_s=1.06 max_rss_bytes=12124160 load1=6.80 busiest_other_process_during_run=9.4:Google
+empty threads=default run=1 real_s=0.23 user_s=1.05 sys_s=0.04 cpu_s=1.09 max_rss_bytes=12238848 load1=6.80 busiest_other_process_during_run=20.4:Python
+empty threads=10 run=1 real_s=0.19 user_s=1.03 sys_s=0.04 cpu_s=1.07 max_rss_bytes=12140544 load1=6.80 busiest_other_process_during_run=23.5:Python
+worst threads=1 run=1 real_s=6.35 user_s=6.96 sys_s=0.09 cpu_s=7.05 max_rss_bytes=64389120 load1=6.66 busiest_other_process_during_run=100.0:Python
+worst threads=default run=1 real_s=2.08 user_s=7.33 sys_s=0.31 cpu_s=7.64 max_rss_bytes=69500928 load1=5.51 busiest_other_process_during_run=17.6:Google
+worst threads=10 run=1 real_s=1.43 user_s=10.31 sys_s=0.23 cpu_s=10.54 max_rss_bytes=77774848 load1=5.39 busiest_other_process_during_run=9.6:WindowServer
+# round 5
+empty threads=1 run=1 real_s=0.18 user_s=1.00 sys_s=0.04 cpu_s=1.04 max_rss_bytes=12206080 load1=5.11 busiest_other_process_during_run=14.2:WindowServer
+empty threads=default run=1 real_s=0.18 user_s=1.01 sys_s=0.03 cpu_s=1.04 max_rss_bytes=12337152 load1=5.11 busiest_other_process_during_run=11.7:WindowServer
+empty threads=10 run=1 real_s=0.18 user_s=1.00 sys_s=0.04 cpu_s=1.04 max_rss_bytes=11862016 load1=5.11 busiest_other_process_during_run=9.7:WindowServer
+worst threads=1 run=1 real_s=6.02 user_s=6.71 sys_s=0.08 cpu_s=6.79 max_rss_bytes=64323584 load1=4.56 busiest_other_process_during_run=29.3:Google
+worst threads=default run=1 real_s=2.06 user_s=7.63 sys_s=0.12 cpu_s=7.75 max_rss_bytes=70664192 load1=4.70 busiest_other_process_during_run=38.0:Google
+worst threads=10 run=1 real_s=1.43 user_s=10.17 sys_s=0.13 cpu_s=10.30 max_rss_bytes=78331904 load1=4.70 busiest_other_process_during_run=21.1:WindowServer
+load_after={ 4.70 4.53 3.36 }
