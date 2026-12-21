@@ -164,7 +164,7 @@
   }
  ],
  "jobs": 10,
- "mutants_wall_s": 52.2,
+ "mutants_wall_s": 49.7,
  "params_load_s": 0.004,
  "python": "3.9.6",
  "python_reasons": {
@@ -178,16 +178,11 @@
  },
  "result": "PASS",
  "timing_single_thread": {
-  "invalid_median_s": 0.2141,
+  "invalid_median_s": 0.2107,
   "samples_invalid": 5,
   "samples_valid": 15,
-  "valid_max_s": 0.2407,
-  "valid_median_s": 0.2197
- },
- "unit_tests": {
-  "errors": 0,
-  "failures": 0,
-  "run": 29
+  "valid_max_s": 0.216,
+  "valid_median_s": 0.2144
  },
  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd"
 }

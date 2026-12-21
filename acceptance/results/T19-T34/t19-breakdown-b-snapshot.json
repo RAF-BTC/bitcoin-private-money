@@ -1,0 +1,132 @@
+{
+ "load_before": [
+  4.501953125,
+  4.40234375,
+  3.4140625
+ ],
+ "ledger_binary": "pbit-ledger sha256=e47cf65a51b24b6e344f9a5fc450b61b65192976972c820392dd803a2aa0910b (outside the repository)",
+ "empty": {
+  "b_cpu_s": [
+   1.09,
+   1.05,
+   1.1,
+   1.1400000000000001,
+   1.08
+  ],
+  "b_cpu_median_s": 1.09,
+  "b_verbose_last_line": [
+   "{\"applied\":1,\"digest\":\"2b933c059ae9f0730e6ba847cb23b156eca19616e1c865ffe6ce8ac7ae32372c\",\"halted\":null,\"hash\":\"40e572398fad6941e02e68014e2bcdf519e4c450b2c61aba734506658784eea6\",\"rolled_back\":0,\"tip\":2253}"
+  ],
+  "reveal_vsize_total": 0,
+  "load_avg": [
+   4.501953125,
+   4.40234375,
+   3.4140625
+  ]
+ },
+ "V7_proof_of_another_statement": {
+  "b_cpu_s": [
+   1.98,
+   1.79,
+   1.79,
+   1.78,
+   1.79
+  ],
+  "b_cpu_median_s": 1.79,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"b01fd26e2ea897ce3128525eb503fb250d5c3d1a0b6dd9b572c1e8b125beedad\",\"halted\":null,\"hash\":\"1554a25c987bda3e9cd025226ffea9f302c159967096819f5736641429af8b55\",\"rolled_back\":0,\"tip\":2255}"
+  ],
+  "reveal_vsize_total": 130200,
+  "load_avg": [
+   4.50439453125,
+   4.4052734375,
+   3.42626953125
+  ],
+  "b_us_per_carrier": 7000.0
+ },
+ "V3_future_anchor": {
+  "b_cpu_s": [
+   1.1,
+   1.08,
+   1.1,
+   1.07,
+   1.07
+  ],
+  "b_cpu_median_s": 1.08,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"952607cc9ddc274cb9c3c0a26c5c371ca79e4e1d04bf6c9ba678af3ea735cc53\",\"halted\":null,\"hash\":\"2f5800f8010da3fda11e6f1302430451af0b3130e69fa9d966cb6ccf7663108c\",\"rolled_back\":0,\"tip\":2257}"
+  ],
+  "reveal_vsize_total": 130200,
+  "load_avg": [
+   4.84912109375,
+   4.48876953125,
+   3.46728515625
+  ],
+  "b_us_per_carrier": -100.0
+ },
+ "V2_noncanonical_nf": {
+  "b_cpu_s": [
+   1.11,
+   1.09,
+   1.1300000000000001,
+   1.11,
+   1.1
+  ],
+  "b_cpu_median_s": 1.11,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"7c3f097d540f8143a32abf955271300c5ef513ff43f836f9c65c4bb6386f2522\",\"halted\":null,\"hash\":\"7f6ad1d5ed7ea2f64494d0cb6ac412065d333935b2160c58be9e794c53fc2ee7\",\"rolled_back\":0,\"tip\":2259}"
+  ],
+  "reveal_vsize_total": 130200,
+  "load_avg": [
+   4.6298828125,
+   4.46240234375,
+   3.47607421875
+  ],
+  "b_us_per_carrier": 200.0
+ },
+ "V1_record_version_00": {
+  "b_cpu_s": [
+   1.1400000000000001,
+   1.06,
+   1.04,
+   1.04,
+   1.05
+  ],
+  "b_cpu_median_s": 1.05,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"6ac72e388d86a8db17c2002ad4b67b2d1acf4afaab6c5e3b5dd2accedeed63fd\",\"halted\":null,\"hash\":\"3465fa65dd4194958b28d913e1f7bf17f37668994f25041c6d138762d662b042\",\"rolled_back\":0,\"tip\":2261}"
+  ],
+  "reveal_vsize_total": 130200,
+  "load_avg": [
+   5.1796875,
+   4.580078125,
+   3.52880859375
+  ],
+  "b_us_per_carrier": -400.0
+ },
+ "framing_error": {
+  "b_cpu_s": [
+   1.1400000000000001,
+   1.11,
+   1.08,
+   1.09,
+   1.07
+  ],
+  "b_cpu_median_s": 1.09,
+  "b_verbose_last_line": [
+   "{\"applied\":2,\"digest\":\"3d3f26d64b34280673e8d395de228433d382f2c104e99449d1ee16e60922922b\",\"halted\":null,\"hash\":\"6a571338cc519901e154e498dcfcacb18bdff7e6eb0059f3c94bacd7f4380ed2\",\"rolled_back\":0,\"tip\":2263}"
+  ],
+  "reveal_vsize_total": 127700,
+  "load_avg": [
+   5.14501953125,
+   4.59326171875,
+   3.54541015625
+  ],
+  "b_us_per_carrier": 0.0
+ },
+ "load_after": [
+  5.14501953125,
+  4.59326171875,
+  3.54541015625
+ ]
+}

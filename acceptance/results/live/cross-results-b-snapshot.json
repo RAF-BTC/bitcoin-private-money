@@ -1,0 +1,18 @@
+{
+ "heights": 67,
+ "tip": 177,
+ "accepted_records": 17,
+ "refused_records": 154,
+ "B_vs_F_differences": [],
+ "F_follower_vs_F_fresh_differences": [],
+ "B_rolled_back_last_sync": [
+  "2"
+ ],
+ "orphaned_txids": [
+  "b3687742a02c3f7f277eb956a9c45525ad36082728967dbcbb4c79be8f74245a",
+  "c40ca286e7c1b0058b0006995fbf971f9143acf8b2b49dd7764b75dd26e9e198"
+ ],
+ "new_branch_txid": "a4d6a7c1205761a607dd0e130d3df6338216716c66b50d071b69d8b1e261d9ed",
+ "ledger_binary": "pbit-ledger sha256=e47cf65a51b24b6e344f9a5fc450b61b65192976972c820392dd803a2aa0910b (outside the repository)",
+ "pass": true
+}

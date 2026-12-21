@@ -1,0 +1,8 @@
+T19b empty {"height": 2253, "b_cpu_median_s": 1.09, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V7_proof_of_another_statement {"height": 2255, "b_cpu_median_s": 1.79, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V3_future_anchor {"height": 2257, "b_cpu_median_s": 1.08, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V2_noncanonical_nf {"height": 2259, "b_cpu_median_s": 1.11, "f_python_wall_s": 0.0, "f_results": {}}
+T19b V1_record_version_00 {"height": 2261, "b_cpu_median_s": 1.05, "f_python_wall_s": 0.0, "f_results": {}}
+T19b framing_error {"height": 2263, "b_cpu_median_s": 1.09, "f_python_wall_s": 0.0, "f_results": {}}
+{"empty": null, "V7_proof_of_another_statement": 7000.0, "V3_future_anchor": -100.0, "V2_noncanonical_nf": 200.0, "V1_record_version_00": -400.0, "framing_error": 0.0}
+exit=0

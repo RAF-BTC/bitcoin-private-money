@@ -1,49 +1,167 @@
 {
- "utc": "2026-12-20T14:16:53Z",
- "seconds": 13.5,
+ "utc": "2026-12-21T15:00:56Z",
+ "seconds": 32.7,
+ "mode": "live",
  "node": "/Satoshi:32.1.0/",
- "chain": "regtest",
  "manifest": {
-  "activation_height": 4773,
+  "activation_height": 111,
   "anchor_window": 2016,
-  "min_carrier_feerate": 1,
   "asset": {
    "decimals": 0,
    "issuer_xonly": "c11bc379e7422f9533b4c720d957aa569a38c6fe92710a839a52056afc664928",
    "name": "PBIT-TEST",
    "supply_cap": 21000000
   },
+  "min_carrier_feerate": 1,
   "network": "regtest",
-  "poseidon_params_sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
-  "protocol": "PBIT",
   "poseidon_params_inscription": "b6f9ca3947f0845b45239f8c6d1ce84e5eb2666902d5699014d7ae7a346018bai0",
+  "poseidon_params_sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+  "protocol": "PBIT",
+  "source_inscription": "0ac47dfb673015c4d2ce56f9a0977eec86e83a810796503fb7662a335a9e7406i0",
+  "source_sha256": "8e4cb618797cc71371eaa25758842d65011fcc6824f2943ecb3911c25098fc84",
   "spec_inscription": "613e9f4b199cb0dd3f05cf3e8a3790ff8a07607365b3cbbc0232f7aa16473b2ci0",
-  "spec_sha256": "1304ab03656c5e708405f4638b35e4786de10e7c0f88f9d36478cc5a5cc6f095",
+  "spec_sha256": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
   "version": 0,
   "vks": [
    {
     "index": 0,
-    "system": "TEST-ONLY trapdoor VK (F)",
-    "vk_sha256": "cb49458357a739d9f94c82b462e377667cf29b01f0d389a8c856289cd91982fc",
+    "system": "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2",
     "vk_inscription": "fcc32a2117a9a4d9e200ed31a5fb6ca36657a6bf621e8f2aab6679b213656275i0",
-    "pk_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "vk_sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd"
    }
   ]
  },
  "manifest_id": "2bed00ae4c1de4be399b993caf23a7fa9a579fcb89dc40f4699fe753533febdci0",
- "vk": "TEST-ONLY trapdoor VK, simulated proofs",
+ "manifest_sha256": "ec20254150d0405b4b23da3052987f316c391b805d0adb7aad1075255597dd07",
+ "proofs_made_by_f_circuit": 39,
+ "accepted_records": 15,
+ "tip_digest": "159 99e71f7dab38cbb23c4f23c167554eaa8482fe83f3fb05e4295b1440f6b4ce3f",
  "results": [
   {
    "id": "L01",
    "plan": "T24/T28",
-   "desc": "MINT 1000, firma emittente valida",
+   "desc": "MINT 1000, firma emittente valida, anchor = attivazione - 1",
    "core": {
+    "fee_sat": 2640,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 612,
-    "vsize": 306,
+    "vsize": 1320
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L15a",
+   "plan": "T35",
+   "desc": "BURN 1001 con S = 1000",
+   "core": {
+    "fee_sat": 2618,
     "mined": true,
-    "block": "1962f8a7f595fe370103afd418604e0c56eec0f6f61df8bd38ac5507d54591ad"
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1309
+   },
+   "client_python": [
+    "V5_TURNSTILE"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_TURNSTILE"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L15b",
+   "plan": "T35/T17",
+   "desc": "BURN 400 con S = 1000 (prova reale)",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1309
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L16b",
+   "plan": "T35",
+   "desc": "BURN 600 = S residuo (prova reale)",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1309
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L16c",
+   "plan": "T35",
+   "desc": "BURN 1 con S = 0",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1309
+   },
+   "client_python": [
+    "V5_TURNSTILE"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_TURNSTILE"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L01b",
+   "plan": "T24",
+   "desc": "secondo MINT 1000 in tre note",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1320
    },
    "client_python": [
     "ACCEPTED"
@@ -60,14 +178,13 @@
   {
    "id": "L02",
    "plan": "T24",
-   "desc": "TRANSFER valido",
+   "desc": "TRANSFER valido (prova reale)",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "56f14179469d5ee00ddde033b0d135d142636c42b781d37b142e1377adffdeed"
+    "vsize": 1302
    },
    "client_python": [
     "ACCEPTED"
@@ -86,46 +203,44 @@
    "plan": "T01",
    "desc": "prova con un bit alterato",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "1a7244d605f0b55680b23cfb30171e059319d6297aa41ad906d430fdc84ed668"
+    "vsize": 1302
    },
    "client_python": [
-    "V2_PROOF_POINT"
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "V2_PROOF_POINT"
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
   {
    "id": "L03b",
    "plan": "T01",
-   "desc": "prova di un altro record",
+   "desc": "prova valida di un altro record",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "373982359f4fa07215a314893c9146a36438a0cd15ce065ae13a24b238106dfb"
+    "vsize": 1302
    },
    "client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
@@ -134,12 +249,11 @@
    "plan": "T04c",
    "desc": "nf_0 = nf_1",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "1c34ae571b3f4005bfdd2c64a1ff0d91db3432fdc7c5b026592df6b576e9f6b8"
+    "vsize": 1302
    },
    "client_python": [
     "V4_NF_EQUAL"
@@ -156,14 +270,13 @@
   {
    "id": "L05",
    "plan": "T04d",
-   "desc": "nf_0 codificato come nf + r",
+   "desc": "nf_0 codificato come nf + p",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "74c24b9242b1afc526bc5d7912d3c104d23ceb76dbc9f5c23e1f0d9df988f29c"
+    "vsize": 1302
    },
    "client_python": [
     "V2_NONCANONICAL"
@@ -182,12 +295,11 @@
    "plan": "T04a/T10",
    "desc": "replay del record di L02 in un'altra tx",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "04114445c75b227c8afcc1bbcd54a500c8173e89378e036d28442c8ccbf7b88d"
+    "vsize": 1302
    },
    "client_python": [
     "V4_NF_SPENT"
@@ -204,14 +316,13 @@
   {
    "id": "L07",
    "plan": "T04b/T31",
-   "desc": "stesso nullifier in due record della stessa tx",
+   "desc": "stesso nullifier in due record dello stesso envelope",
    "core": {
+    "fee_sat": 4966,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 912,
-    "vsize": 456,
-    "mined": true,
-    "block": "7b9aa1971097f8ebcdb41f731aee0e1594f4f15992a736551f00b02bff909ac5"
+    "vsize": 2483
    },
    "client_python": [
     "ACCEPTED",
@@ -230,26 +341,50 @@
   {
    "id": "L08",
    "plan": "T31",
-   "desc": "prova invalida nello stesso batch: tutto annullato",
+   "desc": "prova invalida nello stesso envelope: tutto annullato",
    "core": {
+    "fee_sat": 4966,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 912,
-    "vsize": 456,
-    "mined": true,
-    "block": "34e0bad1ddf63775d07d552253cc08caae8b2160c132b30a1a38f2d6990e2097"
+    "vsize": 2483
    },
    "client_python": [
-    "V7_BATCH_FAILED_BY_OTHER",
-    "V7_BATCH_FAILED"
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "V7_BATCH_FAILED_BY_OTHER",
-    "V7_BATCH_FAILED"
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L08b",
+   "plan": "T31",
+   "desc": "come L08 con l'ordine invertito",
+   "core": {
+    "fee_sat": 4966,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 2483
+   },
+   "client_python": [
+    "V7_PROOF_INVALID",
+    "V7_ENVELOPE_VOID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID",
+    "V7_ENVELOPE_VOID"
    ],
    "pass": true
   },
@@ -258,8 +393,8 @@
    "plan": "T04b/T04e",
    "desc": "due tx dello stesso blocco con lo stesso nullifier",
    "core": {
-    "testmempoolaccept": true,
-    "mined": true
+    "mined": true,
+    "testmempoolaccept": true
    },
    "client_python": [
     "ACCEPTED",
@@ -280,12 +415,11 @@
    "plan": "T30",
    "desc": "tx portante a 0,5 sat/vB (sotto il minimo del manifest)",
    "core": {
+    "fee_sat": 651,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 144,
-    "vsize": 288,
-    "mined": true,
-    "block": "78e7e0d0f45076fab7e47ece44d679c8c5f8ca25669d1c867dd5e9cd4db01397"
+    "vsize": 1302
    },
    "client_python": [
     "V-1_FEE_FLOOR"
@@ -296,20 +430,42 @@
    ],
    "expected_client_python": [
     "V-1_FEE_FLOOR"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L10b",
+   "plan": "T30",
+   "desc": "lo stesso record ripubblicato a 1 sat/vB",
+   "core": {
+    "fee_sat": 1302,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
    ],
    "pass": true
   },
   {
    "id": "L11",
    "plan": "T33",
-   "desc": "expiry_height < altezza di inclusione",
+   "desc": "expiry_height = altezza di inclusione - 1",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "5aa90e24bbe5f5693d076b691fc7fc113f460cce6bdafa424a5b5c97e1c8cbdc"
+    "vsize": 1302
    },
    "client_python": [
     "V3_EXPIRED"
@@ -324,16 +480,38 @@
    "pass": true
   },
   {
-   "id": "L12",
-   "plan": "T34",
-   "desc": "anchor_height = altezza di inclusione",
+   "id": "L11b",
+   "plan": "T33",
+   "desc": "expiry_height = altezza di inclusione",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
+    "vsize": 1302
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L12",
+   "plan": "T03/T34",
+   "desc": "anchor_height = altezza di inclusione",
+   "core": {
+    "fee_sat": 2604,
     "mined": true,
-    "block": "52991e273c04cdd3156467e7717d91eb9b7d2b0cc0ad55c1f01d77b32e8ea448"
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
    },
    "client_python": [
     "V3_ANCHOR_WINDOW"
@@ -349,15 +527,37 @@
   },
   {
    "id": "L13",
-   "plan": "T28",
+   "plan": "T02/T28",
    "desc": "MINT con firma dell'emittente errata",
    "core": {
+    "fee_sat": 2640,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 612,
-    "vsize": 306,
+    "vsize": 1320
+   },
+   "client_python": [
+    "V5_MINT_SIG"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_MINT_SIG"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L13b",
+   "plan": "T28",
+   "desc": "MINT firmato su record[0..671], l'intervallo del record 0x00",
+   "core": {
+    "fee_sat": 2640,
     "mined": true,
-    "block": "71cd1d5e231cc739395dfec764d4000fb6eb41e9ee81bd082f480a79cd69067f"
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1320
    },
    "client_python": [
     "V5_MINT_SIG"
@@ -376,12 +576,11 @@
    "plan": "T35",
    "desc": "MINT oltre supply_cap",
    "core": {
+    "fee_sat": 2640,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 612,
-    "vsize": 306,
-    "mined": true,
-    "block": "140214d69d8c77ea79b0080879075c6ce8c8f80f1e6f153bff21f623f85655b1"
+    "vsize": 1320
    },
    "client_python": [
     "V5_SUPPLY_CAP"
@@ -392,128 +591,6 @@
    ],
    "expected_client_python": [
     "V5_SUPPLY_CAP"
-   ],
-   "pass": true
-  },
-  {
-   "id": "L15a",
-   "plan": "T35",
-   "desc": "BURN 1001 con S = 1000",
-   "core": {
-    "testmempoolaccept": true,
-    "reject_reason": null,
-    "fee_sat": 592,
-    "vsize": 296,
-    "mined": true,
-    "block": "2746ff73760bff4aa215c05663bad5a14e59c8ae6f752a8f7fd97d04dc7f6166"
-   },
-   "client_python": [
-    "V5_TURNSTILE"
-   ],
-   "expected_core": [
-    true,
-    true
-   ],
-   "expected_client_python": [
-    "V5_TURNSTILE"
-   ],
-   "pass": true
-  },
-  {
-   "id": "L15b",
-   "plan": "T35/T17",
-   "desc": "BURN 400 con S = 1000",
-   "core": {
-    "testmempoolaccept": true,
-    "reject_reason": null,
-    "fee_sat": 592,
-    "vsize": 296,
-    "mined": true,
-    "block": "3bf4523b19eac1e78396bbb0a7e2ce3c0cc875cbef7034d908ee586d409d4d1a"
-   },
-   "client_python": [
-    "ACCEPTED"
-   ],
-   "expected_core": [
-    true,
-    true
-   ],
-   "expected_client_python": [
-    "ACCEPTED"
-   ],
-   "pass": true
-  },
-  {
-   "id": "L16a",
-   "plan": "T18",
-   "desc": "falsificatore con trapdoor: 2 TRANSFER arbitrari accettati",
-   "core": {
-    "testmempoolaccept": true,
-    "reject_reason": null,
-    "fee_sat": 912,
-    "vsize": 456,
-    "mined": true,
-    "block": "6a411a2268782497b1588a3f168323cb8ee3cdd5e3cc677775403b01d144971e"
-   },
-   "client_python": [
-    "ACCEPTED",
-    "ACCEPTED"
-   ],
-   "expected_core": [
-    true,
-    true
-   ],
-   "expected_client_python": [
-    "ACCEPTED",
-    "ACCEPTED"
-   ],
-   "pass": true
-  },
-  {
-   "id": "L16b",
-   "plan": "T18",
-   "desc": "falsificatore svuota il turnstile: BURN 600 = S residuo",
-   "core": {
-    "testmempoolaccept": true,
-    "reject_reason": null,
-    "fee_sat": 592,
-    "vsize": 296,
-    "mined": true,
-    "block": "71f3402350acef6a9bbf59c254612327f5c0c26776a2d892e6b90e8daac3c5f4"
-   },
-   "client_python": [
-    "ACCEPTED"
-   ],
-   "expected_core": [
-    true,
-    true
-   ],
-   "expected_client_python": [
-    "ACCEPTED"
-   ],
-   "pass": true
-  },
-  {
-   "id": "L16c",
-   "plan": "T18",
-   "desc": "oltre S nessuna uscita: BURN 1 con S = 0",
-   "core": {
-    "testmempoolaccept": true,
-    "reject_reason": null,
-    "fee_sat": 592,
-    "vsize": 296,
-    "mined": true,
-    "block": "66c519bbac5687e7faee3479e24b7ea05bf6fdd0045a3036d2f04286a02b5656"
-   },
-   "client_python": [
-    "V5_TURNSTILE"
-   ],
-   "expected_core": [
-    true,
-    true
-   ],
-   "expected_client_python": [
-    "V5_TURNSTILE"
    ],
    "pass": true
   },
@@ -522,12 +599,11 @@
    "plan": "T08",
    "desc": "record con byte in coda, kind ignoto, vk_index ignoto, troncato",
    "core": {
+    "fee_sat": 9692,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 1582,
-    "vsize": 791,
-    "mined": true,
-    "block": "7aad4008b3237cde88a007fb5362f52b222f23612e81f13973263db1a1bdea7d"
+    "vsize": 4846
    },
    "client_python": [
     "V1_FORMAT",
@@ -552,22 +628,48 @@
    "plan": "T08",
    "desc": "payload con byte in coda dopo l'ultimo record",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "18b9fea779ddae9a01aafc5ac7244a27a176266f24f1e11f1cb2c37f0b463020"
+    "vsize": 1302
    },
    "client_python": [
-    "ENVELOPE_PAYLOAD:ENVELOPE_PAYLOAD: trailing bytes"
+    "ENVELOPE_PAYLOAD: trailing bytes"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "ENVELOPE_PAYLOAD:ENVELOPE_PAYLOAD: trailing bytes"
+    "ENVELOPE_PAYLOAD: trailing bytes"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L17c",
+   "plan": "T08/\u039412",
+   "desc": "record 0x00 (nuovo layout e layout Groth16 da 664 B) ignorati, il record valido accanto accettato",
+   "core": {
+    "fee_sat": 5302,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 2651
+   },
+   "client_python": [
+    "V1_UNKNOWN_VERSION",
+    "V1_UNKNOWN_VERSION",
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V1_UNKNOWN_VERSION",
+    "V1_UNKNOWN_VERSION",
+    "ACCEPTED"
    ],
    "pass": true
   },
@@ -576,22 +678,21 @@
    "plan": "T26",
    "desc": "byte 0x50 (OP_SUCCESS) fuori da una push nell'envelope",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": false,
     "reject_reason": "mempool-script-verify-flag-failed (OP_SUCCESSx reserved for soft-fork upgrades)",
-    "fee_sat": 576,
-    "vsize": null,
-    "mined": true,
-    "block": "558a8d7827584bfbb2fe82a260cc76b9b48c8acca6725d6888186d6dc13eea08"
+    "vsize": null
    },
    "client_python": [
-    "ENVELOPE:ENVELOPE: non-push opcode 0x50"
+    "ENVELOPE: non-push opcode 0x50"
    ],
    "expected_core": [
     false,
     true
    ],
    "expected_client_python": [
-    "ENVELOPE:ENVELOPE: non-push opcode 0x50"
+    "ENVELOPE: non-push opcode 0x50"
    ],
    "pass": true
   },
@@ -600,12 +701,11 @@
    "plan": "T08b",
    "desc": "push da 521 B nel leaf",
    "core": {
+    "fee_sat": 502,
+    "mined": false,
     "testmempoolaccept": false,
     "reject_reason": "mempool-script-verify-flag-failed (Push value size limit exceeded)",
-    "fee_sat": 502,
-    "vsize": null,
-    "mined": false,
-    "generateblock_error": "generateblock: {'code': -25, 'message': 'TestBlockValidity failed: block-script-verify-flag-failed (Push value size limit exceeded), input 0 of 6956e4dce27974b1c601da877dbc22d003525a497e8ca0023415d8a9"
+    "vsize": null
    },
    "client_python": [],
    "expected_core": [
@@ -620,22 +720,21 @@
    "plan": "T08",
    "desc": "push non minimale (PUSHDATA1 per 4 byte)",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "07d0ba3d2323d6bb0f6859409cfb5050f621fe6354daa83d1a3eafd4bb875bae"
+    "vsize": 1302
    },
    "client_python": [
-    "ENVELOPE:ENVELOPE: non-minimal PUSHDATA1"
+    "ENVELOPE: non-minimal PUSHDATA1"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "ENVELOPE:ENVELOPE: non-minimal PUSHDATA1"
+    "ENVELOPE: non-minimal PUSHDATA1"
    ],
    "pass": true
   },
@@ -644,22 +743,90 @@
    "plan": "T32/T07b",
    "desc": "ciphertext alterato dopo la prova",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "4c2d3219c8b69888d6de5e71cf6647c3f82e893120f274f3626751ed628983e7"
+    "vsize": 1302
    },
    "client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21b",
+   "plan": "T32",
+   "desc": "memo alterato dopo la prova",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21c",
+   "plan": "T32",
+   "desc": "expiry_height alterato dopo la prova",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21d",
+   "plan": "T32/T09b",
+   "desc": "anchor_height spostato su un blocco con la stessa radice: cambia solo l'hash del blocco",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
@@ -668,59 +835,324 @@
    "plan": "T09b",
    "desc": "ext_hash calcolato con l'hash di un altro ramo",
    "core": {
+    "fee_sat": 2604,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 576,
-    "vsize": 288,
-    "mined": true,
-    "block": "6fd4c61899732ef70115016069dafe9223a80f21fd333d25ba6dbf1753fd3858"
+    "vsize": 1302
    },
    "client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
   {
    "id": "L24",
    "plan": "T01/AT1",
-   "desc": "batch [onesto, prova con A all'infinito]: solo il secondo scartato in V2",
+   "desc": "envelope [onesto, prova con il primo punto all'infinito]",
    "core": {
+    "fee_sat": 4966,
+    "mined": true,
     "testmempoolaccept": true,
     "reject_reason": null,
-    "fee_sat": 912,
-    "vsize": 456,
-    "mined": true,
-    "block": "210249857e42e1426a4156433d18850d00471ddd11cd417350c55acf3c825611"
+    "vsize": 2483
    },
    "client_python": [
-    "ACCEPTED",
-    "V2_PROOF_POINT"
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
     true
    ],
    "expected_client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L30",
+   "plan": "T06",
+   "desc": "MINT provato per l'asset di un altro manifest",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1320
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L29",
+   "plan": "\u039413",
+   "desc": "envelope da 101 record: uno valido e 100 copie",
+   "core": {
+    "fee_sat": 238910,
+    "mined": true,
+    "testmempoolaccept": false,
+    "reject_reason": "tx-size",
+    "vsize": null
+   },
+   "client_python": [
     "ACCEPTED",
-    "V2_PROOF_POINT"
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT"
    ],
    "pass": true
   },
   {
    "id": "L25",
-   "plan": "T07/0.7",
-   "desc": "input P2WSH con template nel penultimo elemento (record troncato, limite 520 B): mai letto",
+   "plan": "T07",
+   "desc": "input P2WSH con template nel penultimo elemento: mai letto",
    "core": {
+    "fee_sat": null,
+    "mined": true,
     "testmempoolaccept": false,
     "reject_reason": "bad-witness-nonstandard",
-    "mined": true
+    "vsize": null
+   },
+   "client_python": [],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [],
+   "pass": true
+  },
+  {
+   "id": "L25b",
+   "plan": "T07",
+   "desc": "input taproot script-path con annex: mai letto",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true,
+    "testmempoolaccept": false,
+    "reject_reason": "bad-witness-nonstandard",
+    "vsize": null
    },
    "client_python": [],
    "expected_core": [
@@ -732,15 +1164,18 @@
   },
   {
    "id": "L26",
-   "plan": "T31/0.7",
-   "desc": "due envelope nella stessa tx, il secondo con prova invalida: annullato solo il secondo",
+   "plan": "T31",
+   "desc": "due envelope nella stessa tx, il secondo con prova invalida",
    "core": {
+    "fee_sat": 5122,
+    "mined": true,
     "testmempoolaccept": true,
-    "mined": true
+    "reject_reason": null,
+    "vsize": 2561
    },
    "client_python": [
     "ACCEPTED",
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "expected_core": [
     true,
@@ -748,17 +1183,20 @@
    ],
    "expected_client_python": [
     "ACCEPTED",
-    "V7_BATCH_FAILED"
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
   {
    "id": "L27",
-   "plan": "T04b/0.7",
-   "desc": "envelope 1 riusa un nullifier impegnato dall'envelope 0 della stessa tx",
+   "plan": "T04b",
+   "desc": "envelope 1 riusa un nullifier dell'envelope 0 della stessa tx",
    "core": {
+    "fee_sat": 5122,
+    "mined": true,
     "testmempoolaccept": true,
-    "mined": true
+    "reject_reason": null,
+    "vsize": 2561
    },
    "client_python": [
     "ACCEPTED",
@@ -776,14 +1214,18 @@
   },
   {
    "id": "L28",
-   "plan": "T31/0.7",
-   "desc": "envelope 0 con prova invalida, envelope 1 valido: accettato il secondo",
+   "plan": "T31",
+   "desc": "envelope 0 annullato (un record valido e uno no), envelope 1 valido",
    "core": {
+    "fee_sat": 7486,
+    "mined": true,
     "testmempoolaccept": true,
-    "mined": true
+    "reject_reason": null,
+    "vsize": 3743
    },
    "client_python": [
-    "V7_BATCH_FAILED",
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID",
     "ACCEPTED"
    ],
    "expected_core": [
@@ -791,8 +1233,47 @@
     true
    ],
    "expected_client_python": [
-    "V7_BATCH_FAILED",
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID",
     "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L31",
+   "plan": "T05/T29",
+   "desc": "il prover di D rifiuta i testimoni fuori dalla relazione",
+   "core": {},
+   "client_python": {
+    "C10 crea valore: 1 nota in ingresso, uscite per il doppio": "rifiutato: C10: value is not conserved",
+    "C14 record a valore zero: nessun ingresso reale": "rifiutato: C14: input 0 is a dummy and no value enters publicly",
+    "C13 la stessa nota in entrambi gli ingressi": "rifiutato: C13: nf_0 == nf_1",
+    "C4 nota non presente nell'albero all'anchor": "rifiutato: C4: input 0: the Merkle path does not reach the anchor"
+   },
+   "expected_core": null,
+   "expected_client_python": "ogni tentativo rifiutato",
+   "pass": true
+  },
+  {
+   "id": "L32",
+   "plan": "T18",
+   "desc": "falsificatore senza trapdoor: note da 10^6 con la prova di un record onesto",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true,
+    "testmempoolaccept": true,
+    "reject_reason": null,
+    "vsize": 1302
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
    ],
    "pass": true
   },
@@ -801,14 +1282,16 @@
    "plan": "T11",
    "desc": "reorg di 2 blocchi con stato: follower = lettore nuovo a ogni altezza",
    "core": {
-    "invalidateblock": true,
-    "new_tip": 4807
+    "new_tip": 159
    },
    "client_python": {
     "follower_equals_fresh_all_heights": true,
+    "same_final_state": true,
     "records_of_orphaned_blocks_removed": true,
     "record_of_new_branch_accepted": true,
-    "digest_at_old_tip_changed": true
+    "digest_at_old_tip_changed": true,
+    "heights": 49,
+    "follower_reported_rollback": true
    },
    "expected_core": null,
    "expected_client_python": "tutto vero",

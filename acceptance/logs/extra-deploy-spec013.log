@@ -1,0 +1,8 @@
+[ok] T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri, spec e sorgente, pin tutti ok [["manifest", 1057], ["vk", 55992], ["poseidon_params", 17244], ["spec", 37103], ["source", 62924]]
+[ok] T21 manifest ricostruito dalla catena (1057 B, application/json) 
+[ok] T21 vk ricostruito dalla catena (55992 B, text/plain;charset=utf-8) 
+[ok] T21 poseidon_params ricostruito dalla catena (17244 B, application/json) 
+[ok] T21 spec ricostruito dalla catena (37103 B, text/markdown;charset=utf-8) 
+[ok] T21 source ricostruito dalla catena (62924 B, application/x-xz) 
+[ok] il lettore F parte dagli artefatti letti dalla catena digest a 8 altezze
+exit=0

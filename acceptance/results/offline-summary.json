@@ -1,0 +1,35 @@
+{
+ "python": "3.9.6",
+ "suites": {
+  "test_unit": {
+   "tests": 22,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0,
+   "seconds": 1.8
+  },
+  "test_vectors": {
+   "tests": 17,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0,
+   "seconds": 15.4
+  },
+  "test_halo2": {
+   "tests": 29,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0,
+   "seconds": 53.8
+  },
+  "test_ledger": {
+   "tests": 8,
+   "failures": 0,
+   "errors": 0,
+   "skipped": 0,
+   "seconds": 64.9
+  }
+ },
+ "extra": {},
+ "result": "ok"
+}

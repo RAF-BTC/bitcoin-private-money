@@ -1,0 +1,63 @@
+baseline                         accept  B: accepted                                                 F: accepted
+supply_cap_1                     accept  B: accepted                                                 F: accepted
+supply_cap_2^63                  accept  B: accepted                                                 F: accepted
+name_32_chars                    accept  B: accepted                                                 F: accepted
+name_with_quote_and_backslash    accept  B: accepted                                                 F: accepted
+activation_height_0              accept  B: accepted                                                 F: accepted
+inscription_index_u32_max        accept  B: accepted                                                 F: accepted
+missing_source_inscription       refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest fields differ from spec §9
+missing_source_sha256            refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest fields differ from spec §9
+missing_spec_inscription         refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest fields differ from spec §9
+extra_field                      refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: manifest fields differ from spec §9
+extra_asset_field                refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: asset fields differ from spec §9
+pk_sha256_of_draft_011           refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: vks must hold exactly one entry with the fields of 
+no_vks                           refuse  B: refused: Error: manifest: malformed encoding: vks must h F: refused: vks must hold exactly one entry with the fields of 
+two_vks                          refuse  B: refused: Error: manifest: malformed encoding: vks must h F: refused: vks must hold exactly one entry with the fields of 
+two_vks_same_index               refuse  B: refused: Error: manifest: malformed encoding: vks must h F: refused: vks must hold exactly one entry with the fields of 
+vk_index_1                       refuse  B: refused: Error: manifest: malformed encoding: vks[0].ind F: refused: vks[0].index must be 0
+vk_index_as_string               refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: vks[0].index must be 0
+vks_not_a_list                   refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: vks must hold exactly one entry with the fields of 
+system_groth16                   refuse  B: refused: Error: manifest: malformed encoding: unknown pr F: refused: vks[0].system is not a proof system this reader imp
+system_one_lane                  refuse  B: refused: Error: manifest: malformed encoding: unknown pr F: refused: vks[0].system is not a proof system this reader imp
+system_trailing_space            refuse  B: refused: Error: manifest: malformed encoding: unknown pr F: refused: vks[0].system is not a proof system this reader imp
+anchor_window_0                  refuse  B: refused: Error: manifest: malformed encoding: anchor_win F: refused: anchor_window must be 2016 in v0
+anchor_window_144                refuse  B: refused: Error: manifest: malformed encoding: anchor_win F: refused: anchor_window must be 2016 in v0
+anchor_window_u32_max            refuse  B: refused: Error: manifest: malformed encoding: anchor_win F: refused: anchor_window must be 2016 in v0
+min_carrier_feerate_0            refuse  B: refused: Error: manifest: malformed encoding: min_carrie F: refused: min_carrier_feerate must be 1 in v0
+decimals_8                       refuse  B: refused: Error: manifest: malformed encoding: decimals m F: refused: asset.decimals must be 0 in v0
+supply_cap_0                     refuse  B: refused: Error: manifest: malformed encoding: supply_cap F: refused: asset.supply_cap must be between 1 and 2^63
+supply_cap_2^63+1                refuse  B: refused: Error: manifest: malformed encoding: supply_cap F: refused: asset.supply_cap must be between 1 and 2^63
+name_empty                       refuse  B: refused: Error: manifest: malformed encoding: asset name F: refused: asset.name must be 1 to 32 printable ASCII characte
+name_33_chars                    refuse  B: refused: Error: manifest: malformed encoding: asset name F: refused: asset.name must be 1 to 32 printable ASCII characte
+name_with_terminal_escape        refuse  B: refused: Error: manifest: malformed encoding: asset name F: refused: asset.name must be 1 to 32 printable ASCII characte
+name_with_DEL                    refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: asset.name must be 1 to 32 printable ASCII characte
+name_non_ascii                   refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: asset.name must be 1 to 32 printable ASCII characte
+network_mainnet                  refuse  B: refused: Error: manifest: only network = regtest is defi F: refused: only network regtest is defined
+version_1                        refuse  B: refused: Error: manifest: malformed encoding: only manif F: refused: protocol PBIT version 0 expected
+protocol_other                   refuse  B: refused: Error: manifest: protocol PBIT version 0 expect F: refused: protocol PBIT version 0 expected
+activation_height_negative       refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: activation_height must be a u32
+activation_height_2^32           refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: activation_height must be a u32
+activation_height_string         refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: activation_height must be a u32
+issuer_not_on_curve              refuse  B: refused: Error: manifest: issuer_xonly is not a valid x- F: refused: asset.issuer_xonly is not a valid x-only key
+issuer_uppercase                 refuse  B: refused: Error: manifest: malformed encoding: expected 6 F: refused: asset.issuer_xonly is not a valid x-only key
+vk_sha256_uppercase              refuse  B: refused: Error: manifest: malformed encoding: expected 6 F: refused: vks[0].vk_sha256 must be 64 lowercase hex digits
+source_sha256_short              refuse  B: refused: Error: manifest: malformed encoding: expected 6 F: refused: source_sha256 must be 64 lowercase hex digits
+spec_inscription_index_01        refuse  B: refused: Error: manifest: malformed encoding: inscriptio F: refused: spec_inscription is not an inscription id <txid>i<i
+source_inscription_no_index      refuse  B: refused: Error: manifest: malformed encoding: inscriptio F: refused: source_inscription is not an inscription id <txid>i
+vk_inscription_uppercase         refuse  B: refused: Error: manifest: malformed encoding: inscriptio F: refused: vks[0].vk_inscription is not an inscription id <txi
+inscription_index_2^32           refuse  B: refused: Error: manifest: malformed encoding: inscriptio F: refused: spec_inscription is not an inscription id <txid>i<i
+anchor_window_float              refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: anchor_window must be 2016 in v0
+min_carrier_feerate_true         refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: min_carrier_feerate must be 1 in v0
+decimals_false                   refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: asset.decimals must be 0 in v0
+supply_cap_float                 refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: asset.supply_cap must be between 1 and 2^63
+version_false                    refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: protocol PBIT version 0 expected
+whitespace                       refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: manifest is not in canonical form (sorted keys, no 
+trailing_newline                 refuse  B: refused: Error: manifest: manifest SHA256 ec20254150d040 F: refused: manifest is not in canonical form (sorted keys, no 
+unsorted_keys                    refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: manifest is not in canonical form (sorted keys, no 
+duplicate_key                    refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest is not in canonical form (sorted keys, no 
+unicode_escape_in_name           refuse  B: refused: Error: manifest: malformed encoding: manifest n F: refused: manifest is not in canonical form (sorted keys, no 
+not_an_object                    refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest is not in canonical form (sorted keys, no 
+truncated                        refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest is not JSON
+empty                            refuse  B: refused: Error: manifest: malformed encoding: manifest j F: refused: manifest is not JSON
+cases 61, not as spec §9 in B or F: []
+exit=0

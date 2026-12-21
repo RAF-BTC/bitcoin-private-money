@@ -1,0 +1,142 @@
+{
+ "load_before": [
+  2.7421875,
+  3.8525390625,
+  3.4267578125
+ ],
+ "ncpu": 10,
+ "vB_per_record": {
+  "one_record_per_carrier": 1286,
+  "further_record_in_an_envelope": 1181.53
+ },
+ "rows": [
+  {
+   "n": 16,
+   "gen_cpu_s": [
+    1.02,
+    1.02,
+    1.03,
+    1.04,
+    1.04
+   ],
+   "gen_wall_s": [
+    0.17,
+    0.18,
+    0.18,
+    0.19,
+    0.19
+   ],
+   "gen_rejected": 0,
+   "verify_cpu_s": [
+    1.12,
+    1.12,
+    1.1300000000000001,
+    1.1400000000000001,
+    1.1400000000000001
+   ],
+   "verify_wall_s": [
+    0.29,
+    0.29,
+    0.29,
+    0.29,
+    0.3
+   ],
+   "verify_rejected": 16,
+   "cpu_us_per_proof": 6250.0,
+   "cpu_us_per_vB": {
+    "one_record_per_carrier": 4.86,
+    "further_record_in_an_envelope": 5.29
+   },
+   "load_1min_now": 2.7421875
+  },
+  {
+   "n": 128,
+   "gen_cpu_s": [
+    1.02,
+    1.02,
+    1.02,
+    1.03,
+    1.04
+   ],
+   "gen_wall_s": [
+    0.17,
+    0.17,
+    0.18,
+    0.18,
+    0.18
+   ],
+   "gen_rejected": 0,
+   "verify_cpu_s": [
+    1.87,
+    1.8800000000000001,
+    1.92,
+    1.92,
+    1.92
+   ],
+   "verify_wall_s": [
+    1.06,
+    1.08,
+    1.08,
+    1.09,
+    1.09
+   ],
+   "verify_rejected": 128,
+   "cpu_us_per_proof": 7031.2,
+   "cpu_us_per_vB": {
+    "one_record_per_carrier": 5.47,
+    "further_record_in_an_envelope": 5.95
+   },
+   "load_1min_now": 3.29052734375
+  },
+  {
+   "n": 512,
+   "gen_cpu_s": [
+    1.02,
+    1.02,
+    1.03,
+    1.04,
+    1.04
+   ],
+   "gen_wall_s": [
+    0.16,
+    0.17,
+    0.17,
+    0.18,
+    0.19
+   ],
+   "gen_rejected": 0,
+   "verify_cpu_s": [
+    4.609999999999999,
+    4.62,
+    4.67,
+    4.7299999999999995,
+    4.86
+   ],
+   "verify_wall_s": [
+    3.76,
+    3.76,
+    3.82,
+    3.91,
+    4.14
+   ],
+   "verify_rejected": 512,
+   "cpu_us_per_proof": 7109.4,
+   "cpu_us_per_vB": {
+    "one_record_per_carrier": 5.53,
+    "further_record_in_an_envelope": 6.02
+   },
+   "load_1min_now": 3.41552734375
+  }
+ ],
+ "load_after": [
+  3.41552734375,
+  3.9248046875,
+  3.4677734375
+ ],
+ "load_1min_during": {
+  "min": 2.7421875,
+  "max": 3.57861328125,
+  "median": 3.4033203125,
+  "n": 30
+ }
+}

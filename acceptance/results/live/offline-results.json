@@ -1,0 +1,1155 @@
+{
+ "utc": "2026-12-21T15:11:44Z",
+ "seconds": 23.3,
+ "mode": "offline",
+ "node": "FakeChain (no node)",
+ "manifest": {
+  "activation_height": 111,
+  "anchor_window": 2016,
+  "asset": {
+   "decimals": 0,
+   "issuer_xonly": "c11bc379e7422f9533b4c720d957aa569a38c6fe92710a839a52056afc664928",
+   "name": "PBIT-TEST",
+   "supply_cap": 21000000
+  },
+  "min_carrier_feerate": 1,
+  "network": "regtest",
+  "poseidon_params_inscription": "b6f9ca3947f0845b45239f8c6d1ce84e5eb2666902d5699014d7ae7a346018bai0",
+  "poseidon_params_sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+  "protocol": "PBIT",
+  "source_inscription": "0ac47dfb673015c4d2ce56f9a0977eec86e83a810796503fb7662a335a9e7406i0",
+  "source_sha256": "8e4cb618797cc71371eaa25758842d65011fcc6824f2943ecb3911c25098fc84",
+  "spec_inscription": "613e9f4b199cb0dd3f05cf3e8a3790ff8a07607365b3cbbc0232f7aa16473b2ci0",
+  "spec_sha256": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
+  "version": 0,
+  "vks": [
+   {
+    "index": 0,
+    "system": "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2",
+    "vk_inscription": "fcc32a2117a9a4d9e200ed31a5fb6ca36657a6bf621e8f2aab6679b213656275i0",
+    "vk_sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd"
+   }
+  ]
+ },
+ "manifest_id": "2bed00ae4c1de4be399b993caf23a7fa9a579fcb89dc40f4699fe753533febdci0",
+ "manifest_sha256": "ec20254150d0405b4b23da3052987f316c391b805d0adb7aad1075255597dd07",
+ "proofs_made_by_f_circuit": 0,
+ "accepted_records": 15,
+ "tip_digest": "158 d601f3839305f1c1f2587e32aeeeb42b4b72b7d2d18a820451a2e23c4a100323",
+ "results": [
+  {
+   "id": "L01",
+   "plan": "T24/T28",
+   "desc": "MINT 1000, firma emittente valida, anchor = attivazione - 1",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L15a",
+   "plan": "T35",
+   "desc": "BURN 1001 con S = 1000",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true
+   },
+   "client_python": [
+    "V5_TURNSTILE"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_TURNSTILE"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L15b",
+   "plan": "T35/T17",
+   "desc": "BURN 400 con S = 1000 (prova reale)",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L16b",
+   "plan": "T35",
+   "desc": "BURN 600 = S residuo (prova reale)",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L16c",
+   "plan": "T35",
+   "desc": "BURN 1 con S = 0",
+   "core": {
+    "fee_sat": 2618,
+    "mined": true
+   },
+   "client_python": [
+    "V5_TURNSTILE"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_TURNSTILE"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L01b",
+   "plan": "T24",
+   "desc": "secondo MINT 1000 in tre note",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L02",
+   "plan": "T24",
+   "desc": "TRANSFER valido (prova reale)",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L03a",
+   "plan": "T01",
+   "desc": "prova con un bit alterato",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L03b",
+   "plan": "T01",
+   "desc": "prova valida di un altro record",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L04",
+   "plan": "T04c",
+   "desc": "nf_0 = nf_1",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V4_NF_EQUAL"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V4_NF_EQUAL"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L05",
+   "plan": "T04d",
+   "desc": "nf_0 codificato come nf + p",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V2_NONCANONICAL"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V2_NONCANONICAL"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L06",
+   "plan": "T04a/T10",
+   "desc": "replay del record di L02 in un'altra tx",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V4_NF_SPENT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L07",
+   "plan": "T04b/T31",
+   "desc": "stesso nullifier in due record dello stesso envelope",
+   "core": {
+    "fee_sat": 4966,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L08",
+   "plan": "T31",
+   "desc": "prova invalida nello stesso envelope: tutto annullato",
+   "core": {
+    "fee_sat": 4966,
+    "mined": true
+   },
+   "client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L08b",
+   "plan": "T31",
+   "desc": "come L08 con l'ordine invertito",
+   "core": {
+    "fee_sat": 4966,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID",
+    "V7_ENVELOPE_VOID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID",
+    "V7_ENVELOPE_VOID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L09",
+   "plan": "T04b/T04e",
+   "desc": "due tx dello stesso blocco con lo stesso nullifier",
+   "core": {
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L10",
+   "plan": "T30",
+   "desc": "tx portante a 0,5 sat/vB (sotto il minimo del manifest)",
+   "core": {
+    "fee_sat": 651,
+    "mined": true
+   },
+   "client_python": [
+    "V-1_FEE_FLOOR"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V-1_FEE_FLOOR"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L10b",
+   "plan": "T30",
+   "desc": "lo stesso record ripubblicato a 1 sat/vB",
+   "core": {
+    "fee_sat": 1302,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L11",
+   "plan": "T33",
+   "desc": "expiry_height = altezza di inclusione - 1",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V3_EXPIRED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V3_EXPIRED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L11b",
+   "plan": "T33",
+   "desc": "expiry_height = altezza di inclusione",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L12",
+   "plan": "T03/T34",
+   "desc": "anchor_height = altezza di inclusione",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V3_ANCHOR_WINDOW"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V3_ANCHOR_WINDOW"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L13",
+   "plan": "T02/T28",
+   "desc": "MINT con firma dell'emittente errata",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "V5_MINT_SIG"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_MINT_SIG"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L13b",
+   "plan": "T28",
+   "desc": "MINT firmato su record[0..671], l'intervallo del record 0x00",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "V5_MINT_SIG"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_MINT_SIG"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L14",
+   "plan": "T35",
+   "desc": "MINT oltre supply_cap",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "V5_SUPPLY_CAP"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V5_SUPPLY_CAP"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L17",
+   "plan": "T08",
+   "desc": "record con byte in coda, kind ignoto, vk_index ignoto, troncato",
+   "core": {
+    "fee_sat": 9692,
+    "mined": true
+   },
+   "client_python": [
+    "V1_FORMAT",
+    "V1_UNKNOWN_KIND",
+    "V1_UNKNOWN_VK",
+    "V1_FORMAT"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V1_FORMAT",
+    "V1_UNKNOWN_KIND",
+    "V1_UNKNOWN_VK",
+    "V1_FORMAT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L17b",
+   "plan": "T08",
+   "desc": "payload con byte in coda dopo l'ultimo record",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "ENVELOPE_PAYLOAD: trailing bytes"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ENVELOPE_PAYLOAD: trailing bytes"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L17c",
+   "plan": "T08/\u039412",
+   "desc": "record 0x00 (nuovo layout e layout Groth16 da 664 B) ignorati, il record valido accanto accettato",
+   "core": {
+    "fee_sat": 5302,
+    "mined": true
+   },
+   "client_python": [
+    "V1_UNKNOWN_VERSION",
+    "V1_UNKNOWN_VERSION",
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V1_UNKNOWN_VERSION",
+    "V1_UNKNOWN_VERSION",
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L18",
+   "plan": "T26",
+   "desc": "byte 0x50 (OP_SUCCESS) fuori da una push nell'envelope",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "ENVELOPE: non-push opcode 0x50"
+   ],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [
+    "ENVELOPE: non-push opcode 0x50"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L20",
+   "plan": "T08",
+   "desc": "push non minimale (PUSHDATA1 per 4 byte)",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "ENVELOPE: non-minimal PUSHDATA1"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ENVELOPE: non-minimal PUSHDATA1"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21",
+   "plan": "T32/T07b",
+   "desc": "ciphertext alterato dopo la prova",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21b",
+   "plan": "T32",
+   "desc": "memo alterato dopo la prova",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21c",
+   "plan": "T32",
+   "desc": "expiry_height alterato dopo la prova",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L21d",
+   "plan": "T32/T09b",
+   "desc": "anchor_height spostato su un blocco con la stessa radice: cambia solo l'hash del blocco",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L22",
+   "plan": "T09b",
+   "desc": "ext_hash calcolato con l'hash di un altro ramo",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L24",
+   "plan": "T01/AT1",
+   "desc": "envelope [onesto, prova con il primo punto all'infinito]",
+   "core": {
+    "fee_sat": 4966,
+    "mined": true
+   },
+   "client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L30",
+   "plan": "T06",
+   "desc": "MINT provato per l'asset di un altro manifest",
+   "core": {
+    "fee_sat": 2640,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L29",
+   "plan": "\u039413",
+   "desc": "envelope da 101 record: uno valido e 100 copie",
+   "core": {
+    "fee_sat": 238910,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT",
+    "V4_NF_SPENT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L25",
+   "plan": "T07",
+   "desc": "input P2WSH con template nel penultimo elemento: mai letto",
+   "core": {
+    "fee_sat": null,
+    "mined": true
+   },
+   "client_python": [],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [],
+   "pass": true
+  },
+  {
+   "id": "L25b",
+   "plan": "T07",
+   "desc": "input taproot script-path con annex: mai letto",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [],
+   "expected_core": [
+    false,
+    true
+   ],
+   "expected_client_python": [],
+   "pass": true
+  },
+  {
+   "id": "L26",
+   "plan": "T31",
+   "desc": "due envelope nella stessa tx, il secondo con prova invalida",
+   "core": {
+    "fee_sat": 5122,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED",
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L27",
+   "plan": "T04b",
+   "desc": "envelope 1 riusa un nullifier dell'envelope 0 della stessa tx",
+   "core": {
+    "fee_sat": 5122,
+    "mined": true
+   },
+   "client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "ACCEPTED",
+    "V4_NF_SPENT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L28",
+   "plan": "T31",
+   "desc": "envelope 0 annullato (un record valido e uno no), envelope 1 valido",
+   "core": {
+    "fee_sat": 7486,
+    "mined": true
+   },
+   "client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID",
+    "ACCEPTED"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_ENVELOPE_VOID",
+    "V7_PROOF_INVALID",
+    "ACCEPTED"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L31",
+   "plan": "T05/T29",
+   "desc": "il prover di D rifiuta i testimoni fuori dalla relazione",
+   "core": {},
+   "client_python": {
+    "C10 crea valore: 1 nota in ingresso, uscite per il doppio": "rifiutato: C10: value is not conserved",
+    "C14 record a valore zero: nessun ingresso reale": "rifiutato: C14: input 0 is a dummy and no value enters publicly",
+    "C13 la stessa nota in entrambi gli ingressi": "rifiutato: C13: nf_0 == nf_1",
+    "C4 nota non presente nell'albero all'anchor": "rifiutato: C4: input 0: the Merkle path does not reach the anchor"
+   },
+   "expected_core": null,
+   "expected_client_python": "ogni tentativo rifiutato",
+   "pass": true
+  },
+  {
+   "id": "L32",
+   "plan": "T18",
+   "desc": "falsificatore senza trapdoor: note da 10^6 con la prova di un record onesto",
+   "core": {
+    "fee_sat": 2604,
+    "mined": true
+   },
+   "client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "expected_core": [
+    true,
+    true
+   ],
+   "expected_client_python": [
+    "V7_PROOF_INVALID"
+   ],
+   "pass": true
+  },
+  {
+   "id": "L23",
+   "plan": "T11",
+   "desc": "reorg di 2 blocchi con stato: follower = lettore nuovo a ogni altezza",
+   "core": {
+    "new_tip": 158
+   },
+   "client_python": {
+    "follower_equals_fresh_all_heights": true,
+    "same_final_state": true,
+    "records_of_orphaned_blocks_removed": true,
+    "record_of_new_branch_accepted": true,
+    "digest_at_old_tip_changed": true,
+    "heights": 48,
+    "follower_reported_rollback": true
+   },
+   "expected_core": null,
+   "expected_client_python": "tutto vero",
+   "pass": true
+  }
+ ]
+}

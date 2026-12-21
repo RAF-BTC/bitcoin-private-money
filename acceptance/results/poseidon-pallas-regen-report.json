@@ -38,9 +38,13 @@
     "rounds_equal": true,
     "source": "acceptance/vectors/halo2/poseidon.json (Spec::constants() of P128Pow5T3, exported by tools/f-halo2-vectors)"
   },
-  "generated_utc": "2026-12-20T19:12:25Z",
+  "generated_utc": "2026-12-21T14:59:17Z",
   "instance": "P128Pow5T3, Pallas base field, t=3, R_F=8, R_P=56, alpha=5",
   "mds_first_candidate_passes_reference_tests": true,
+  "reference_mds_procedure": {
+    "candidates_drawn": 1,
+    "equals_first_candidate": true
+  },
   "reference_round_numbers_M128_with_margin": {
     "R_F": 8,
     "R_P": 56

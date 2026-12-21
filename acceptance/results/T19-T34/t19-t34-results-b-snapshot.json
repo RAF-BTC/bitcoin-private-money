@@ -1,0 +1,187 @@
+{
+ "manifest": {
+  "activation_height": 178,
+  "anchor_window": 2016,
+  "asset": {
+   "decimals": 0,
+   "issuer_xonly": "c11bc379e7422f9533b4c720d957aa569a38c6fe92710a839a52056afc664928",
+   "name": "PBIT-TEST",
+   "supply_cap": 21000000
+  },
+  "min_carrier_feerate": 1,
+  "network": "regtest",
+  "poseidon_params_inscription": "b6f9ca3947f0845b45239f8c6d1ce84e5eb2666902d5699014d7ae7a346018bai0",
+  "poseidon_params_sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+  "protocol": "PBIT",
+  "source_inscription": "0ac47dfb673015c4d2ce56f9a0977eec86e83a810796503fb7662a335a9e7406i0",
+  "source_sha256": "8e4cb618797cc71371eaa25758842d65011fcc6824f2943ecb3911c25098fc84",
+  "spec_inscription": "613e9f4b199cb0dd3f05cf3e8a3790ff8a07607365b3cbbc0232f7aa16473b2ci0",
+  "spec_sha256": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
+  "version": 0,
+  "vks": [
+   {
+    "index": 0,
+    "system": "halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2",
+    "vk_inscription": "fcc32a2117a9a4d9e200ed31a5fb6ca36657a6bf621e8f2aab6679b213656275i0",
+    "vk_sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd"
+   }
+  ]
+ },
+ "manifest_id": "2bed00ae4c1de4be399b993caf23a7fa9a579fcb89dc40f4699fe753533febdci0",
+ "n_records": 100,
+ "reps": 5,
+ "load_avg_at_start": [
+  6.80126953125,
+  4.75341796875,
+  3.34521484375
+ ],
+ "t19": {
+  "empty_block": {
+   "height": 181,
+   "b_cpu_s": [
+    1.04,
+    1.02,
+    1.03,
+    1.03,
+    1.04
+   ],
+   "b_cpu_median_s": 1.03,
+   "b_wall_s": [
+    0.17,
+    0.18,
+    0.17,
+    0.17,
+    0.18
+   ],
+   "b_verbose_last_line": [
+    "{\"applied\":1,\"digest\":\"d348ad76ad9fde9cb435ada6d0d1bee5fa58b95f810c458718f373e27067b590\",\"halted\":null,\"hash\":\"66bafe74faa76520a181584e1f11e21a72c932e92ebe25adbf4fd430160d272a\",\"rolled_back\":0,\"tip\":181}"
+   ],
+   "f_python_wall_s": 0.0,
+   "f_results": {},
+   "load_avg": [
+    6.80126953125,
+    4.75341796875,
+    3.34521484375
+   ],
+   "reveal_vsize_total": 0,
+   "n_records": 0
+  },
+  "one_envelope": {
+   "height": 183,
+   "b_cpu_s": [
+    1.08,
+    1.07,
+    1.05,
+    1.06,
+    1.07
+   ],
+   "b_cpu_median_s": 1.07,
+   "b_wall_s": [
+    0.27,
+    0.24,
+    0.26,
+    0.24,
+    0.26
+   ],
+   "b_verbose_last_line": [
+    "{\"applied\":2,\"digest\":\"d70a6b16297f195d49896e033cfae1ce89297a7cfa691ef196a27d328fe88f23\",\"halted\":null,\"hash\":\"0324ac32b435a3f03f6beba1593d1e0749a445c92a1f68ef9e098fb26203459f\",\"rolled_back\":0,\"tip\":183}"
+   ],
+   "f_python_wall_s": 0.29,
+   "f_results": {
+    "V7_ENVELOPE_VOID": 99,
+    "V7_PROOF_INVALID": 1
+   },
+   "load_avg": [
+    6.80126953125,
+    4.75341796875,
+    3.34521484375
+   ],
+   "layout": "1 carrier, 1 envelope, 100 records",
+   "n_records": 100,
+   "carriers": 1,
+   "reveal_vsize_total": 118273,
+   "fee_sat": 118273,
+   "b_cpu_minus_empty_s": 0.04,
+   "b_us_per_record": 400.0,
+   "b_us_per_vB": 0.34,
+   "threshold_us_per_vB": 10,
+   "verdict": "entro la soglia"
+  },
+  "many_carriers": {
+   "height": 185,
+   "b_cpu_s": [
+    1.9200000000000002,
+    1.79,
+    1.78,
+    1.96,
+    1.94
+   ],
+   "b_cpu_median_s": 1.9200000000000002,
+   "b_wall_s": [
+    0.47,
+    0.42,
+    0.43,
+    0.49,
+    0.49
+   ],
+   "b_verbose_last_line": [
+    "{\"applied\":2,\"digest\":\"e9a4ca9ded92fe176040a4deb0f3041800c84b7a1cf6de61cca5211d08d49ef0\",\"halted\":null,\"hash\":\"594d14e6d4958680f33b5295ed3ad377d3ea7699ef22df8814d871e727623067\",\"rolled_back\":0,\"tip\":185}"
+   ],
+   "f_python_wall_s": 22.34,
+   "f_results": {
+    "V7_PROOF_INVALID": 100
+   },
+   "load_avg": [
+    5.505859375,
+    4.6455078125,
+    3.35400390625
+   ],
+   "layout": "100 carriers, 1 record each",
+   "n_records": 100,
+   "carriers": 100,
+   "reveal_vsize_total": 130200,
+   "reveal_vsize_each": 1302,
+   "b_cpu_minus_empty_s": 0.89,
+   "b_us_per_record": 8900.0,
+   "b_us_per_vB": 6.84,
+   "threshold_us_per_vB": 10,
+   "verdict": "entro la soglia"
+  }
+ },
+ "t34": {
+  "W": 2016,
+  "inclusion_height": 2201,
+  "edge": {
+   "anchor_height": 185,
+   "age": 2016,
+   "f_python": [
+    "ACCEPTED"
+   ],
+   "expected": [
+    "ACCEPTED"
+   ]
+  },
+  "too_old": {
+   "anchor_height": 184,
+   "age": 2017,
+   "f_python": [
+    "V3_ANCHOR_WINDOW"
+   ],
+   "expected": [
+    "V3_ANCHOR_WINDOW"
+   ]
+  },
+  "b_verbose_block_line": [
+   "2201 4561f1beaa1d0a3971571b3e9663324ad2ba6bd3fe1f2235af53534db674c6c5 3ac6e04f389d8c7240a9d742063a7004c241044830891bba7b0526834f613bfa accepted=1 rejected=1"
+  ],
+  "readers_compared_heights": 2024,
+  "readers_differ_at": [],
+  "pass": true
+ },
+ "ledger_binary": "pbit-ledger sha256=e47cf65a51b24b6e344f9a5fc450b61b65192976972c820392dd803a2aa0910b (outside the repository)",
+ "load_avg_at_end": [
+  4.70166015625,
+  4.52099609375,
+  3.33837890625
+ ]
+}

@@ -1,0 +1,275 @@
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 createwallet scenario
+[rc=0]
+{
+  "name": "scenario"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 110
+[rc=0]
+2dc215b265f14443eeb6385cdbe316f74890f88f",
+    "2c37f9024e325f7dd846b0ebd1bdf86f7729f0b19b7b8072ad90e36cca088614",
+    "1c22ec010eef465b0484ea72b503a48dd139e459c5b307300978d6d53f30a64a",
+    "7f60aac3a5fdfaccd982eba4a61d91a82164efb8649d55576eb292e34904f245",
+    "6aef8ac864fce546cd897a9518e79218c2060b6a264f1e4a85fabdc417d71df3",
+    "08322cf8b9faf3c5dac401b223251084d4e9cc7d01baccfd3813c04f3efe8dcf",
+    "27971627328d1b4d6eee7765dd2b53474d1c038e0678921b462b6a1448a3b021",
+    "6b2fdd78c03bee7ae1f1686bda371f6e94c0224d1000271af269bff7899a3121",
+    "40be2b1778cd598d93893ba789f06695f002b27c1586e3dd6c8fe46520f0cfbe",
+    "425e2298abbaa852b21175987add00ff4c613c64f40ab6ca46033c1ca7971077",
+    "25541b4b4a3efe26344df5ba46eebe9d382c5a1229df845f740dfad6d8bbf90b",
+    "74a20d6bb761ca24d8fb2263b57fbf96f8fadaffbb2c1c08af18ee5ca154e76d",
+    "7630ecf329fd9b5d9fcafbb58722680e6c77d62a98bdc1148614dfe3f78995c5",
+    "4c7115f2f18c5ef548a0a400a1eb0206ab046c36aaf27c2cef83d781fba338d4",
+    "3b1c7b6f1299a30cfe541876c6f8ecb814f8c7cfff4add4cec3fda2df3332f60",
+    "45d9512fdc9adc0b29ee908615155563995440b9fb5714a76d9b60aa7de9888e",
+    "1215c9ad86c611e2762e4afd34b47bd2ca2d00e7cf8ecc9231b2eb29d5491aa5",
+    "7cbdad811d2a32b6764109dbce0fdc21c3dcb4a972809952eda4dfd80de85c22",
+    "5cefc3e2d199ea99a908429965a4767e0a50c186c5b19742faeed9e1ab235d31",
+    "5688e01c475988a8b25d8408ed29b266a77163aedf4b53d3aebdf2eb127369b1",
+    "42d6cea65f87e59882787db52966c7fabf25e3e18eea34e270934037ca9397a7",
+    "5ceccfdd677540c13bee1201f5ad44f75218f679a74e2fa0af50a881595860da",
+    "6576daeeea79501fa8cfc64d893b69a78facca3283bfe325d875eabd89e74578",
+    "686f5cd54c8fc80b53a2033ff7b1cd71fe2afe97559a740408e324a3b9f2dad4",
+    "2b87c10a0d0b422777136e9c39e17c56e33d7770872d50ef78de88c61735afd2",
+    "1b23312efd67d287be44c8194c32ba8a67cd4dafea4ef519353c788af16c5438",
+    "5998ed18e3523cbd0e3308ad68071b560f8a1a0bc5da0b6a60df53525652c687",
+    "02ea9fdf959f05d3bf1b6cb04640d9046afa92bd38079ae8f17353fc2f5a027d",
+    "71fe3863902d9a354959e899d64e3da4f2b0dd83a0cbb2bd28e8aef761acbc47",
+    "21e649b34ad8691e8298eef94786658d636c7012c362a17131ee44f12f7b9e58",
+    "5c4d98993dba2a8e718ff94432f39032dcec5e72e64b91fd3d98bfe79482fff2",
+    "6ab0f0249cec866f071311dd1c154dc15de1785f14908cdd33f4e9d5f613f7d1",
+    "2ee02542e4bb83ffd547a711223ad01f1a4423436205d4e4214c91bda38e25cb",
+    "7f0f59a02a355685b7cbcd661d1135106c1c3c5f714fb47f5918e2afdec00a2d",
+    "34a1fe8ab395033c408f9bf3a9ae16d8dd4a2136b0bbd8c844c6690d10f4eecc",
+    "35da6b8ad1b6082304bdb36c3c92f0febe3dd0c78b984f8b93be37bf4cf04966",
+    "60f1fde427eba2cb87db6e8af73da8ed8c9e7947797f7b02b544886fc2a21451",
+    "001dcc377db26f94e46d786edc797e1b88858a1b576ce7e0778d78128af5618e",
+    "5f932e95b94b18597572c34ee8068cc178d66383a6e569c32cf4e3a496781dcd",
+    "7726e48e7addcc90b74a9465c20f4e3b7da88242f08213f1e49edb04547aee1c",
+    "6260e7a1f4872070ba0706e0c5e99ed89e8dbc5f2ca68886212e84956d842117",
+    "539c21f55f169fc823138cbeb87a69e3664d89ce775221f5251d184b74d8d044"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qdenaqgk4rllpcwygumc6pz3yl05pdlf88shuzn",
+  "blocks": [
+    "27c276b2beb03b265a969e75562b2bb5825b1750bdf2426a1ae76d680869dfc8"
+  ]
+}
+
+$ acceptance/tools/target/release/f-circuit vk <scratchpad>/clean/extra-work/deploy/deploy
+[rc=0]
+7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+111
+
+$ /opt/homebrew/bin/ord --chain regtest --bitcoin-rpc-url http://127.0.0.1:18536 --cookie-file <scratchpad>/clean/extra-work/deploy/regtest-node/regtest/.cookie --datadir <scratchpad>/clean/extra-work/deploy/ord-data wallet --name ord --server-url http://127.0.0.1:18526 receive
+[rc=0]
+{
+  "addresses": [
+    "bcrt1p6awxyh3e6kgn0gkk284ez2ym7u4nsh29tk6acc3gy83qww6scs3s79gdqp"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario sendtoaddress bcrt1p6awxyh3e6kgn0gkk284ez2ym7u4nsh29tk6acc3gy83qww6scs3s79gdqp 2
+[rc=0]
+fdeafec4ffcfb67d17e1e99a444a8c59e028a591033804c87a4e0c0601c46105
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1q85aefkflez8l7c7972rejh8nptst5ga55hwjvv",
+  "blocks": [
+    "2698e740bda11dbd5df19e3e697d24219db9691766727647553c17f773adf77c"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+112
+
+$ ord wallet inscribe --file <scratchpad>/clean/extra-work/deploy/deploy/vk-pinned.txt
+[rc=0]
+{
+  "commit": "41683e757b99419cb20864cfe3f61ef75d7297514ac530473030277108ee83da",
+  "commit_psbt": null,
+  "inscriptions": [
+    {
+      "destination": "bcrt1pf396jwgzsxya554wjvzyekyaxqk0yye2568pp5635hg6pzttp6zqrpvtzv",
+      "id": "3893465bad696c91392251ac576529e5110aa1e1a005715f43dc3007273f6a4ei0",
+      "location": "3893465bad696c91392251ac576529e5110aa1e1a005715f43dc3007273f6a4e:0:0"
+    }
+  ],
+  "parents": [],
+  "reveal": "3893465bad696c91392251ac576529e5110aa1e1a005715f43dc3007273f6a4e",
+  "reveal_broadcast": true,
+  "reveal_psbt": null,
+  "rune": null,
+  "total_fees": 28742
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1q4ea9n3qyzgvl2zv3kr7knsjgcuvms6s2zxww24",
+  "blocks": [
+    "25131dbf1d65f8126581bd7d84d08480b56ee4d21ce8f5a7269a5212e4d934c3"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+113
+
+$ ord wallet inscribe --file <scratchpad>/clean/extra-work/deploy/deploy/poseidon-params.json
+[rc=0]
+{
+  "commit": "c73e047002ecef409bf33724ec49d8644c4be5efeba57f35132e016b78297290",
+  "commit_psbt": null,
+  "inscriptions": [
+    {
+      "destination": "bcrt1pj6vjrqjras6s479fkemhdsxge7hh3fgu0peutuj3whds437l4xysmyg3yp",
+      "id": "9e31a9c6be60f3a102d53fb1c43a365a7eb037eec9cb1409f5c6c51faaad484ci0",
+      "location": "9e31a9c6be60f3a102d53fb1c43a365a7eb037eec9cb1409f5c6c51faaad484c:0:0"
+    }
+  ],
+  "parents": [],
+  "reveal": "9e31a9c6be60f3a102d53fb1c43a365a7eb037eec9cb1409f5c6c51faaad484c",
+  "reveal_broadcast": true,
+  "reveal_psbt": null,
+  "rune": null,
+  "total_fees": 9252
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qyn6jqtctufcs9dmeesk7d7qj0k3uukkx8cu9gf",
+  "blocks": [
+    "5414f3e3de69110ed48efb417add565c322efe72d95355cd06fb2698d9cf0076"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+114
+
+$ ord wallet inscribe --file <scratchpad>/clean/extra-work/deploy/deploy/PBIT-v0.md
+[rc=0]
+{
+  "commit": "5e8d93d1a76b213fa4bb2f0b1b5cc1214fc7b4178d542734380eb429a7389e76",
+  "commit_psbt": null,
+  "inscriptions": [
+    {
+      "destination": "bcrt1p26x2ngl3wg9ug8u56ttw7rw6r6xgk6smxx4tgzl0yvrgyp8yrv6qz9ay5y",
+      "id": "e341db6f0f827d931e37dbab09486fd7be86dd83c5d93d5ef839841a23c542dai0",
+      "location": "e341db6f0f827d931e37dbab09486fd7be86dd83c5d93d5ef839841a23c542da:0:0"
+    }
+  ],
+  "parents": [],
+  "reveal": "e341db6f0f827d931e37dbab09486fd7be86dd83c5d93d5ef839841a23c542da",
+  "reveal_broadcast": true,
+  "reveal_psbt": null,
+  "rune": null,
+  "total_fees": 19244
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qm22jmr8vzwg6cd7yhr3a8gxtgyywhjfvaj3hv5",
+  "blocks": [
+    "5b64b15905762943c5ff600eb4871f22d735093a3f5fa11e9ce08b975e7ef78f"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+116
+
+$ acceptance/tools/target/release/f-circuit vk <scratchpad>/clean/extra-work/deploy/deploy
+[rc=0]
+7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+116
+
+$ ord wallet inscribe --file <scratchpad>/clean/extra-work/deploy/deploy/manifest.json
+[rc=0]
+{
+  "commit": "a94dc0d4aea67238eeee59dc0bfb93fade42a7b37aba6bb5b02d0b0ff9d4c401",
+  "commit_psbt": null,
+  "inscriptions": [
+    {
+      "destination": "bcrt1pmltckp7y68te6acd4kjk72w8xz2ah8e33dp02kp9gnv87lfc4lvstj9uk4",
+      "id": "28af26d97987cd22e13b4d0a9a84cf6fb59e76ec7b4c83b1a28c1753db3eb94ei0",
+      "location": "28af26d97987cd22e13b4d0a9a84cf6fb59e76ec7b4c83b1a28c1753db3eb94e:0:0"
+    }
+  ],
+  "parents": [],
+  "reveal": "28af26d97987cd22e13b4d0a9a84cf6fb59e76ec7b4c83b1a28c1753db3eb94e",
+  "reveal_broadcast": true,
+  "reveal_psbt": null,
+  "rune": null,
+  "total_fees": 1112
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qx0656whlnk2g7vfajx9ur6pacy0ypvqz6zjgcm",
+  "blocks": [
+    "3b1dd4eee71fe5995d9552b849bb0fba780ed427f38ccd2d6394df501f4e703e"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 getblockcount
+[rc=0]
+117
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 -rpcwallet=scenario -generate 8
+[rc=0]
+{
+  "address": "bcrt1qrjc524u269qj2k0w4fe75ee56lkknxatuvcyqc",
+  "blocks": [
+    "3f137934734b7631816bcc706d6229cef1ecea8904c2e457ae9da1fb9a2326ed",
+    "0bfc7c0ccb2f8a8a167b696335a55beceffebbe672a6162f8cff344cd7271666",
+    "1fabea8dac575035ab0ddcfcaac31f91207794557d30a164de4622ab6aaabd89",
+    "506f89c28cc140042a6ee331f48768abe4350975d2e9e7a1e9c75aba7875debb",
+    "54de7000f097157d43f0778c9be7f5342ff7a3c7337618b036a6cc95709b98bd",
+    "5563fe214101112b895587d470e3e0b8c1a55b54e4fd19a51da2ebb27186df41",
+    "2a4679bbc30d5d588bd408e6783731ba54a01b0c206eb9d2bc90dd450a45249c",
+    "643b1286e0f50249e55b0270e96bf43ecb22b95f5cc30629e440ef7dd1922f3e"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/clean/extra-work/deploy/regtest-node -rpcport=18536 stop
+[rc=0]
+Bitcoin Core stopping
+

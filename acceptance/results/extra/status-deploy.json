@@ -1,0 +1,62 @@
+{
+ "utc": "2026-12-21T15:01:53Z",
+ "runs": {
+  "deploy": {
+   "mode": "deploy",
+   "steps": [
+    {
+     "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri, spec e sorgente, pin tutti ok",
+     "result": "ok",
+     "detail": "[[\"manifest\", 1057], [\"vk\", 55992], [\"poseidon_params\", 17244], [\"spec\", 37103], [\"source\", 62924]]"
+    },
+    {
+     "step": "T21 manifest ricostruito dalla catena (1057 B, application/json)",
+     "result": "ok",
+     "detail": ""
+    },
+    {
+     "step": "T21 vk ricostruito dalla catena (55992 B, text/plain;charset=utf-8)",
+     "result": "ok",
+     "detail": ""
+    },
+    {
+     "step": "T21 poseidon_params ricostruito dalla catena (17244 B, application/json)",
+     "result": "ok",
+     "detail": ""
+    },
+    {
+     "step": "T21 spec ricostruito dalla catena (37103 B, text/markdown;charset=utf-8)",
+     "result": "ok",
+     "detail": ""
+    },
+    {
+     "step": "T21 source ricostruito dalla catena (62924 B, application/x-xz)",
+     "result": "ok",
+     "detail": ""
+    },
+    {
+     "step": "il lettore F parte dagli artefatti letti dalla catena",
+     "result": "ok",
+     "detail": "digest a 8 altezze"
+    }
+   ],
+   "deployment": {
+    "manifest_sha256": "ecd9693162bda8630e78eef771ad3e3198bf2829895afbcf2332f5dbdd0994d4",
+    "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+    "activation": 118,
+    "manifest_id_hex": "4eb93edb53178ca2b1834c7bec769eb56fcf849a0a4d3be122cd8779d926af2800000000",
+    "inscriptions": {
+     "vk": "3893465bad696c91392251ac576529e5110aa1e1a005715f43dc3007273f6a4ei0",
+     "params": "9e31a9c6be60f3a102d53fb1c43a365a7eb037eec9cb1409f5c6c51faaad484ci0",
+     "spec": "e341db6f0f827d931e37dbab09486fd7be86dd83c5d93d5ef839841a23c542dai0",
+     "source": "3a59c3f3a4f5e0b8334173b6506ef7108ea84c332fbd37967d8cd20d5b4368eei0",
+     "source_sha256": "922b6c676855d56694c1f478a1f4f5eb33538f70163fd9c182abeeac5bd33975",
+     "manifest": "28af26d97987cd22e13b4d0a9a84cf6fb59e76ec7b4c83b1a28c1753db3eb94ei0"
+    }
+   },
+   "result": "ok"
+  }
+ },
+ "binaries": {},
+ "result": "ESEGUITO"
+}

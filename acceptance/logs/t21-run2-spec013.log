@@ -1,0 +1,19 @@
+[ok] dal solo id del manifest e dal suo SHA256: cinque artefatti letti dalla catena, pin tutti ok [["manifest", 1057], ["vk", 55992], ["poseidon_params", 17244], ["spec", 37103], ["source", 62924]]
+[ok] ogni artefatto letto dalla catena è uguale al file locale 
+[ok] content-type come in spec §7.3 {"manifest": "application/json", "vk": "text/plain", "poseidon_params": "application/json", "spec": "text/markdown", "source": "application/x-xz"}
+[ok] il lettore parte dagli artefatti letti dalla catena e stampa i digest 165 b2353796c82f7a504025575ef9566228ec35765c342269acbb84eb02894ee26c
+[ok] pin del manifest sbagliato manifest inscription 9896f1d2bfa644bfb7ce00a53cf595328b74b153aaa3545b59275e8e583e95f0i0 does not match its pin
+[ok] id di un'inscription che non è un manifest (la spec) manifest inscription refused: manifest is not ASCII
+[ok] id inesistente inscription 782403fb8579efd5fd80139ff8ed0e3187aa968814ebd03113913d538a67bf82i0 not found or not parseable: get
+[ok] vk_sha256 diverso dal testo inscritto vk inscription 2ad1538e8765dbe39b0350c24f8b5c9763a06cf6d21cdebf550a93e08a773422i0 does not match its pin
+[ok] vk_inscription punta ai parametri Poseidon vk inscription c28ffcab3b31b73da8b804fc9e9841f9e53c34ba3a00db179ec5ab70c91c6f63i0 does not match its pin
+[ok] source_sha256 diverso dall'archivio inscritto source inscription 42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0 does not match its pin
+[ok] spec_inscription punta all'archivio del sorgente spec inscription 42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0 does not match its pin
+[ok] manifest non canonico (spazio dopo una virgola) manifest inscription refused: manifest is not in canonical form (sorted keys, no whitespace)
+[ok] manifest della bozza 0.12 (senza source_*) manifest inscription refused: manifest fields differ from spec §9
+[ok] LIMITE (URGENT 30): manifest che fissa la chiave del circuito senza controllo di intervallo: il lettore parte il testo della chiave non dice quale relazione codifica
+[ok] chiave rigenerata dall'archivio del sorgente letto dalla catena = vk_sha256 del manifest onesto 7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd (30 s)
+[ok] la stessa chiave rigenerata è diversa dal vk_sha256 del manifest con la chiave sbagliata: il difetto si vede 
+[ok] ord 0.29.2 restituisce gli stessi byte per ogni id {"vk": "text/plain", "poseidon_params": "application/json", "spec": "text/markdown", "source": "application/x-xz", "manifest": "application/json", "mutant_vk": "text/plain"}
+T21: 17 / 17
+exit=0

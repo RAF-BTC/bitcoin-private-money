@@ -1,0 +1,5 @@
+T19 empty {"height": 181, "b_cpu_median_s": 1.03, "f_python_wall_s": 0.0, "f_results": {}}
+T19 one envelope {"height": 183, "b_cpu_median_s": 1.07, "f_python_wall_s": 0.29, "f_results": {"V7_ENVELOPE_VOID": 99, "V7_PROOF_INVALID": 1}}
+T19 many carriers {"height": 185, "b_cpu_median_s": 1.9200000000000002, "f_python_wall_s": 22.34, "f_results": {"V7_PROOF_INVALID": 100}}
+T34 {"W": 2016, "inclusion_height": 2201, "edge": {"anchor_height": 185, "age": 2016, "f_python": ["ACCEPTED"], "expected": ["ACCEPTED"]}, "too_old": {"anchor_height": 184, "age": 2017, "f_python": ["V3_ANCHOR_WINDOW"], "expected": ["V3_ANCHOR_WINDOW"]}, "b_verbose_block_line": ["2201 4561f1beaa1d0a3971571b3e9663324ad2ba6bd3fe1f2235af53534db674c6c5 3ac6e04f389d8c7240a9d742063a7004c241044830891bba7b0526834f613bfa accepted=1 rejected=1"], "readers_compared_heights": 2024, "readers_differ_at": [], "pass": true}
+exit=0

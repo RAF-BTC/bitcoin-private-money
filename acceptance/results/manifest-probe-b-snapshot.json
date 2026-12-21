@@ -1,0 +1,368 @@
+{
+ "baseline": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "supply_cap_1": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "supply_cap_2^63": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "name_32_chars": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "name_with_quote_and_backslash": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "activation_height_0": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "inscription_index_u32_max": {
+  "spec": "accept",
+  "b": "accepted",
+  "f_reader": "accepted",
+  "agree": true
+ },
+ "missing_source_inscription": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest fields differ from spec \u00a79",
+  "agree": true
+ },
+ "missing_source_sha256": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest fields differ from spec \u00a79",
+  "agree": true
+ },
+ "missing_spec_inscription": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest fields differ from spec \u00a79",
+  "agree": true
+ },
+ "extra_field": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest fields differ from spec \u00a79",
+  "agree": true
+ },
+ "extra_asset_field": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: asset fields differ from spec \u00a79",
+  "agree": true
+ },
+ "pk_sha256_of_draft_011": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: vks must hold exactly one entry with the fields of spec \u00a79",
+  "agree": true
+ },
+ "no_vks": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: vks must have exactly one entry",
+  "f_reader": "refused: vks must hold exactly one entry with the fields of spec \u00a79",
+  "agree": true
+ },
+ "two_vks": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: vks must have exactly one entry",
+  "f_reader": "refused: vks must hold exactly one entry with the fields of spec \u00a79",
+  "agree": true
+ },
+ "two_vks_same_index": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: vks must have exactly one entry",
+  "f_reader": "refused: vks must hold exactly one entry with the fields of spec \u00a79",
+  "agree": true
+ },
+ "vk_index_1": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: vks[0].index must be 0",
+  "f_reader": "refused: vks[0].index must be 0",
+  "agree": true
+ },
+ "vk_index_as_string": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: vks[0].index must be 0",
+  "agree": true
+ },
+ "vks_not_a_list": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: vks must hold exactly one entry with the fields of spec \u00a79",
+  "agree": true
+ },
+ "system_groth16": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: unknown proof system",
+  "f_reader": "refused: vks[0].system is not a proof system this reader implements",
+  "agree": true
+ },
+ "system_one_lane": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: unknown proof system",
+  "f_reader": "refused: vks[0].system is not a proof system this reader implements",
+  "agree": true
+ },
+ "system_trailing_space": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: unknown proof system",
+  "f_reader": "refused: vks[0].system is not a proof system this reader implements",
+  "agree": true
+ },
+ "anchor_window_0": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: anchor_window must be 2016 in v0",
+  "f_reader": "refused: anchor_window must be 2016 in v0",
+  "agree": true
+ },
+ "anchor_window_144": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: anchor_window must be 2016 in v0",
+  "f_reader": "refused: anchor_window must be 2016 in v0",
+  "agree": true
+ },
+ "anchor_window_u32_max": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: anchor_window must be 2016 in v0",
+  "f_reader": "refused: anchor_window must be 2016 in v0",
+  "agree": true
+ },
+ "min_carrier_feerate_0": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: min_carrier_feerate must be 1 in v0",
+  "f_reader": "refused: min_carrier_feerate must be 1 in v0",
+  "agree": true
+ },
+ "decimals_8": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: decimals must be 0 in v0",
+  "f_reader": "refused: asset.decimals must be 0 in v0",
+  "agree": true
+ },
+ "supply_cap_0": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: supply_cap must be in 1..=2^63",
+  "f_reader": "refused: asset.supply_cap must be between 1 and 2^63",
+  "agree": true
+ },
+ "supply_cap_2^63+1": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: supply_cap must be in 1..=2^63",
+  "f_reader": "refused: asset.supply_cap must be between 1 and 2^63",
+  "agree": true
+ },
+ "name_empty": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: asset.name must be 1 to 32 printable ASCII characters",
+  "agree": true
+ },
+ "name_33_chars": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: asset.name must be 1 to 32 printable ASCII characters",
+  "agree": true
+ },
+ "name_with_terminal_escape": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: asset name must be 1 to 32 printable ASCII characters",
+  "f_reader": "refused: asset.name must be 1 to 32 printable ASCII characters",
+  "agree": true
+ },
+ "name_with_DEL": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: asset.name must be 1 to 32 printable ASCII characters",
+  "agree": true
+ },
+ "name_non_ascii": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: asset.name must be 1 to 32 printable ASCII characters",
+  "agree": true
+ },
+ "network_mainnet": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: only network = regtest is defined",
+  "f_reader": "refused: only network regtest is defined",
+  "agree": true
+ },
+ "version_1": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: only manifest version 0 is defined",
+  "f_reader": "refused: protocol PBIT version 0 expected",
+  "agree": true
+ },
+ "protocol_other": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: protocol PBIT version 0 expected",
+  "f_reader": "refused: protocol PBIT version 0 expected",
+  "agree": true
+ },
+ "activation_height_negative": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: activation_height must be a u32",
+  "agree": true
+ },
+ "activation_height_2^32": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: activation_height must be a u32",
+  "agree": true
+ },
+ "activation_height_string": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: activation_height must be a u32",
+  "agree": true
+ },
+ "issuer_not_on_curve": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: issuer_xonly is not a valid x-only key",
+  "f_reader": "refused: asset.issuer_xonly is not a valid x-only key",
+  "agree": true
+ },
+ "issuer_uppercase": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: expected 64 lowercase hex digits",
+  "f_reader": "refused: asset.issuer_xonly is not a valid x-only key",
+  "agree": true
+ },
+ "vk_sha256_uppercase": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: expected 64 lowercase hex digits",
+  "f_reader": "refused: vks[0].vk_sha256 must be 64 lowercase hex digits",
+  "agree": true
+ },
+ "source_sha256_short": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: expected 64 lowercase hex digits",
+  "f_reader": "refused: source_sha256 must be 64 lowercase hex digits",
+  "agree": true
+ },
+ "spec_inscription_index_01": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: spec_inscription is not an inscription id <txid>i<index>",
+  "agree": true
+ },
+ "source_inscription_no_index": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: source_inscription is not an inscription id <txid>i<index>",
+  "agree": true
+ },
+ "vk_inscription_uppercase": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: vks[0].vk_inscription is not an inscription id <txid>i<index>",
+  "agree": true
+ },
+ "inscription_index_2^32": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: inscription id",
+  "f_reader": "refused: spec_inscription is not an inscription id <txid>i<index>",
+  "agree": true
+ },
+ "anchor_window_float": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: anchor_window must be 2016 in v0",
+  "agree": true
+ },
+ "min_carrier_feerate_true": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: min_carrier_feerate must be 1 in v0",
+  "agree": true
+ },
+ "decimals_false": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: asset.decimals must be 0 in v0",
+  "agree": true
+ },
+ "supply_cap_float": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: asset.supply_cap must be between 1 and 2^63",
+  "agree": true
+ },
+ "version_false": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: protocol PBIT version 0 expected",
+  "agree": true
+ },
+ "whitespace": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "trailing_newline": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: manifest SHA256 ec20254150d0405b4b23da3052987f316c391b805d0adb7aad1075255597dd07 does not match the configured pin 3076e045f7b81e084dc6f45d60ce",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "unsorted_keys": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "duplicate_key": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "unicode_escape_in_name": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest not canonical",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "not_an_object": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest is not in canonical form (sorted keys, no whitespace)",
+  "agree": true
+ },
+ "truncated": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest is not JSON",
+  "agree": true
+ },
+ "empty": {
+  "spec": "refuse",
+  "b": "refused: Error: manifest: malformed encoding: manifest json",
+  "f_reader": "refused: manifest is not JSON",
+  "agree": true
+ }
+}

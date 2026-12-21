@@ -1,0 +1,182 @@
+{
+ "utc": "2026-12-21T15:01:44Z",
+ "node": "/Satoshi:32.1.0/",
+ "inscriptions": {
+  "vk": "2ad1538e8765dbe39b0350c24f8b5c9763a06cf6d21cdebf550a93e08a773422i0",
+  "poseidon_params": "c28ffcab3b31b73da8b804fc9e9841f9e53c34ba3a00db179ec5ab70c91c6f63i0",
+  "spec": "3b146c4f6cbd7bb051c0ecfa149ef2825371f11f4af3441fb78766911e95d032i0",
+  "source": "42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0",
+  "manifest": "9896f1d2bfa644bfb7ce00a53cf595328b74b153aaa3545b59275e8e583e95f0i0",
+  "mutant_vk": "80548afceb40f29b172c28f139343a94e6c0ccc225464f1d40f347002e0dd6cbi0"
+ },
+ "manifest_sha256": "6d39daaa22bd677c8ff93f6c4157f49f5372bd4c2a7c545518c86ec5d8b6bd74",
+ "bootstrap_report": [
+  {
+   "artifact": "manifest",
+   "id": "9896f1d2bfa644bfb7ce00a53cf595328b74b153aaa3545b59275e8e583e95f0i0",
+   "content_type": "application/json",
+   "bytes": 1057,
+   "sha256": "6d39daaa22bd677c8ff93f6c4157f49f5372bd4c2a7c545518c86ec5d8b6bd74",
+   "pin": "6d39daaa22bd677c8ff93f6c4157f49f5372bd4c2a7c545518c86ec5d8b6bd74",
+   "ok": true
+  },
+  {
+   "artifact": "vk",
+   "id": "2ad1538e8765dbe39b0350c24f8b5c9763a06cf6d21cdebf550a93e08a773422i0",
+   "content_type": "text/plain",
+   "bytes": 55992,
+   "sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+   "pin": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+   "ok": true
+  },
+  {
+   "artifact": "poseidon_params",
+   "id": "c28ffcab3b31b73da8b804fc9e9841f9e53c34ba3a00db179ec5ab70c91c6f63i0",
+   "content_type": "application/json",
+   "bytes": 17244,
+   "sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+   "pin": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+   "ok": true
+  },
+  {
+   "artifact": "spec",
+   "id": "3b146c4f6cbd7bb051c0ecfa149ef2825371f11f4af3441fb78766911e95d032i0",
+   "content_type": "text/markdown",
+   "bytes": 37103,
+   "sha256": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
+   "pin": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
+   "ok": true
+  },
+  {
+   "artifact": "source",
+   "id": "42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0",
+   "content_type": "application/x-xz",
+   "bytes": 62924,
+   "sha256": "922b6c676855d56694c1f478a1f4f5eb33538f70163fd9c182abeeac5bd33975",
+   "pin": "922b6c676855d56694c1f478a1f4f5eb33538f70163fd9c182abeeac5bd33975",
+   "ok": true
+  }
+ ],
+ "source_archive_paths": [
+  "Cargo.toml",
+  "Cargo.lock",
+  "crates/pbit-core",
+  "crates/pbit-circuit"
+ ],
+ "source_archive_commit": "b7c4c6963cb179d046916fb26f9888c56ed3fdfc",
+ "vk_rebuilt_from_source": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+ "ord_server": {
+  "vk": {
+   "equal": true,
+   "content_type": "text/plain"
+  },
+  "poseidon_params": {
+   "equal": true,
+   "content_type": "application/json"
+  },
+  "spec": {
+   "equal": true,
+   "content_type": "text/markdown"
+  },
+  "source": {
+   "equal": true,
+   "content_type": "application/x-xz"
+  },
+  "manifest": {
+   "equal": true,
+   "content_type": "application/json"
+  },
+  "mutant_vk": {
+   "equal": true,
+   "content_type": "text/plain"
+  }
+ },
+ "steps": [
+  {
+   "step": "dal solo id del manifest e dal suo SHA256: cinque artefatti letti dalla catena, pin tutti ok",
+   "result": "ok",
+   "detail": "[[\"manifest\", 1057], [\"vk\", 55992], [\"poseidon_params\", 17244], [\"spec\", 37103], [\"source\", 62924]]"
+  },
+  {
+   "step": "ogni artefatto letto dalla catena \u00e8 uguale al file locale",
+   "result": "ok",
+   "detail": ""
+  },
+  {
+   "step": "content-type come in spec \u00a77.3",
+   "result": "ok",
+   "detail": "{\"manifest\": \"application/json\", \"vk\": \"text/plain\", \"poseidon_params\": \"application/json\", \"spec\": \"text/markdown\", \"source\": \"application/x-xz\"}"
+  },
+  {
+   "step": "il lettore parte dagli artefatti letti dalla catena e stampa i digest",
+   "result": "ok",
+   "detail": "165 b2353796c82f7a504025575ef9566228ec35765c342269acbb84eb02894ee26c"
+  },
+  {
+   "step": "pin del manifest sbagliato",
+   "result": "ok",
+   "detail": "manifest inscription 9896f1d2bfa644bfb7ce00a53cf595328b74b153aaa3545b59275e8e583e95f0i0 does not match its pin"
+  },
+  {
+   "step": "id di un'inscription che non \u00e8 un manifest (la spec)",
+   "result": "ok",
+   "detail": "manifest inscription refused: manifest is not ASCII"
+  },
+  {
+   "step": "id inesistente",
+   "result": "ok",
+   "detail": "inscription 782403fb8579efd5fd80139ff8ed0e3187aa968814ebd03113913d538a67bf82i0 not found or not parseable: get"
+  },
+  {
+   "step": "vk_sha256 diverso dal testo inscritto",
+   "result": "ok",
+   "detail": "vk inscription 2ad1538e8765dbe39b0350c24f8b5c9763a06cf6d21cdebf550a93e08a773422i0 does not match its pin"
+  },
+  {
+   "step": "vk_inscription punta ai parametri Poseidon",
+   "result": "ok",
+   "detail": "vk inscription c28ffcab3b31b73da8b804fc9e9841f9e53c34ba3a00db179ec5ab70c91c6f63i0 does not match its pin"
+  },
+  {
+   "step": "source_sha256 diverso dall'archivio inscritto",
+   "result": "ok",
+   "detail": "source inscription 42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0 does not match its pin"
+  },
+  {
+   "step": "spec_inscription punta all'archivio del sorgente",
+   "result": "ok",
+   "detail": "spec inscription 42e3cff38dc0dbfd5ff2dac954719b472ac2562945edee93f77f216537de77dei0 does not match its pin"
+  },
+  {
+   "step": "manifest non canonico (spazio dopo una virgola)",
+   "result": "ok",
+   "detail": "manifest inscription refused: manifest is not in canonical form (sorted keys, no whitespace)"
+  },
+  {
+   "step": "manifest della bozza 0.12 (senza source_*)",
+   "result": "ok",
+   "detail": "manifest inscription refused: manifest fields differ from spec \u00a79"
+  },
+  {
+   "step": "LIMITE (URGENT 30): manifest che fissa la chiave del circuito senza controllo di intervallo: il lettore parte",
+   "result": "ok",
+   "detail": "il testo della chiave non dice quale relazione codifica"
+  },
+  {
+   "step": "chiave rigenerata dall'archivio del sorgente letto dalla catena = vk_sha256 del manifest onesto",
+   "result": "ok",
+   "detail": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd (30 s)"
+  },
+  {
+   "step": "la stessa chiave rigenerata \u00e8 diversa dal vk_sha256 del manifest con la chiave sbagliata: il difetto si vede",
+   "result": "ok",
+   "detail": ""
+  },
+  {
+   "step": "ord 0.29.2 restituisce gli stessi byte per ogni id",
+   "result": "ok",
+   "detail": "{\"vk\": \"text/plain\", \"poseidon_params\": \"application/json\", \"spec\": \"text/markdown\", \"source\": \"application/x-xz\", \"manifest\": \"application/json\", \"mutant_vk\": \"text/plain\"}"
+  }
+ ],
+ "result": "ok"
+}
