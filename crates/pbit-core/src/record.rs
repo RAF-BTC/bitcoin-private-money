@@ -771,6 +771,8 @@ pub(crate) mod tests {
                 crate::poseidon::export_params_json(),
             )),
             protocol: "PBIT".into(),
+            source_inscription: format!("{}i0", "c3".repeat(32)),
+            source_sha256: "00".repeat(32),
             spec_inscription: format!("{}i0", "c2".repeat(32)),
             spec_sha256: "00".repeat(32),
             version: 0,
@@ -787,7 +789,7 @@ pub(crate) mod tests {
             m
         );
         files.push(("manifest_example.json".into(), json!({
-            "description": "canonical manifest JSON (spec 0.12 §9); sha256 is over the UTF-8 bytes of manifest_canonical; poseidon_params_sha256 is the SHA256 of params/poseidon-pallas-p128pow5t3-v0.json, the other hex pins and the inscription ids are placeholders",
+            "description": "canonical manifest JSON (spec 0.13 §9: sorted keys, source_inscription and source_sha256, exactly one vks entry); sha256 is over the UTF-8 bytes of manifest_canonical; poseidon_params_sha256 is the SHA256 of params/poseidon-pallas-p128pow5t3-v0.json, the other hex pins and the inscription ids are placeholders",
             "manifest_canonical": mj, "sha256": hex::encode(Sha256::digest(mj.as_bytes())),
         })));
         let p = encode_payload(&[

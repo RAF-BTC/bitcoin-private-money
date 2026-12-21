@@ -37,6 +37,8 @@ pub struct Manifest {
     pub poseidon_params_inscription: String,
     pub poseidon_params_sha256: String,
     pub protocol: String,
+    pub source_inscription: String,
+    pub source_sha256: String,
     pub spec_inscription: String,
     pub spec_sha256: String,
     pub version: u32,
@@ -128,8 +130,8 @@ impl Manifest {
     }
 
     /// Rules of spec §9: the fixed version-0 parameters (Δ11), ASCII text, 32-byte pins as lowercase
-    /// hex, ord inscription ids for the Poseidon parameters, the spec and every VK, and a proof system
-    /// this client implements (Δ12): `vks[0]` exists and every entry names `SYSTEM_V0`.
+    /// hex, ord inscription ids for the Poseidon parameters, the source archive, the spec and the VK,
+    /// exactly one `vks` entry with `index` 0 (Δ13), and a proof system this client implements (Δ12).
     pub fn validate(&self) -> Result<(), CoreError> {
         if self.version != 0 {
             return Err(CoreError::Malformed("only manifest version 0 is defined"));
@@ -157,19 +159,22 @@ impl Manifest {
         }
         hex32(&self.asset.issuer_xonly)?;
         hex32(&self.poseidon_params_sha256)?;
+        hex32(&self.source_sha256)?;
         hex32(&self.spec_sha256)?;
         parse_inscription_id(&self.poseidon_params_inscription)?;
+        parse_inscription_id(&self.source_inscription)?;
         parse_inscription_id(&self.spec_inscription)?;
-        if self.vks.is_empty() {
-            return Err(CoreError::Malformed("manifest without vks[0]"));
+        let [vk] = self.vks.as_slice() else {
+            return Err(CoreError::Malformed("vks must have exactly one entry"));
+        };
+        if vk.index != 0 {
+            return Err(CoreError::Malformed("vks[0].index must be 0"));
         }
-        for e in &self.vks {
-            if e.system != SYSTEM_V0 {
-                return Err(CoreError::Malformed("unknown proof system"));
-            }
-            hex32(&e.vk_sha256)?;
-            parse_inscription_id(&e.vk_inscription)?;
+        if vk.system != SYSTEM_V0 {
+            return Err(CoreError::Malformed("unknown proof system"));
         }
+        hex32(&vk.vk_sha256)?;
+        parse_inscription_id(&vk.vk_inscription)?;
         Ok(())
     }
 
@@ -214,6 +219,8 @@ mod tests {
             poseidon_params_inscription: id("66", 0),
             poseidon_params_sha256: "22".repeat(32),
             protocol: "PBIT".into(),
+            source_inscription: id("88", 2),
+            source_sha256: "55".repeat(32),
             spec_inscription: id("77", 1),
             spec_sha256: "33".repeat(32),
             version: 0,
@@ -226,23 +233,32 @@ mod tests {
         }
     }
 
+    /// The whole canonical text, keys in the normative order of spec §9 (Δ13).
     #[test]
     fn canonical_matches_spec_shape() {
         let j = sample().canonical_json();
-        assert!(j.starts_with(
-            r#"{"activation_height":200,"anchor_window":2016,"asset":{"decimals":0,"issuer_xonly":""#
-        ));
-        let expected_tail = format!(
-            r#""network":"regtest","poseidon_params_inscription":"{}","poseidon_params_sha256":"{}","protocol":"PBIT","spec_inscription":"{}","spec_sha256":"{}","version":0,"vks":[{{"index":0,"system":"halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2","vk_inscription":"{}","vk_sha256":"{}"}}]}}"#,
+        let expected = format!(
+            concat!(
+                r#"{{"activation_height":200,"anchor_window":2016,"#,
+                r#""asset":{{"decimals":0,"issuer_xonly":"{}","name":"PBIT-TEST","supply_cap":21000000}},"#,
+                r#""min_carrier_feerate":1,"network":"regtest","#,
+                r#""poseidon_params_inscription":"{}","poseidon_params_sha256":"{}","protocol":"PBIT","#,
+                r#""source_inscription":"{}","source_sha256":"{}","#,
+                r#""spec_inscription":"{}","spec_sha256":"{}","version":0,"#,
+                r#""vks":[{{"index":0,"system":"halo2-ipa-vesta/halo2_proofs-0.4.2/R_transfer-v0.1/k11-lanes2","#,
+                r#""vk_inscription":"{}","vk_sha256":"{}"}}]}}"#
+            ),
+            "11".repeat(32),
             id("66", 0),
             "22".repeat(32),
+            id("88", 2),
+            "55".repeat(32),
             id("77", 1),
             "33".repeat(32),
             id("ab", 0),
             "44".repeat(32)
         );
-        assert!(j.ends_with(&expected_tail), "{j}");
-        assert!(!j.contains(' ') && !j.contains('\n'));
+        assert_eq!(j, expected);
         assert_eq!(Manifest::from_canonical_json(&j).unwrap(), sample());
         let pretty = serde_json::to_string_pretty(&sample()).unwrap();
         assert_eq!(
@@ -256,34 +272,66 @@ mod tests {
 
     #[test]
     fn required_fields_and_formats() {
-        // a manifest without the Δ10 fields does not parse
-        let mut v: Value = serde_json::from_str(&sample().canonical_json()).unwrap();
-        v.as_object_mut().unwrap().remove("spec_inscription");
-        let mut s = String::new();
-        write_canonical(&v, &mut s);
-        assert_eq!(
-            Manifest::from_canonical_json(&s),
-            Err(CoreError::Malformed("manifest json"))
-        );
-        // malformed inscription ids and pins are rejected
-        for bad in [
-            "none".to_string(),
-            "ab".repeat(32),
-            format!("{}i", "ab".repeat(32)),
-            format!("{}i01", "ab".repeat(32)),
-            format!("{}i4294967296", "ab".repeat(32)),
-            format!("{}i0", "AB".repeat(32)),
+        // a manifest without one of the Δ10 or Δ13 fields does not parse
+        for field in [
+            "poseidon_params_inscription",
+            "spec_inscription",
+            "source_inscription",
+            "source_sha256",
         ] {
-            let mut m = sample();
-            m.spec_inscription = bad.clone();
-            assert!(
-                Manifest::from_canonical_json(&m.canonical_json()).is_err(),
-                "{bad}"
+            let mut v: Value = serde_json::from_str(&sample().canonical_json()).unwrap();
+            v.as_object_mut().unwrap().remove(field);
+            let mut s = String::new();
+            write_canonical(&v, &mut s);
+            assert_eq!(
+                Manifest::from_canonical_json(&s),
+                Err(CoreError::Malformed("manifest json")),
+                "{field}"
             );
         }
-        let mut m = sample();
-        m.vks[0].vk_sha256 = "44".repeat(31);
-        assert!(m.validate().is_err());
+        // malformed inscription ids and pins are rejected
+        let fields: [fn(&mut Manifest) -> &mut String; 4] = [
+            |m| &mut m.poseidon_params_inscription,
+            |m| &mut m.source_inscription,
+            |m| &mut m.spec_inscription,
+            |m| &mut m.vks[0].vk_inscription,
+        ];
+        for field in fields {
+            for bad in [
+                "none".to_string(),
+                "ab".repeat(32),
+                format!("{}i", "ab".repeat(32)),
+                format!("{}i01", "ab".repeat(32)),
+                format!("{}i4294967296", "ab".repeat(32)),
+                format!("{}i0", "AB".repeat(32)),
+            ] {
+                let mut m = sample();
+                *field(&mut m) = bad.clone();
+                assert!(
+                    Manifest::from_canonical_json(&m.canonical_json()).is_err(),
+                    "{bad}"
+                );
+            }
+        }
+        let pins: [fn(&mut Manifest) -> &mut String; 5] = [
+            |m| &mut m.asset.issuer_xonly,
+            |m| &mut m.poseidon_params_sha256,
+            |m| &mut m.source_sha256,
+            |m| &mut m.spec_sha256,
+            |m| &mut m.vks[0].vk_sha256,
+        ];
+        for pin in pins {
+            for bad in [
+                "44".repeat(31),
+                "44".repeat(33),
+                "4G".repeat(32),
+                "AB".repeat(32),
+            ] {
+                let mut m = sample();
+                *pin(&mut m) = bad.clone();
+                assert!(m.validate().is_err(), "{bad}");
+            }
+        }
         let mut m = sample();
         m.network = "regtést".into();
         assert_eq!(
@@ -308,20 +356,6 @@ mod tests {
             assert_eq!(m.validate(), Err(CoreError::Malformed(system)), "{other}");
             assert!(Manifest::from_canonical_json(&m.canonical_json()).is_err());
         }
-        // a second entry does not hide an unknown system, and `vks[0]` must exist
-        let mut m = sample();
-        let mut second = m.vks[0].clone();
-        second.index = 1;
-        m.vks.push(second);
-        assert_eq!(m.validate(), Ok(()));
-        m.vks[1].system = "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into();
-        assert_eq!(m.validate(), Err(CoreError::Malformed(system)));
-        let mut m = sample();
-        m.vks.clear();
-        assert_eq!(
-            m.validate(),
-            Err(CoreError::Malformed("manifest without vks[0]"))
-        );
         // a vks entry that still carries pk_sha256 is not the canonical form of any v0 manifest
         let with_pk = sample().canonical_json().replace(
             r#""index":0,"#,
@@ -331,6 +365,32 @@ mod tests {
             Manifest::from_canonical_json(&with_pk),
             Err(CoreError::Malformed("manifest not canonical"))
         );
+    }
+
+    /// Spec §9 Δ13 (D U14): `vks` has exactly one entry, and its `index` is 0.
+    #[test]
+    fn vks_has_exactly_one_entry_with_index_0() {
+        let rejects = |m: &Manifest, why: &'static str| {
+            assert_eq!(m.validate(), Err(CoreError::Malformed(why)));
+            assert!(Manifest::from_canonical_json(&m.canonical_json()).is_err());
+        };
+        let one = "vks must have exactly one entry";
+        let mut m = sample();
+        m.vks.clear();
+        rejects(&m, one);
+        // a second entry is refused whatever it holds: a copy, another index, another system
+        let mut m = sample();
+        m.vks.push(m.vks[0].clone());
+        rejects(&m, one);
+        m.vks[1].index = 1;
+        rejects(&m, one);
+        m.vks[1].system = "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into();
+        rejects(&m, one);
+        for index in [1, 2, 255] {
+            let mut m = sample();
+            m.vks[0].index = index;
+            rejects(&m, "vks[0].index must be 0");
+        }
     }
 
     /// Spec §9 Δ11 (F URGENT 27): fixed version-0 parameters.
