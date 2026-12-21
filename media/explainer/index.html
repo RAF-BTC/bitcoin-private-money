@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PrivateBIT explainer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1c1a17; color: #d4ccbd; font: 14px Menlo, monospace; }
+  canvas { display: block; margin: 0 auto; width: min(100vw, calc((100vh - 52px) * 16 / 9)); }
+  #bar { display: flex; gap: 12px; align-items: center; height: 52px; padding: 0 16px; box-sizing: border-box; }
+  #seek { flex: 1; accent-color: #f7931a; }
+  button, select { font: inherit; color: inherit; background: #2b2824; border: 1px solid #4a453d; border-radius: 4px; padding: 5px 10px; }
+  body.render { background: #f1ede4; }
+  body.render canvas { width: 1920px; margin: 0; }
+  body.render #bar { display: none; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1920" height="1080"></canvas>
+<div id="bar">
+  <button id="play">play</button>
+  <input id="seek" type="range" min="0" max="82" step="0.01" value="0">
+  <span id="clock">0.00</span>
+  <select id="lang"></select>
+</div>
+<script src="film.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
+  const seek = document.getElementById('seek'), clock = document.getElementById('clock');
+  const play = document.getElementById('play'), langSel = document.getElementById('lang');
+  let lang = Film.langs.includes(q.get('lang')) ? q.get('lang') : 'en';
+  let now = Number(q.get('t')) || 0, playing = false, last = 0;
+  for (const l of Film.langs) langSel.add(new Option(l, l, false, l === lang));
+  seek.max = Film.DURATION;
+  if (q.has('render')) document.body.classList.add('render');
+
+  function show(t) {
+    now = Math.min(Film.DURATION, Math.max(0, t));
+    Film.draw(ctx, now, lang);
+    seek.value = now;
+    clock.textContent = now.toFixed(2);
+  }
+  function loop(ts) {
+    if (!playing) return;
+    show(now + (ts - last) / 1000);
+    last = ts;
+    if (now >= Film.DURATION) playing = false;
+    play.textContent = playing ? 'pause' : 'play';
+    requestAnimationFrame(loop);
+  }
+  function toggle() {
+    playing = !playing;
+    if (playing && now >= Film.DURATION) now = 0;
+    play.textContent = playing ? 'pause' : 'play';
+    last = performance.now();
+    requestAnimationFrame(loop);
+  }
+  play.onclick = toggle;
+  seek.oninput = () => show(Number(seek.value));
+  langSel.onchange = () => { lang = langSel.value; show(now); };
+  addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); toggle(); } });
+
+  window.renderFrame = (i) => {
+    Film.draw(ctx, i / Film.FPS, lang);
+    return canvas.toDataURL('image/png').slice(22);
+  };
+  document.fonts.ready.then(() => { show(now); window.filmReady = true; });
+</script>
+</body>
+</html>
