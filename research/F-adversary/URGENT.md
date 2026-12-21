@@ -135,3 +135,59 @@ Esiti verificati [REPL]:
 - le costanti Poseidon rigenerate con il Grain LFSR sono uguali a quelle di `halo2_poseidon` 0.2.1 e a `params/poseidon-pallas-p128pow5t3-v0.json`: l'obbligo di §2.1 è chiuso;
 - test differenziale contro il verificatore Rust: 2.251 casi, 2.227 verdetti uguali; le 24 differenze sono i byte in coda (D2 URGENT 1);
 - i 26 casi di D in `vectors/halo2/proofs.json` danno i verdetti attesi.
+
+## Quinta ondata, fase 2: lettore Python sulla spec 0.13 (2026-12-21; dettagli in `REPORT-wave5-reader.md`)
+
+<!-- Trascritto dal coordinatore dal messaggio finale di F (lettore Python). -->
+
+32. **Coordinatore (spec §9), D: l'archivio del sorgente minimo non si compila da solo, e la spec non dice come ricavare la chiave** [REPL `run_t21 --rebuild-vk`].
+    - Un archivio con `pbit-core`, `pbit-circuit`, il manifest del workspace e `Cargo.lock` (commit `b7c4c69`, 62.924 B) non si compila dalla sua radice: `cargo build -p pbit-circuit` fallisce con "failed to read crates/pbit-btc/Cargo.toml", perché il manifest elenca sei membri.
+    - Nei due crate nessun comando stampa il testo "pinned". Ci sono riuscito solo con un crate esterno (`acceptance/tools/f-circuit`): la chiave ricavata è `7bea8ccc…37dd`, uguale al pin.
+    - `Cargo.lock` fissa gli hash delle dipendenze ma non le contiene: `halo2_proofs` e le altre vengono da crates.io. "No artifact stays off-chain" non vale per loro.
+    - **Proposta:** archiviare tutti i membri del workspace oppure un manifest ridotto ai crate archiviati; indicare nella spec il comando che stampa il testo o il suo SHA256; dire che le dipendenze sono fuori catena e fissate dal lock, oppure includerle.
+33. **Coordinatore (spec §7.3): i content-type scritti nella spec non si ottengono con il wallet di ord 0.29.2** [REPL `run_extra deploy`].
+    - `ord wallet inscribe --file x.tar.xz` risponde "unsupported file extension `.xz`". Con `.bin` il tipo diventa `application/octet-stream`.
+    - Per `.txt` e `.md` ord scrive `text/plain;charset=utf-8` e `text/markdown;charset=utf-8`, non `text/plain` e `text/markdown`.
+    - Un envelope scritto a mano con `application/x-xz` è indicizzato e servito da ord senza problemi.
+    - Il lettore non controlla il content-type: l'artefatto è fissato dallo SHA256. Nessun effetto sul consenso.
+    - **Proposta:** dichiarare il content-type informativo, oppure adeguare l'elenco a ciò che ord produce e dire come si iscrive l'archivio.
+34. **Coordinatore (spec §9): "its own Poseidon parameter export" non è riproducibile da un'implementazione indipendente** [CODE].
+    - Il file contiene campi descrittivi liberi (`name`, `permutation`, `sponge`, `source`). Δ13 fissa solo la codifica degli elementi.
+    - Il lettore Python fa ciò che è possibile: SHA256 del file ricevuto uguale al pin, e costanti del file uguali a quelle che rigenera.
+    - **Proposta:** scrivere la regola così, oppure definire il file per intero.
+35. **C, coordinatore (spec §5): gli input fittizi non hanno una regola di casualità, e i loro nullifier entrano nell'insieme** [REPL].
+    - V8 inserisce `nf_0` e `nf_1` anche quando l'input è fittizio. Un MINT ne ha due.
+    - Il mio wallet di test derivava `rho` e `rcm` degli input fittizi da un contatore che riparte a ogni avvio. Alla seconda esecuzione sulla stessa catena il primo MINT è stato rifiutato con `V4_NF_SPENT`.
+    - Un wallet che li deriva dal seed e da un contatore avrebbe lo stesso difetto dopo un ripristino dalle parole.
+    - **C:** controllare come il wallet sceglie le note fittizie. **Coordinatore:** scrivere in §5 che `rho` e `rcm` degli input fittizi sono casuali e nuovi per ogni record, come `esk` in §8.5.9.
+36. **B, coordinatore (spec §8.2, T19): la soglia di 10 µs/vB regge solo a macchina libera** [REPL `t19_cpubench`, `t19_worstcase`].
+    - `pbit_circuit::verify` su prove invalide che arrivano all'equazione finale: 7,0–7,1 ms con carico medio 3 (5,5–6,0 µs/vB); 7,8 ms con carico 8; 11,4–11,9 ms con carico 10–19 (8,9–10,05 µs/vB).
+    - Ledger completo, un record per envelope: 5,79–7,00 µs/vB con carico 4; la notte prima, con carico sopra 20, 12,6 ms per record, cioè 9,7 µs/vB.
+    - Il margine è circa 1,5 volte. Una macchina carica o più lenta lo consuma.
+    - **Proposta:** scrivere in §8.2 che il criterio si misura a macchina libera sulla macchina di riferimento; ripetere T19 così sul ledger consegnato.
+37. **Coordinatore (spec §9): tre dettagli del manifest non sono fissati** [REPL `manifest_probe`: B e F concordano].
+    - Maiuscole negli esadecimali: entrambi i lettori le rifiutano; la spec scrive solo `<hex>`.
+    - Intervallo di `activation_height`: entrambi rifiutano valori negativi e da 2^32 in su; la spec non lo dice.
+    - Interi oltre 2^53: JCS (RFC 8785) li scriverebbe come numeri in virgola mobile; entrambi i lettori accettano `supply_cap` = 2^63 in decimale semplice.
+    - **Proposta:** tre righe in §9.
+38. **Coordinatore, A (spec §8.2, Δ12): una prova malformata ora annulla tutto l'envelope** [REPL L24].
+    - Con Groth16 un punto invalido nella prova era scartato da solo in V2 (caso AT1). Con "the proof is opaque until V7" lo stesso record annulla gli altri record dell'envelope, anche con 4.224 byte a caso.
+    - La difesa è l'obbligo del relayer di verificare ogni prova prima di includerla (§8.2 regola 3).
+    - **Proposta:** confermare che è voluto; **A:** controllare che il relayer verifichi sempre prima di mettere un record in un batch.
+
+## Quinta ondata, fase 2: revisione del circuito Halo 2 (2026-12-21; dettagli in `REVIEW-wave5-circuit.md`)
+
+<!-- Trascritto dal coordinatore dal messaggio finale di F (revisione del circuito). -->
+
+40. **D (`pbit-circuit`: `on_one_thread`, README, test); A, B, C come chiamanti: `verify` chiamata da un worker rayon si annida** [REPL `acceptance/review-wave5`, test `wrapper::verify_called_from_rayon_workers_does_not_nest`].
+    - 400 prove via `par_iter`: fino a 386 chiamate annidate su un thread, fino a 453 kB di stack, fino a 3,25 s contro 0,49–0,76 s da thread normali. 12.000 prove: stack overflow e abort.
+    - Il ledger attuale usa thread normali e non è esposto [CODE]. Con 842 prove non ho ottenuto il crash.
+    - **Correzione:** attesa bloccante al posto di `install` dal chiamante (`std::thread::scope(|s| s.spawn(|| pool.install(f)).join())`), provata nel test `wrapper::a_blocking_wait_removes_the_nesting`. In alternativa: vietare nel README la chiamata da job rayon e togliere la metà rayon di `verification_runs_on_one_thread_from_any_caller`.
+41. **D: la suite di mutazione non vede i vincoli che contano solo per assegnazioni avversarie** [CODE `crates/pbit-circuit/src/tests.rs`; REPL per i test nuovi].
+    - Senza che un caso cambi esito si potrebbero togliere: il controllo di intervallo di `v_in_1`, `v_out_0`, `v_out_2` o `v_pub_in` da solo; la lookup a 8 bit; i vincoli sul secondo input; i vincoli di copia (per esempio il flag del fittizio in C4); la booleanità dei bit; C3 da solo.
+    - Nessuna vulnerabilità trovata: i test in `acceptance/review-wave5` coprono ciascun punto.
+    - **Proposta:** portare questi casi nella suite del crate, oppure eseguire `acceptance/review-wave5` a ogni modifica del circuito.
+42. **Coordinatore (testo, nessuna regola nuova):**
+    - D2 URGENT 4: con due input fittizi nulla dipende dall'anchor; "V3 è necessario" vale per gli input reali. La prova lega comunque l'anchor [REPL].
+    - Spec §8.5.11 o README di `pbit-circuit`: finché il punto 40 è aperto, "un thread per envelope" va inteso "da thread normali, non da job rayon".
+    - La modifica di B a `manifest.rs` (Δ13) non era ancora committata durante la revisione; i miei test di conformità passano sulla copia di lavoro [REPL].
