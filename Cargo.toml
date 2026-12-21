@@ -11,16 +11,6 @@ publish = false
 # Pinned dependency set for the whole prototype. Modules MUST NOT add crates outside this list
 # without the coordinator updating it (keeps Cargo.lock single-owner).
 [workspace.dependencies]
-ark-bls12-381 = { version = "=0.6.0", features = ["curve"] }
-ark-groth16 = { version = "=0.6.0", features = ["parallel", "std"] }
-ark-crypto-primitives = { version = "=0.6.1", features = ["sponge", "constraints", "parallel", "std"] }
-ark-r1cs-std = { version = "=0.6.0", features = ["parallel", "std"] }
-ark-relations = { version = "=0.6.0", features = ["std"] }
-ark-ff = { version = "=0.6.0", features = ["parallel", "std", "asm"] }
-ark-ec = { version = "=0.6.0", features = ["parallel", "std"] }
-ark-serialize = { version = "=0.6.0", features = ["std"] }
-ark-std = { version = "=0.6.0", features = ["parallel", "std"] }
-ark-snark = { version = "=0.6.0" }
 halo2_proofs = { version = "=0.4.2" }
 halo2_gadgets = { version = "=0.6.0" }
 halo2_poseidon = { version = "=0.2.1", default-features = false }
