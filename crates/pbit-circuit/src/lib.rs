@@ -240,7 +240,8 @@ pub fn prove(
 /// Runs `f` on one dedicated rayon worker owned by the calling thread (created on first use). The
 /// halo2 verifier splits its multi-scalar multiplications over the current rayon pool; inside this
 /// one-thread pool they run sequentially on that worker, so no other worker wakes up (spec §8.5.11).
-/// The calling thread blocks while `f` runs. Readers parallelise across envelopes, not inside one.
+/// The calling thread waits on a plain thread, so a caller that is itself a rayon worker does not
+/// pick up other jobs of its own pool meanwhile. Readers parallelise across envelopes, not inside one.
 fn on_one_thread<R: Send>(f: impl FnOnce() -> R + Send) -> R {
     thread_local! {
         static POOL: rayon::ThreadPool = rayon::ThreadPoolBuilder::new()
@@ -249,7 +250,9 @@ fn on_one_thread<R: Send>(f: impl FnOnce() -> R + Send) -> R {
             .build()
             .expect("one-thread verification pool");
     }
-    POOL.with(|pool| pool.install(f))
+    POOL.with(|pool| {
+        std::thread::scope(|s| s.spawn(|| pool.install(f)).join()).expect("verification thread")
+    })
 }
 
 /// Verify one proof on a single thread (spec §8.2 V7). False unless `proof` is exactly `PROOF_LEN`
