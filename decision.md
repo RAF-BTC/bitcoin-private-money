@@ -13,6 +13,8 @@ Revisione 1 (stesso giorno), dopo:
 
 Le correzioni accolte sono segnate **[R1]**. La revisione F→D, che include il controllo indipendente della relazione matematica, è **in corso**; la sezione 9 dice cosa potrebbe cambiare.
 
+**Revisione 2 (2026-12-22).** Il prototipo è passato da P1 (Groth16) a P2 (Halo2): le condizioni di §5.5 sono soddisfatte. Le parti cambiate sono segnate **[R2]**; il resto del testo descrive lo stato e le misure di Groth16 al 16 dicembre.
+
 **Etichette di evidenza.** Le stesse della carta: `[TEAM]` `[CODE]` `[CHAIN]` `[REPL]` `[INF]`. Ogni affermazione rimanda al file che la documenta.
 
 **Verdetti.** Uno di quattro valori:
@@ -56,6 +58,8 @@ Le correzioni accolte sono segnate **[R1]**. La revisione F→D, che include il 
    - circa **175 vB** in un gruppo da 32, circa 1,1 volte una transazione normale. A 10 sat/vB sono circa 1.750 sat.
 
    La stima di D (246–296 vB) sottovalutava l'overhead commit+reveal (F `REVIEW-of-D.md`).
+
+   **[R2]** Con Halo2 il record è di 4.696 B: **1.440 vB** da solo, **1.190 vB** in un gruppo da 32, **1.185 vB** in uno pieno da 84 [REPL] `benchmarks/results/transport_summary.csv`. È circa 9 volte una transazione normale da solo e 8 volte in gruppo.
 6. **Decisione.** Costruiamo il prototipo di un registro di note private per un asset sintetico nuovo, su regtest:
    - dati nel witness;
    - nessun server obbligatorio;
@@ -63,6 +67,8 @@ Le correzioni accolte sono segnate **[R1]**. La revisione F→D, che include il 
    - formato indipendente dal sistema di prova.
 
    [R1] **Con i criteri di punteggio dichiarati vince Halo2** (nessun setup fidato, nessun file da scaricare), non Groth16. Il prototipo parte comunque con Groth16 su BLS12-381, **in deroga motivata per prontezza**: la relazione è già scritta e provata, e due verificatori indipendenti la controllano. In parallelo D implementa la stessa relazione in Halo2. Se il record completo misurato rispetta le soglie di §5.5, il prototipo passa a Halo2. Ogni differenza dall'ideale del mandato è dichiarata (§7).
+
+   **[R2]** Il passaggio è avvenuto: vedi §5.5.
 
 ---
 
@@ -296,6 +302,12 @@ Quindi il lavoro fatto su P1 si riusa quasi tutto con P2.
 - Lo stato di revisione del codice va dichiarato: Gloam ha messo in produzione in due giorni un sistema senza setup e senza revisione dei verificatori (C).
 - Se le condizioni non sono soddisfatte, si resta su P1 e lo si dichiara.
 
+**[R2] Esito (2026-12-22): il prototipo usa P2.** Piano e motivi in `decisions/04-halo2-migration.md`.
+- (a) Gli stessi test di accettazione sono superati sul codice finale: scenario 63/25/12 nelle due modalità, casi L01–L32, T11, T14, T15, T21, T23, T34, T36 [REPL] `acceptance/results/`.
+- (b) Spam, senza altri lavori pesanti in corso, sulle due disposizioni di spec §8.2: mediane 6,0 e 6,4 µs/vB con i 4 thread predefiniti, giro peggiore 6,9, soglia 10 [REPL] `acceptance/results/T19/halo2-worst.json`, `halo2-dense.json`. Su una macchina occupata la soglia si può superare.
+- (c) Il costo è misurato sul record intero: 1.440 vB da solo, 1.181,53 vB per ogni record in più nello stesso envelope.
+- **Revisione del codice:** nessuna esterna. F ha rifatto un verificatore indipendente e i collaudi, non una revisione completa della versione nuova.
+
 **Nota (C `REVIEW-of-A.md`).** Con il commit confermato, un reveal TRUC arriva a 10.000 vB: anche una prova da 3–8 KB entra in TRUC.
 
 ---
@@ -393,16 +405,16 @@ Le regole vengono dalle prove citate. Le differenze rispetto all'ideale del mand
 |---|---|---|
 | G3: il consenso impedisce transizioni invalide | i client deterministici rifiutano, Core no | principio (regole attuali) |
 | Bene di valore (sats, Rune, BRC-20) | asset nuovo sintetico; nessun legame trustless con BTC | principio, per sats/Rune/inscription; evidenza insufficiente per BRC2.0 |
-| Ricostruzione dal solo seed | seed + blocchi completi (nodo archivio) + proving key 6,1 MB per spendere; mittenti onesti finché E2 non è pronta | ingegneria (E2, Halo2) e disponibilità dei nodi archivio |
+| Ricostruzione dal solo seed | seed + blocchi completi (nodo archivio); mittenti onesti finché E2 non è pronta | ingegneria (E2) e disponibilità dei nodi archivio |
 | Privacy completa | bordi visibili; il pagatore è visibile se autopubblica; privacy dipendente dal volume | principio (bordi pubblici) e uso |
-| Setup sicuro | prototipo con setup **a una sola parte: insicuro**, solo per test | ingegneria (cerimonia MPC con fase 1 BLS12-381 esistente, conversione non verificata, D §4.1) |
+| Setup sicuro | **[R2]** risolto: Halo2 non ha setup. Con Groth16 il setup era a una sola parte, quindi insicuro | — |
 | Sicurezza post-quantistica | nessuna per soundness e cifratura. Le note cifrate e gli indirizzi pubblicati on-chain permettono di ricostruire a posteriori (harvest now, decrypt later). I commitment reggono | versione e ingegneria (traccia hash-based, ML-KEM ≈ +1.088 B per output) |
 | Emissione senza parte fidata [R1] | una chiave dell'emittente, senza rotazione | ingegneria (rotazione o revoca nel manifest, emissione per regola) |
 | Pubblicazione privata senza servizi [R1] | la privacy del pagatore richiede un relayer; nessun relayer di produzione esiste e la sua economia non è provata; il relayer vede IP, orario e record | ingegneria ed economia |
 | Definitività [R1] | definitivo solo dopo N conferme; oltre la finestra W la prova va rifatta | principio (finalità probabilistica) |
 | Trasporto stabile [R1] | una regola come BIP-110 (catena minoritaria il 2026-08-08), o un filtro dei pool, bloccherebbe i nuovi record e le note resterebbero ferme | versione (policy e consenso) |
 | Regole immutabili [R1] | il manifest può cambiare solo per scelta esplicita dell'utente; versioni diverse fra utenti dividono lo stato | ingegneria e governance |
-| Spesa dal solo seed + blocchi [R1] | per spendere serve anche il proving key da 6,1 MB, non inscritto (~0,15 BTC per inscriverlo) | ingegneria (P2 lo elimina) |
+| Spesa dal solo seed + blocchi | **[R2]** risolto: il wallet ricava la chiave dal proprio codice. Con Groth16 serviva un file da 6,1 MB | — |
 
 ---
 

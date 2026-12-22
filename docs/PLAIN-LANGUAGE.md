@@ -1,6 +1,6 @@
 # PrivateBIT, in parole semplici
 
-**2026-12-20.** Contiene il verdetto finale del revisore indipendente. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
+**2026-12-22.** Il prototipo usa ora le prove Halo2, che non richiedono una cerimonia iniziale. Il verdetto del revisore indipendente riguarda la versione precedente, con Groth16; sulla versione nuova sono stati rifatti gli stessi collaudi. Tutto quello che segue vale per un prototipo su **regtest**: una rete Bitcoin locale, con un asset sintetico e nessun valore reale.
 
 ## In una frase
 
@@ -16,7 +16,7 @@ Si può avere un asset nuovo e privato i cui dati stanno tutti su Bitcoin, senza
 - Solo chi ha le **12 parole** (il seed) del proprietario.
 - Nessun operatore, relayer o emittente può spostare le note di un altro. L'emittente può solo coniarne di nuove, entro un tetto fissato e con la sua firma.
 - Un relayer può solo **non pubblicare**. In quel caso il wallet propone un altro relayer o la pubblicazione in proprio.
-- Per spendere serve anche un file di circa 6 MB, la chiave per generare le prove, verificato con la sua impronta.
+- Non serve nessun file da scaricare: il programma ricava da solo le chiavi delle prove e ne controlla l'impronta.
 
 ## Cosa vede un osservatore
 
@@ -42,22 +42,21 @@ Misure su regtest. Una transazione Bitcoin normale occupa circa 154 vB.
 
 | Come viene pubblicato | Spazio | A 10 sat/vB |
 |---|---|---|
-| Da solo | circa 454 vB | circa 4.540 sat |
-| In un gruppo di 32 | circa 177 vB ciascuno | circa 1.770 sat ciascuno |
+| Da solo | 1.440 vB | 14.400 sat |
+| In un gruppo di 32 | 1.190 vB ciascuno | circa 11.900 sat ciascuno |
+| In un gruppo pieno, da 84 | 1.185 vB ciascuno | circa 11.850 sat ciascuno |
 
-Se si usa un relayer, si aggiunge la sua commissione, pagata con una nota. L'alternativa Halo2 non richiede la cerimonia, ma occupa da 3 a 7 volte più spazio.
+Se si usa un relayer, si aggiunge la sua commissione, pagata con una nota. La versione precedente, con Groth16, occupava 454 vB da sola e 177 in un gruppo di 32: lo spazio in più è il prezzo per non dipendere da una cerimonia.
 
 ## Cosa succede se il team sparisce
 
-- Le regole, la chiave di verifica e i parametri sono **iscritti su Bitcoin** e si ritrovano partendo dal solo manifest. Il codice è open source (MIT).
+- Le regole, la chiave di verifica, i parametri e il codice sorgente del circuito si possono **iscrivere su Bitcoin** e ritrovare partendo dal solo manifest. Su regtest è stato fatto: dal sorgente riletto dalla catena si ricava la stessa chiave. Il codice è open source (MIT).
 - Chiunque abbia un nodo Bitcoin completo ricostruisce lo stato, e ogni wallet si ripristina dalle 12 parole leggendo la catena.
-- Restano due dipendenze:
-  1. il file di circa 6 MB per generare le prove, che chiunque può conservare e ridistribuire, perché si verifica con l'impronta;
-  2. **la cerimonia.** Oggi le chiavi delle prove vengono da un setup di sviluppo, fatto da una sola parte. Chi ha fatto quel setup potrebbe creare note dal nulla senza che nessuno se ne accorga. Per questo il sistema non va usato con valore reale prima di una cerimonia con molte parti indipendenti, oppure del passaggio a Halo2, che non ne ha bisogno.
+- Resta una dipendenza: qualcuno deve conservare la catena completa. Un nodo ridotto ("pruned") non basta per ripristinare un wallet, e il programma lo segnala.
 
 ## Verdetto di sicurezza (Fasi 11 e finale)
 
-F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova e poi ha ricontrollato le correzioni: `research/F-adversary/REVIEW-wave3.md` e `REVIEW-wave4.md`.
+**Versione con Groth16.** F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova e poi ha ricontrollato le correzioni: `research/F-adversary/REVIEW-wave3.md` e `REVIEW-wave4.md`.
 
 - **Cosa regge.**
   - Nessun difetto trovato crea denaro o lo sottrae.
@@ -66,7 +65,7 @@ F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova
   - Partendo dal solo manifest, si ritrovano su Bitcoin le regole, la chiave di verifica e i parametri, e ognuno corrisponde alla sua impronta.
 - **Difetti trovati e corretti** (verificati da F con gli stessi attacchi):
   - una chiave per le prove manomessa da chi pubblica il manifest marchiava le prove del wallet. Ora il wallet controlla la chiave quando la carica e verifica ogni sua prova prima di farla uscire;
-  - un relayer che accetta lavoro non pagato poteva essere sfruttato senza limiti. Ora ha un budget: 1 record per blocco e 5.000 sat al giorno;
+  - un relayer che accetta lavoro non pagato poteva essere sfruttato senza limiti. Ora ha un budget: 1 record per blocco e una spesa massima al giorno (20.000 sat con le prove nuove, più grandi);
   - il wallet ripubblicava un record che un relayer aveva già messo in un blocco;
   - il manifest accettava parametri fuori norma;
   - `pbit cancel` non può annullare un pagamento che qualcuno ha già visto. I fondi non si perdono, ma restano bloccati fino alla scadenza. Non si può correggere, quindi adesso il wallet lo spiega.
@@ -74,27 +73,31 @@ F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova
   - 7,1 µs/vB con un thread per envelope e 7,8–8,4 con 4 thread, sotto la soglia di 10;
   - con 10 thread, il valore predefinito di prima, si arrivava a 10,9.
 
-  Il valore predefinito sta passando a 4 thread.
+  Il valore predefinito ora è 4 thread.
+- **Versione con Halo2** (collaudi rifatti il 22 dicembre):
+  - scenario 63/25/12 superato, con e senza relayer, e i due lettori danno lo stesso stato a ogni blocco;
+  - corretto un difetto del relayer: cancellava i dati di un gruppo di pagamenti dopo una sola conferma, e una riorganizzazione poteva fargli perdere la commissione. Ora li conserva fino a 6 conferme;
+  - costo dello spam nel caso peggiore, senza altri lavori pesanti in corso: 5,8–6,0 µs/vB con un thread e 6,0–6,4 con 4, sotto la soglia di 10. Su un computer occupato la soglia si può superare.
 - **Prima di un uso con valore reale servono:**
-  - una cerimonia con più parti, oppure il passaggio a Halo2;
+  - una nuova revisione indipendente completa della versione con Halo2;
   - una revisione esterna del circuito, dove finora sono stati alterati per prova solo 5 vincoli su 14, e del codice;
   - una misura della privacy di rete e dei tempi, mai fatta;
   - una valutazione legale.
 
 ## Quale esperimento cambierebbe il verdetto
 
-- Halo2 completo, che supera tutti i test di accettazione: si passerebbe a Halo2. Il prototipo del solo circuito rispetta già la soglia sullo spam: circa 5,8–5,9 µs/vB contro 10, misura ripetuta il 20 dicembre a macchina libera. Vale solo nel layout a due corsie e con la verifica su un thread. Mancano wallet, ledger e un secondo verificatore indipendente.
-- Verifica troppo lenta su un telefono: si alzerebbe la fee minima delle transazioni oppure si passerebbe a Halo2.
+- Verifica troppo lenta su un telefono: si alzerebbe la fee minima delle transazioni.
 - Una regola di Bitcoin che limita i dati nel witness: il trasporto andrebbe riprogettato.
-- Un attacco pubblico alla curva BLS12-381: Groth16 su questa curva diventerebbe inaccettabile.
+- Un errore nel circuito o nelle librerie di Halo2, come quello trovato nel 2026 in un componente che qui non è usato (ZIP 257): le prove andrebbero sospese fino alla correzione.
+- Un computer quantistico capace di rompere le curve ellittiche: cadrebbero sia le prove sia la cifratura delle note già scritte sulla catena.
 - L'attivazione di CCV o OP_CAT: un pool di bitcoin veri senza operatore diventerebbe progettabile.
 
 ## Precedenti e contributo ancora da dimostrare
 
 - **Il più vicino è Tacit**, attivo su mainnet. Usa la curva BN254, che l'Ethereum Foundation considera insicura dal 6 dicembre 2026, mostra quale asset si muove, e sulla catena si vedono entrate e uscite collegate. Per i pezzi unici esiste SHORD (Shielded Ordinals).
-- **Le primitive non sono nuove:** note e nullifier vengono da Zcash, le prove da Groth16.
+- **Le primitive non sono nuove:** note, nullifier e prove Halo2 vengono da Zcash.
 - **Già mostrato su regtest:**
-  - un pool senza BN254, con le regole iscritte e un formato indipendente dal sistema di prova;
+  - un pool senza cerimonia, con le regole iscritte e un formato indipendente dal sistema di prova: il passaggio da Groth16 a Halo2 lo ha dimostrato;
   - regole contro lo spam pensate per un registro verificato dai client.
 - **Ancora da dimostrare:**
   - una stima numerica del rischio di collegamento mostrata dal wallet;
@@ -112,4 +115,4 @@ F, il revisore indipendente, ha rifatto tutto da zero su una rete di prova nuova
 
 ## Cosa manca per "facile per tutti"
 
-Oggi il wallet è un programma a riga di comando: funziona, ma non è per tutti. Prima di qualunque uso reale servono un'interfaccia semplice, la cerimonia o il passaggio a Halo2, un audit indipendente e un parere legale.
+Oggi il wallet è un programma a riga di comando: funziona, ma non è per tutti. Prima di qualunque uso reale servono un'interfaccia semplice, un audit indipendente e un parere legale.
