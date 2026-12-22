@@ -2,52 +2,32 @@
  "mode": "self",
  "steps": [
   {
-   "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri e spec, pin tutti ok",
+   "step": "T21 dal solo id del manifest (+ pin) il lettore raggiunge VK, parametri, spec e sorgente, pin tutti ok",
    "result": "ok",
-   "detail": "[[\"manifest\", 978], [\"vk0\", 872], [\"poseidon_params\", 137279], [\"spec\", 32030]]"
+   "detail": "[[\"manifest\", 1057], [\"vk\", 55992], [\"poseidon_params\", 17244], [\"spec\", 41166], [\"source\", 60052]]"
   },
   {
-   "step": "T21 vk ricostruito dalla catena (872 B, application/octet-stream)",
-   "result": "ok",
-   "detail": ""
-  },
-  {
-   "step": "T21 params ricostruito dalla catena (137279 B, application/json)",
+   "step": "T21 manifest ricostruito dalla catena (1057 B, application/json)",
    "result": "ok",
    "detail": ""
   },
   {
-   "step": "T21 spec ricostruito dalla catena (32030 B, text/markdown;charset=utf-8)",
+   "step": "T21 vk ricostruito dalla catena (55992 B, text/plain;charset=utf-8)",
    "result": "ok",
    "detail": ""
   },
   {
-   "step": "T21 manifest ricostruito dalla catena (978 B, application/json)",
+   "step": "T21 poseidon_params ricostruito dalla catena (17244 B, application/json)",
    "result": "ok",
    "detail": ""
   },
   {
-   "step": "T21 pin vk_sha256 del manifest = SHA256 della VK inscritta",
+   "step": "T21 spec ricostruito dalla catena (41166 B, text/markdown;charset=utf-8)",
    "result": "ok",
    "detail": ""
   },
   {
-   "step": "T21 vk_inscription del manifest = id reale della VK",
-   "result": "ok",
-   "detail": ""
-  },
-  {
-   "step": "T21 pin poseidon_params_sha256 = SHA256 dei parametri inscritti",
-   "result": "ok",
-   "detail": ""
-  },
-  {
-   "step": "T21 pin spec_sha256 = SHA256 della spec inscritta",
-   "result": "ok",
-   "detail": ""
-  },
-  {
-   "step": "T21 poseidon_params_inscription e spec_inscription del manifest = id reali",
+   "step": "T21 source ricostruito dalla catena (60052 B, application/x-xz)",
    "result": "ok",
    "detail": ""
   },
@@ -89,7 +69,7 @@
   {
    "step": "cancel rifiutato mentre la reveal \u00e8 nel mempool",
    "result": "ok",
-   "detail": "3adc5da40fcd11f367d622c751d0bf21fbc6ef64b14c3e0d524d30b5d50fe05a): it cannot be cancelled."
+   "detail": "29479c43ec1fb31e6f4561dc7cd6c7e3ab6c36f3016a92e38f66163bdee3975e): it cannot be cancelled."
   },
   {
    "step": "dopo il riavvio il nodo non ha pi\u00f9 la reveal",
@@ -99,7 +79,7 @@
   {
    "step": "cancel eseguito (commit spesa per key path)",
    "result": "ok",
-   "detail": "en it goes through normally. Either way the payment's notes stay reserved until block 290."
+   "detail": "en it goes through normally. Either way the payment's notes stay reserved until block 291."
   },
   {
    "step": "il wallet rifiuta di ripubblicare un record annullato",
@@ -123,27 +103,29 @@
   }
  ],
  "deployment": {
-  "manifest_sha256": "daffa1e6205774f427cdd5454d9d255cc8a812aaadd86016073cf0ff634edca4",
-  "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
-  "activation": 117,
-  "manifest_id_hex": "5fbcd1ed4256b7b009c630e47b166211ecf3525ea9fb0f82e63668c2ef98a20d00000000",
+  "manifest_sha256": "57c69c7b2ecf185782a2e23457794e16e2b66d253f0aef1ad77ff43e0a1cfd65",
+  "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+  "activation": 118,
+  "manifest_id_hex": "0a230a765f2043822e00b51982ece68334f49709323f227fd5500c63d152dab200000000",
   "inscriptions": {
-   "vk": "107cdafe231bbfee2e8d49a76698512befaa29ae1a5540c7c534e40b45e6a91di0",
-   "params": "15fcd85af0dcd2591b7de8e83a77404e22757ae20b8fb09b1f459c117d2316e4i0",
-   "spec": "4dc7d5e2902e2589bd5e883b32dc4b13d10cdb0d250485ff12c75420da5a9b17i0",
-   "manifest": "0da298efc26836e6820ffba95e52f3ec1162167be430c609b0b75642edd1bc5fi0"
+   "vk": "ed8f040ba6b03eb6ef602c127e7e1281d22d6b46fb9cc2804ba14acb67d634b6i0",
+   "params": "72759483da8796b6203bd44de026df208a572fe49f4404cf4591e04111769440i0",
+   "spec": "a0225526896af540e9ee76529bb7700497dae008480f6f091585ffce52486361i0",
+   "source": "a30e8e9bb7175beefaf63716aa89655b9e970be1aa7e646ac37c044fbcdaa432i0",
+   "source_sha256": "9fc68b2eb713926ea6111e28b3ff242306bcc696bfef2f980e37135aca815394",
+   "manifest": "b2da52d1630c50d57f223f320997f43483e6ec8219b5002e8243205f760a230ai0"
   }
  },
  "wallet_republish": [
   {
    "label": "Bob ripubblica lo stesso record dal wallet dopo 1 conferma",
    "history_before": [
-    "block     132  received                   37   tx 97a55421ad875ff5126ddb33ab7bfb9bd661110f4862ef09329fcb4e86f53640",
-    "waiting #0    sent                       12   to pbrt1qpyvzua\u2026fwsur9  [published, waiting for a block; valid until block 282]"
+    "block     133  received                   37   tx e63d0063741ad5dcee929837b9a2b0756f31c7654a64a07e4d31cf06bfb506e4",
+    "waiting #0    sent                       12   to pbrt1qpdp9yp\u2026g8afpx  [published, waiting for a block; valid until block 283]"
    ],
    "rc": 1,
-   "stdout": "Synced to block 139.\nBalance: 0 spendable\n         25 arriving (needs 6 confirmations)\nPrivacy level: very weak (3 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
-   "stderr": "Error: Payment #0 is already self-published (commit 091bcad338648014a2668bfbda6d74c9beb1440f1945723ca4e759f99175479f). `pbit sync` sends it again if needed; `pbit cancel 0` cancels it.",
+   "stdout": "Synced to block 140.\nBalance: 0 spendable\n         25 arriving (needs 6 confirmations)\nPrivacy level: very weak (3 private records in the last 144 blocks).\nPrivacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
+   "stderr": "Error: Payment #0 is already self-published (commit a7eb293ad2ebcb96b094e4c91e95ff06a2988befeabb479e5a02295d56948752). `pbit sync` sends it again if needed; `pbit cancel 0` cancels it.",
    "f_results": [],
    "balances": [
     63,

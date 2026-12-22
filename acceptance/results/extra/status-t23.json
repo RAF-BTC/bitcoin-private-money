@@ -1,5 +1,5 @@
 {
- "utc": "2026-12-20T13:32:11Z",
+ "utc": "2026-12-22T11:40:20Z",
  "runs": {
   "t23": {
    "mode": "t23",
@@ -22,7 +22,7 @@
     {
      "step": "pruneblockchain eseguito",
      "result": "ok",
-     "detail": "pruneheight=752, record alle altezze [120, 127]"
+     "detail": "pruneheight=721, record alle altezze [120, 127]"
     },
     {
      "step": "T23 cliente gi\u00e0 sincronizzato continua (Alice 63)",
@@ -46,10 +46,10 @@
     }
    ],
    "deployment": {
-    "manifest_sha256": "fd4ff44974b972a1db09e547b5edccfcad1326b63fb1dff60fc1944bda06e648",
-    "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+    "manifest_sha256": "c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b20",
+    "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
     "activation": 112,
-    "manifest_id_hex": "fd4ff44974b972a1db09e547b5edccfcad1326b63fb1dff60fc1944bda06e64800000000",
+    "manifest_id_hex": "c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b2000000000",
     "inscriptions": {}
    },
    "t23": {
@@ -57,25 +57,25 @@
     "activation": 112,
     "tip_before_fill": 133,
     "tip": 1133,
-    "pruneblockchain_returned": 751,
-    "pruneheight": 752,
+    "pruneblockchain_returned": 720,
+    "pruneheight": 721,
     "record_heights": [
      120,
      127
     ],
-    "envelope_leaf_bytes_with_records": 1506,
+    "envelope_leaf_bytes_with_records": 9617,
     "missing_heights": [
      119,
-     751
+     720
     ],
-    "n_missing_blocks_from_birth": 633,
-    "bytes_missing_from_birth": 159948,
-    "bytes_of_blocks_with_records": 2836,
+    "n_missing_blocks_from_birth": 602,
+    "bytes_missing_from_birth": 160340,
+    "bytes_of_blocks_with_records": 10947,
     "getblock_on_pruned": "error code: -1\nerror message:\nBlock not available (pruned data)",
     "already_synced_alice_balance": 63,
     "bob_restore": {
      "rc": 0,
-     "out": "Wallet restored in acceptance/results/extra/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
+     "out": "Wallet restored in <scratchpad>/ph3/t23/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
     },
     "bob_sync_after_restore": {
      "rc": 1,
@@ -91,16 +91,16 @@
     },
     "f_reader_fresh": {
      "rc": 3,
-     "out": "HALT at height 111: height 112 (548b2138381f5a01f6e8167b6cfd1a817654440c16eff5f4153b65011c181cf7): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
+     "out": "HALT at height 111: height 112 (05cc89cc8b192f4dd53a3430e2f4632252ff0e4a946566d65cb07e613dd96d30): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
     }
    },
    "result": "ok"
   }
  },
  "binaries": {
-  "acceptance/tools/target-ws10/release/pbit": "2026-12-19 19:21:19",
-  "acceptance/tools/target-ws10/release/pbit-relayer": "2026-12-19 19:21:18",
-  "acceptance/tools/target-ws10/release/pbit-ledger": "2026-12-19 19:21:16"
+  "pbit": "2026-12-22 12:35:06",
+  "pbit-relayer": "2026-12-22 12:35:07",
+  "pbit-ledger": "2026-12-22 12:31:29"
  },
  "result": "ESEGUITO"
 }

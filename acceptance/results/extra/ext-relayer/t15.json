@@ -3,15 +3,15 @@
  "rows": [
   {
    "step": "MINT 100 -> Alice (emittente, autopubblicato)",
-   "height": 125,
+   "height": 126,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "81b69aed9e9c726133fd48a7d5385e21b0c43919eb7a62cabeb62a5ffce968b6",
-   "commit": "c687070b06cd629ecc8972cee0f2410cf335bb9e3792d0cc24c83bdd2a7cfaf1",
+   "reveal": "44dd66178ce48a0dd8a045286c8e2cbcfe6b9906638b360dba8a4ebb3eaa9c59",
+   "commit": "cd43478ac34989d7b7d03c0076d74e19c4409c5378c555a4249eb3a0b611f2d7",
    "commit_inputs": [
     {
-     "outpoint": "91b8304ce9388d342b5f770d77811832b955efd474de697a5b2b0d421b99dad4:0",
+     "outpoint": "a324f1b6ab952d90c04285f9ca385fb8883e2a5137b9897f537fced1ff2ae44b:1",
      "value": "1.0",
      "owner": "issuer-btc",
      "created_by_carrier_of": null
@@ -20,15 +20,15 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.9999909",
+     "value": "2.608e-05",
      "type": "witness_v1_taproot",
-     "owner": "issuer-btc"
+     "owner": "nobody-in-test"
     },
     {
      "n": 1,
-     "value": "5.8e-06",
+     "value": "0.99997062",
      "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
+     "owner": "issuer-btc"
     }
    ],
    "reveal_outputs": [
@@ -43,15 +43,15 @@
   },
   {
    "step": "Alice -> Bob 37 (autopubblicato)",
-   "height": 132,
+   "height": 133,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "0e381a4a359faee427e04860cbcba39213a9230536d35fe109ea08b80e60b571",
-   "commit": "904c44ac9883919f0a81a3ae5f3751bd057d90bdd629d572034ee1f54c753a61",
+   "reveal": "607f1704354998740aa58300f04b2c23799919ce903df3edf3bbd6c65da2d7b2",
+   "commit": "428ace12698a729cd0cd62e6e11a36e82b23375a5380d39e35a5bbe5a5daf8d1",
    "commit_inputs": [
     {
-     "outpoint": "6d6d7bf4c714eb1537ef450a7288ce2100f06eb44efd20675514ddf8afd2dd18:1",
+     "outpoint": "156d5a69d70d7baedea0d12bec8d6e7574715ef54ec231514a98344e1475a1fa:0",
      "value": "1.0",
      "owner": "alice-btc",
      "created_by_carrier_of": null
@@ -60,15 +60,15 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.99999126",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
-     "owner": "alice-btc"
+     "owner": "nobody-in-test"
     },
     {
      "n": 1,
-     "value": "5.44e-06",
+     "value": "0.99997098",
      "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
+     "owner": "alice-btc"
     }
    ],
    "reveal_outputs": [
@@ -83,15 +83,15 @@
   },
   {
    "step": "T14b Bob ripubblica da s\u00e9 il record X dato al relayer 1",
-   "height": 146,
+   "height": 147,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde",
-   "commit": "31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0",
+   "reveal": "3819af12811441224c383752896ceda3b25e9d4354743db5263d74afc6026983",
+   "commit": "cd26bd113e6b19683a136b703ed0ea558c1faefb87c4940c91e38a6d601f75aa",
    "commit_inputs": [
     {
-     "outpoint": "09e160291b1d4a53befc8ed8bc3392d373aef95123c4b75752afe42fd014b2e0:1",
+     "outpoint": "a1e0f4115bb2ac9d510384a1c9fa0aed6392d7d10dae64456d748849de0c73d3:0",
      "value": "1.0",
      "owner": "bob-btc",
      "created_by_carrier_of": null
@@ -100,13 +100,13 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.99999126",
+     "value": "0.99997098",
      "type": "witness_v1_taproot",
      "owner": "bob-btc"
     },
     {
      "n": 1,
-     "value": "5.44e-06",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
     }
@@ -123,15 +123,15 @@
   },
   {
    "step": "T14d relayer 2 (accept_unpaid) pubblica Y gratis",
-   "height": 154,
+   "height": 155,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d",
-   "commit": "01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55",
+   "reveal": "15749786adbe0650bd5ade5cbd385023b31bd44106a8d668a7e60849c20d20b1",
+   "commit": "c6c853586b701434db8ab0ffdddb7876bc1d7532f7d3dbbc28029d2c477cd162",
    "commit_inputs": [
     {
-     "outpoint": "67d27f57ee2c778b606c51cce4cf29107fa588119f62e232d1e561f2e1a70b9e:0",
+     "outpoint": "eddb6fd37f7be226ea8f63d85ae16e59a3e0d8109818d8d7bfaeee96f5075636:1",
      "value": "1.0",
      "owner": "relayer2-btc",
      "created_by_carrier_of": null
@@ -140,13 +140,13 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.99999126",
+     "value": "0.99997098",
      "type": "witness_v1_taproot",
      "owner": "relayer2-btc"
     },
     {
      "n": 1,
-     "value": "5.44e-06",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
     }
@@ -163,16 +163,16 @@
   },
   {
    "step": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "height": 161,
+   "height": 162,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "7cd2cada581eca4827e313b4a16a5f2d91a7926564c181ff11af55de371f5525",
-   "commit": "de360529d1be774a9cca0444e83334b9c57d4cb509f7700f06bc34e8e598fcf8",
+   "reveal": "961956e3b3ed8b07464bdb81e11fac77946da61ef0213fbfa7c901aef7ec3910",
+   "commit": "494076e5b580d928d63a425ed5d05a1194ede14cc64d9727f93652443d6148ac",
    "commit_inputs": [
     {
-     "outpoint": "31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0:0",
-     "value": "0.99999126",
+     "outpoint": "cd26bd113e6b19683a136b703ed0ea558c1faefb87c4940c91e38a6d601f75aa:0",
+     "value": "0.99997098",
      "owner": "bob-btc",
      "created_by_carrier_of": "T14b Bob ripubblica da s\u00e9 il record X dato al relayer 1"
     }
@@ -180,55 +180,15 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "0.99998272",
+     "value": "0.99994216",
      "type": "witness_v1_taproot",
      "owner": "bob-btc"
     },
     {
      "n": 1,
-     "value": "5.44e-06",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
-    }
-   ],
-   "reveal_outputs": [
-    {
-     "n": 0,
-     "value": "0.0",
-     "type": "nulldata",
-     "owner": "OP_RETURN"
-    }
-   ],
-   "reveal_n_inputs": 1
-  },
-  {
-   "step": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "height": 161,
-   "results": [
-    "V4_NF_SPENT"
-   ],
-   "reveal": "a6c321972fe6cdeac37dae9bea1a98c20804147f3ff64832f21aa7f6a9c416c3",
-   "commit": "3bfcf2f33ef30fdde061abc9c599be270ae539e17f468fd31398cf3fd2a1bd0d",
-   "commit_inputs": [
-    {
-     "outpoint": "023f9f736dd9d8f8407a427fd3de7d6c76a50d08bf2c8d27e7c7f7f9c54c51d5:1",
-     "value": "1.0",
-     "owner": "relayer-btc",
-     "created_by_carrier_of": null
-    }
-   ],
-   "commit_outputs": [
-    {
-     "n": 0,
-     "value": "5.44e-06",
-     "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
-    },
-    {
-     "n": 1,
-     "value": "0.99999126",
-     "type": "witness_v1_taproot",
-     "owner": "relayer-btc"
     }
    ],
    "reveal_outputs": [
@@ -243,16 +203,16 @@
   },
   {
    "step": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "height": 169,
+   "height": 170,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "985aeec150b6bd69124f7fccf08e07280a3cee6d5043480972a2487c3a85abdf",
-   "commit": "a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534",
+   "reveal": "32277fc3e6332163d2dc24af061f7c690149ef0d7ee91ccf0b2738c5059b13cb",
+   "commit": "7897321684800fe11825a930a2f2aa69d964c6f0259feb74f0627c0dea6151dc",
    "commit_inputs": [
     {
-     "outpoint": "01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55:0",
-     "value": "0.99999126",
+     "outpoint": "c6c853586b701434db8ab0ffdddb7876bc1d7532f7d3dbbc28029d2c477cd162:0",
+     "value": "0.99997098",
      "owner": "relayer2-btc",
      "created_by_carrier_of": "T14d relayer 2 (accept_unpaid) pubblica Y gratis"
     }
@@ -260,133 +220,13 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "5.44e-06",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
     },
     {
      "n": 1,
-     "value": "0.99998272",
-     "type": "witness_v1_taproot",
-     "owner": "relayer2-btc"
-    }
-   ],
-   "reveal_outputs": [
-    {
-     "n": 0,
-     "value": "0.0",
-     "type": "nulldata",
-     "owner": "OP_RETURN"
-    }
-   ],
-   "reveal_n_inputs": 1
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "height": 177,
-   "results": [
-    "ACCEPTED"
-   ],
-   "reveal": "6840fe6753a0d2d82352bf31d08325311b42a614090055a733200ff130f90c4b",
-   "commit": "b509cc10eaf6328ef5a1b48954700d328f8a57f248ece9cef42357bd82e802c1",
-   "commit_inputs": [
-    {
-     "outpoint": "a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534:1",
-     "value": "0.99998272",
-     "owner": "relayer2-btc",
-     "created_by_carrier_of": "Bob -> Carla 1 pubblicato dal relayer 2"
-    }
-   ],
-   "commit_outputs": [
-    {
-     "n": 0,
-     "value": "0.99997418",
-     "type": "witness_v1_taproot",
-     "owner": "relayer2-btc"
-    },
-    {
-     "n": 1,
-     "value": "5.44e-06",
-     "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
-    }
-   ],
-   "reveal_outputs": [
-    {
-     "n": 0,
-     "value": "0.0",
-     "type": "nulldata",
-     "owner": "OP_RETURN"
-    }
-   ],
-   "reveal_n_inputs": 1
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "height": 178,
-   "results": [
-    "ACCEPTED"
-   ],
-   "reveal": "8308aed4d4351613a1da7d549812eedf2bffb6ad2e8f13dc02092f087b5b61c4",
-   "commit": "5ab2059e9a4627c6511fcf4d5fc1b2fe12cfe0c0241e297234b3d9bb41c59fb3",
-   "commit_inputs": [
-    {
-     "outpoint": "b509cc10eaf6328ef5a1b48954700d328f8a57f248ece9cef42357bd82e802c1:0",
-     "value": "0.99997418",
-     "owner": "relayer2-btc",
-     "created_by_carrier_of": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)"
-    }
-   ],
-   "commit_outputs": [
-    {
-     "n": 0,
-     "value": "0.99996564",
-     "type": "witness_v1_taproot",
-     "owner": "relayer2-btc"
-    },
-    {
-     "n": 1,
-     "value": "5.44e-06",
-     "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
-    }
-   ],
-   "reveal_outputs": [
-    {
-     "n": 0,
-     "value": "0.0",
-     "type": "nulldata",
-     "owner": "OP_RETURN"
-    }
-   ],
-   "reveal_n_inputs": 1
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "height": 179,
-   "results": [
-    "ACCEPTED"
-   ],
-   "reveal": "2e9c95ae7e6dda076637668908203bd33690e5eab5f9886f3c92707a685a5d3a",
-   "commit": "723b8ab1ca0ecb84881ed30eab82316665ffd8699cb3548dc7bf761b4a16ca8f",
-   "commit_inputs": [
-    {
-     "outpoint": "5ab2059e9a4627c6511fcf4d5fc1b2fe12cfe0c0241e297234b3d9bb41c59fb3:0",
-     "value": "0.99996564",
-     "owner": "relayer2-btc",
-     "created_by_carrier_of": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)"
-    }
-   ],
-   "commit_outputs": [
-    {
-     "n": 0,
-     "value": "5.44e-06",
-     "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
-    },
-    {
-     "n": 1,
-     "value": "0.9999571",
+     "value": "0.99994216",
      "type": "witness_v1_taproot",
      "owner": "relayer2-btc"
     }
@@ -406,31 +246,13 @@
   {
    "from": "T14b Bob ripubblica da s\u00e9 il record X dato al relayer 1",
    "to": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "via": "31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0:0",
+   "via": "cd26bd113e6b19683a136b703ed0ea558c1faefb87c4940c91e38a6d601f75aa:0",
    "owner": "bob-btc"
   },
   {
    "from": "T14d relayer 2 (accept_unpaid) pubblica Y gratis",
    "to": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "via": "01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55:0",
-   "owner": "relayer2-btc"
-  },
-  {
-   "from": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "via": "a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534:1",
-   "owner": "relayer2-btc"
-  },
-  {
-   "from": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "via": "b509cc10eaf6328ef5a1b48954700d328f8a57f248ece9cef42357bd82e802c1:0",
-   "owner": "relayer2-btc"
-  },
-  {
-   "from": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "to": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "via": "5ab2059e9a4627c6511fcf4d5fc1b2fe12cfe0c0241e297234b3d9bb41c59fb3:0",
+   "via": "c6c853586b701434db8ab0ffdddb7876bc1d7532f7d3dbbc28029d2c477cd162:0",
    "owner": "relayer2-btc"
   }
  ],
@@ -501,59 +323,7 @@
    ]
   },
   {
-   "step": "T14e Z pubblicato da Bob e dal relayer 1 nello stesso blocco",
-   "results": [
-    "V4_NF_SPENT"
-   ],
-   "funded_by": [
-    "relayer-btc"
-   ],
-   "outputs_back_to": [
-    "OP_RETURN",
-    "relayer-btc"
-   ]
-  },
-  {
    "step": "Bob -> Carla 1 pubblicato dal relayer 2",
-   "results": [
-    "ACCEPTED"
-   ],
-   "funded_by": [
-    "relayer2-btc"
-   ],
-   "outputs_back_to": [
-    "OP_RETURN",
-    "relayer2-btc"
-   ]
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "results": [
-    "ACCEPTED"
-   ],
-   "funded_by": [
-    "relayer2-btc"
-   ],
-   "outputs_back_to": [
-    "OP_RETURN",
-    "relayer2-btc"
-   ]
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
-   "results": [
-    "ACCEPTED"
-   ],
-   "funded_by": [
-    "relayer2-btc"
-   ],
-   "outputs_back_to": [
-    "OP_RETURN",
-    "relayer2-btc"
-   ]
-  },
-  {
-   "step": "utenti che pagano se stessi tramite il relayer 2 (unpaid, oltre il budget)",
    "results": [
     "ACCEPTED"
    ],

@@ -3,15 +3,15 @@
  "rows": [
   {
    "step": "MINT 100 -> Alice (emittente, autopubblicato)",
-   "height": 125,
+   "height": 126,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "e64bf2a3f051e6dc96b52a03d4838e66456a3da81b8610f68d38178a88ea7a40",
-   "commit": "0a76fc9a4538a1ce8c326d4818954d96fbf83ea63b9159da597153db096dfaad",
+   "reveal": "3ef02e3db15bb6ee6f945fa0fc22edfd0d2ffc335e138f8c9d5c060bdcc23f31",
+   "commit": "3874ab67ae518aad9347e2e7f2645de4f4eaedc1b22eb97c04a304b8c35c0a1c",
    "commit_inputs": [
     {
-     "outpoint": "787815fedb882c7dbc984a614f9d58b9235b7376a03e43bb1facc98003845a4b:0",
+     "outpoint": "f1b83e00883df8b9f67d88b9ea68356d4d4663ff7816e69612fbb3403a40f727:0",
      "value": "1.0",
      "owner": "issuer-btc",
      "created_by_carrier_of": null
@@ -20,13 +20,13 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "5.8e-06",
+     "value": "2.608e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
     },
     {
      "n": 1,
-     "value": "0.9999909",
+     "value": "0.99997062",
      "type": "witness_v1_taproot",
      "owner": "issuer-btc"
     }
@@ -43,15 +43,15 @@
   },
   {
    "step": "Alice -> Bob 37 (autopubblicato)",
-   "height": 132,
+   "height": 133,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "97a55421ad875ff5126ddb33ab7bfb9bd661110f4862ef09329fcb4e86f53640",
-   "commit": "d226ba7f328220b7c5b3367ee2010661911e1e01af045825e65615148949f34e",
+   "reveal": "e63d0063741ad5dcee929837b9a2b0756f31c7654a64a07e4d31cf06bfb506e4",
+   "commit": "cf32f161b965308883093d6b592d2930c0d35128c805c985ee39e2367dce272c",
    "commit_inputs": [
     {
-     "outpoint": "7f63ec769db045909cca20f8643156f525dd9b1e472c237ca9e0934fac99d798:0",
+     "outpoint": "f377514ff74ee24b2970f04def6dbd26aa6817055978826e711dfb94606a4d52:0",
      "value": "1.0",
      "owner": "alice-btc",
      "created_by_carrier_of": null
@@ -60,13 +60,13 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "5.44e-06",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
     },
     {
      "n": 1,
-     "value": "0.99999126",
+     "value": "0.99997098",
      "type": "witness_v1_taproot",
      "owner": "alice-btc"
     }
@@ -83,15 +83,15 @@
   },
   {
    "step": "Bob -> Carla 12 (autopubblicato)",
-   "height": 139,
+   "height": 140,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "a5674c5ffb80269fc38d24cf70be23df88ade2cd6336beda11ea5402e006e09a",
-   "commit": "091bcad338648014a2668bfbda6d74c9beb1440f1945723ca4e759f99175479f",
+   "reveal": "4a9ba747e88b62f5b6fe2bf0f43fc1dca69ce5d8b0a0cf1971573761d0a68c28",
+   "commit": "a7eb293ad2ebcb96b094e4c91e95ff06a2988befeabb479e5a02295d56948752",
    "commit_inputs": [
     {
-     "outpoint": "e791e5131ffa4e6f38f5421bd5d6396955ce2423ba328c6e1079bbfe5d5aa92b:0",
+     "outpoint": "3e3704a83a6ed56d4d65fb520ae0b1cc754d61f36948cc7119a40e442f214ba8:1",
      "value": "1.0",
      "owner": "bob-btc",
      "created_by_carrier_of": null
@@ -100,15 +100,15 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "5.44e-06",
+     "value": "0.99997098",
      "type": "witness_v1_taproot",
-     "owner": "nobody-in-test"
+     "owner": "bob-btc"
     },
     {
      "n": 1,
-     "value": "0.99999126",
+     "value": "2.572e-05",
      "type": "witness_v1_taproot",
-     "owner": "bob-btc"
+     "owner": "nobody-in-test"
     }
    ],
    "reveal_outputs": [
@@ -123,15 +123,15 @@
   },
   {
    "step": "cancel: un terzo ripubblica il record annullato",
-   "height": 148,
+   "height": 149,
    "results": [
     "ACCEPTED"
    ],
-   "reveal": "4532f1f56ccc3923302e32c42e6a4b27beb2d8e2f91be3c13b45b4db6d51a36c",
-   "commit": "5a60e9e353ae019d366b37b8658afb5d138dbeec19dc32c473d456afc0eb913e",
+   "reveal": "8c3a6acc25fa8957b90a66a210b1d4ea48e603ca4656f108f6bcd86fb5c4c204",
+   "commit": "de35585a13a03ec1681cda7b504842b8883e96d1667058e0fb86d7f3cd56ef41",
    "commit_inputs": [
     {
-     "outpoint": "7f63ec769db045909cca20f8643156f525dd9b1e472c237ca9e0934fac99d798:1",
+     "outpoint": "9068300eac31d2cd249d11948aca7bdbd5656643fa4228c6793117abc8931a51:0",
      "value": "48.9999859",
      "owner": "miner",
      "created_by_carrier_of": null
@@ -140,21 +140,21 @@
    "commit_outputs": [
     {
      "n": 0,
-     "value": "48.9997694",
-     "type": "witness_v1_taproot",
-     "owner": "miner"
-    },
-    {
-     "n": 1,
      "value": "0.0002",
      "type": "witness_v1_taproot",
      "owner": "nobody-in-test"
+    },
+    {
+     "n": 1,
+     "value": "48.9997694",
+     "type": "witness_v1_taproot",
+     "owner": "miner"
     }
    ],
    "reveal_outputs": [
     {
      "n": 0,
-     "value": "0.00019424",
+     "value": "0.00017396",
      "type": "witness_v0_keyhash",
      "owner": "miner"
     }

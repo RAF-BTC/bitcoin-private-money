@@ -1,0 +1,55 @@
+{
+ "set": "worst",
+ "records": 780,
+ "reveal_vsize_total": 983619,
+ "reveal_vsize_per_record": 1261.05,
+ "logs": [
+  "worst.log"
+ ],
+ "threads": {
+  "1": {
+   "all_runs": {
+    "runs": 5,
+    "empty_runs": 5,
+    "cpu_s_median": 6.81,
+    "cpu_s_min": 6.6,
+    "cpu_s_max": 6.96,
+    "empty_cpu_s_median": 1.1,
+    "wall_s_median": 6.11,
+    "empty_wall_s_median": 0.22,
+    "cpu_ms_per_record": 7.321,
+    "cpu_us_per_vB": 5.81,
+    "cpu_us_per_vB_min": 5.59,
+    "cpu_us_per_vB_max": 5.96,
+    "wall_ms_per_record": 7.551,
+    "max_rss_mb": 80.3
+   }
+  },
+  "default": {
+   "all_runs": {
+    "runs": 5,
+    "empty_runs": 5,
+    "cpu_s_median": 6.97,
+    "cpu_s_min": 6.81,
+    "cpu_s_max": 7.67,
+    "empty_cpu_s_median": 1.07,
+    "wall_s_median": 1.83,
+    "empty_wall_s_median": 0.2,
+    "cpu_ms_per_record": 7.564,
+    "cpu_us_per_vB": 6.0,
+    "cpu_us_per_vB_min": 5.84,
+    "cpu_us_per_vB_max": 6.71,
+    "wall_ms_per_record": 2.09,
+    "max_rss_mb": 86.2
+   }
+  }
+ },
+ "deploy": "--envelopes 780 --per-envelope 1 --valid 0 --per-tx 20",
+ "utc": "2026-12-22T11:45:09Z",
+ "cpu": "Apple M4",
+ "load1": {
+  "min": 2.81,
+  "max": 8.58
+ },
+ "note": "desktop programs open, no other heavy work; default = 4 threads; scripts: research/B-ordinals/logs/wave5/t19-commands.log"
+}

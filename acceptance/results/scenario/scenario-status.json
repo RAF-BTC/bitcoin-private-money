@@ -1,5 +1,5 @@
 {
- "utc": "2026-12-20T14:17:54Z",
+ "utc": "2026-12-22T11:40:20Z",
  "runs": {
   "self": {
    "mode": "self",
@@ -42,7 +42,7 @@
     {
      "step": "record invalidi non alterano lo stato",
      "result": "ok",
-     "detail": "esiti ['V7_BATCH_FAILED', 'V1_FORMAT']"
+     "detail": "esiti ['V7_PROOF_INVALID', 'V1_FORMAT']"
     },
     {
      "step": "lettori Python e Rust concordi: dopo record invalidi",
@@ -58,11 +58,16 @@
      "step": "saldi dopo la reorg",
      "result": "ok",
      "detail": "(63, 25, 12)"
+    },
+    {
+     "step": "lettore Python nuovo = lettore che ha seguito tutta la corsa",
+     "result": "ok",
+     "detail": "altezze 31"
     }
    ],
    "deployment": {
-    "manifest_sha256": "8769852585366d250995f10ef4b2d5c4f2c73fcb56a80a2f801f11dacfa9e5fc",
-    "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+    "manifest_sha256": "156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff",
+    "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
     "activation": 111
    },
    "result": "ok"
@@ -108,7 +113,7 @@
     {
      "step": "record invalidi non alterano lo stato",
      "result": "ok",
-     "detail": "esiti ['V7_BATCH_FAILED', 'V1_FORMAT']"
+     "detail": "esiti ['V7_PROOF_INVALID', 'V1_FORMAT']"
     },
     {
      "step": "lettori Python e Rust concordi: dopo record invalidi",
@@ -124,11 +129,16 @@
      "step": "saldi dopo la reorg",
      "result": "ok",
      "detail": "(63, 25, 12)"
+    },
+    {
+     "step": "lettore Python nuovo = lettore che ha seguito tutta la corsa",
+     "result": "ok",
+     "detail": "altezze 31"
     }
    ],
    "deployment": {
-    "manifest_sha256": "8769852585366d250995f10ef4b2d5c4f2c73fcb56a80a2f801f11dacfa9e5fc",
-    "vk_id": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+    "manifest_sha256": "156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff",
+    "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
     "activation": 111
    },
    "result": "ok"

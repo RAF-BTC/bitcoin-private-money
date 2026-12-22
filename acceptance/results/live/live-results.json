@@ -1,6 +1,6 @@
 {
- "utc": "2026-12-21T15:00:56Z",
- "seconds": 32.7,
+ "utc": "2026-12-22T11:41:52Z",
+ "seconds": 86.9,
  "mode": "live",
  "node": "/Satoshi:32.1.0/",
  "manifest": {
@@ -20,7 +20,7 @@
   "source_inscription": "0ac47dfb673015c4d2ce56f9a0977eec86e83a810796503fb7662a335a9e7406i0",
   "source_sha256": "8e4cb618797cc71371eaa25758842d65011fcc6824f2943ecb3911c25098fc84",
   "spec_inscription": "613e9f4b199cb0dd3f05cf3e8a3790ff8a07607365b3cbbc0232f7aa16473b2ci0",
-  "spec_sha256": "da8be727f55f9d04be370d2cb9f7ddd1b5870631c6ac871fd0b792eacaacca8b",
+  "spec_sha256": "113f7aa7833deff7fe0f94885b53d8cbaf05dc262dc34f623d4c6c418a192279",
   "version": 0,
   "vks": [
    {
@@ -32,10 +32,10 @@
   ]
  },
  "manifest_id": "2bed00ae4c1de4be399b993caf23a7fa9a579fcb89dc40f4699fe753533febdci0",
- "manifest_sha256": "ec20254150d0405b4b23da3052987f316c391b805d0adb7aad1075255597dd07",
+ "manifest_sha256": "53d57597d99551a39f2c1d6a9f6a89a86b1ce8626e6e016110fe39595fd9e113",
  "proofs_made_by_f_circuit": 39,
  "accepted_records": 15,
- "tip_digest": "159 99e71f7dab38cbb23c4f23c167554eaa8482fe83f3fb05e4295b1440f6b4ce3f",
+ "tip_digest": "159 02a963444ce1f839018e85cd71b4e4819c9b79a81b4016a21b9f0f5410b76e9d",
  "results": [
   {
    "id": "L01",

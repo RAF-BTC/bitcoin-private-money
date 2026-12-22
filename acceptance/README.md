@@ -1,6 +1,6 @@
 # acceptance/ — secondo lettore indipendente, test T01–T36, scenario (F)
 
-Owner: F. Spec di riferimento: `spec/PBIT-v0.md` DRAFT 0.13 (Halo 2, record 0x01). Decisione: `decisions/04-halo2-migration.md`.
+Owner: F. Spec di riferimento: `spec/PBIT-v0.md` DRAFT 0.15 (Halo 2, record 0x01). Decisione: `decisions/04-halo2-migration.md`.
 
 Il lettore è scritto dalla spec, non dal codice Rust. È **Python 3.9, solo libreria standard**, e gira con `python3 -I`. Verifica le prove Halo 2 con un verificatore proprio: a tempo di verifica non usa Node, snarkjs né codice Rust.
 
@@ -109,20 +109,26 @@ Stampa una riga per altezza: `<altezza> <digest in esadecimale minuscolo>` (spec
 | `tests/run_halo2.py`, `halo2_vectors.py` | test differenziale del verificatore (fase 1) |
 | `tests/PLAN.md` | matrice T01–T36 |
 | `scenario/run_scenario.py`, `scenario/run_extra.py` | scenario a tre wallet; T21, T14, T15, T23 con i CLI veri |
-| `results/`, `logs/` | esiti e log. I file datati prima del 20-12 sera sono delle ondate Groth16 |
+| `results/`, `logs/` | esiti e log. I file con `ws`, `snapshot`, `rust` o `pkevil` nel nome, `T19-T34/t19-worstcase.json` e `t19-breakdown.json` sono di versioni precedenti |
 
-## Stato (quinta ondata, fase 3 preparata; 2026-12-21)
+## Stato (quinta ondata, fase 3; 2026-12-22)
+
+Eseguito dal coordinatore sul codice consegnato di `pbit-ledger`, `pbit` e `pbit-relayer`.
 
 | Voce | Esito | Prova |
 |---|---|---|
-| Test senza nodo | **eseguito**: 76/76 | `results/offline-summary.json`, `logs/offline-run-spec013.log` |
-| Test differenziale del verificatore | **eseguito**: 2.251 casi | `results/halo2/verifier-results.json` |
-| L01–L32 in memoria, prove vere | **eseguito**: 45/45 | `results/live/offline-results.json` |
-| L01–L32 su regtest (Bitcoin Core 32.1), prove vere | **eseguito**: 46/46 | `results/live/live-results.json`, `logs/live-run15-spec013.log` |
-| T21 dal solo id del manifest, casi negativi, chiave rigenerata dal sorgente, confronto con ord | **eseguito**: 17/17 | `results/t21/t21.json`, `logs/t21-run2-spec013.log` |
-| Deployment con il wallet di ord 0.29.2 e T21 | **eseguito**: 7/7 | `results/extra/status-deploy.json` |
-| T36/T11, manifest limite, T19, T34 contro `pbit-ledger` | **preliminare**: eseguiti su una copia del ledger di B in lavorazione (albero di lavoro del 21-12, ore 15:57, binario con SHA256 `e47cf65a…910b`), con carico medio 3,5–6,8; da ripetere sul codice consegnato e, per T19, a macchina libera | `results/live/cross-results-b-snapshot.json`, `results/manifest-probe-b-snapshot.json`, `results/T19-T34/*-b-snapshot.json` |
-| Scenario, T14, T15, T23 | **in attesa** di `pbit` e `pbit-relayer` | — |
+| Test senza nodo | **eseguito**: 76/76 | `results/offline-summary.json` |
+| Test differenziale del verificatore | **eseguito** il 21-12: 2.251 casi | `results/halo2/verifier-results.json` |
+| L01–L32 su regtest (Bitcoin Core 32.1), prove vere | **eseguito**: 46/46 | `results/live/live-results.json` |
+| T36, T11: lettore Python contro `pbit-ledger`, reorg compresa | **eseguito**: 53 altezze, nessuna differenza | `results/live/cross-results.json` |
+| Manifest limite | **eseguito**: 61/61 | `results/manifest-probe.json` |
+| T21 dal solo id del manifest, casi negativi, chiave rigenerata dal sorgente | **eseguito**: 16/16 | `results/t21/t21.json` |
+| Confronto degli artefatti con un server ord | **eseguito** il 21-12: 17/17 | `logs/t21-run2-spec013.log` |
+| Scenario 63/25/12, autopubblicazione e relayer | **eseguito**: 12/12 e 12/12 | `results/scenario/scenario-status.json` |
+| T14, T15, T21 con i CLI veri e deployment scritto dal wallet di ord 0.29.2 | **eseguito** nelle due modalità | `results/extra/status-ext-*.json` |
+| T23: ripristino da un nodo pruned | **eseguito**: fallisce e lo segnala, come atteso | `results/extra/status-t23.json` |
+| T34: ancora di 2016 e 2017 blocchi | **eseguito**: 2016 accettata, 2017 rifiutata, i due lettori concordano | `results/T19-T34/t19-t34-results.json` |
+| T19, due disposizioni, senza altri lavori pesanti in corso | **eseguito**: mediane 6,0 e 6,4 µs/vB con 4 thread, giro peggiore 6,9, soglia 10 | `results/T19/halo2-worst.json`, `halo2-dense.json` |
 
 **Limiti:**
 - Il lettore Python verifica una prova in 0,21 s a macchina libera (0,40–0,45 s con carico medio sopra 13). Basta per l'accettazione; non è un client e non vale per T19, che misura il ledger Rust.

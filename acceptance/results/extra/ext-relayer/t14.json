@@ -1,7 +1,7 @@
 [
  {
   "case": "a: relayer 1 in coda e poi indisponibile, 7 blocchi",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":139,\"fee\":0,\"nf0\":\"81889e71a4e1a5731b25a3570a19a8937800d8e7af3b4fb431b9932785486f51\",\"queued\":0,\"unpaid\":false}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":140,\"fee\":0,\"nf0\":\"b424df3dd8901593fa4daa4b36ea16225f26c9335b94405f85c9f63867964115\",\"queued\":0,\"unpaid\":false}",
   "balances": [
    63,
    0,
@@ -12,8 +12,8 @@
    "You have two options:",
    "  (a) Send the same file to another relayer that accepts unpaid records (an option relayers can turn on). The fee in the record still goes to your first relayer, so the second one works for free. Your privacy is kept.",
    "  (b) Publish it yourself: `pbit publish --id 0`. Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.",
-   "The funds of this payment stay locked until block 282: until then the record can still be published, so the wallet will not spend them again.",
-   "Synced to block 145."
+   "The funds of this payment stay locked until block 283: until then the record can still be published, so the wallet will not spend them again.",
+   "Synced to block 146."
   ]
  },
  {
@@ -24,13 +24,13 @@
    12
   ],
   "wallet_out": [
-   "Published payment #0. Bitcoin transactions: commit 31a07960e8a4f39c165f9a5f4ff7d07ae80dad55d545a2b2cc506696a9deb1d0, reveal 24516b6a0d83b58e97334f1d80fba5383fe897d24bfd9f0a8f768b9127942cde.",
+   "Published payment #0. Bitcoin transactions: commit cd26bd113e6b19683a136b703ed0ea558c1faefb87c4940c91e38a6d601f75aa, reveal 3819af12811441224c383752896ceda3b25e9d4354743db5263d74afc6026983.",
    "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ]
  },
  {
   "case": "c: relayer 1 torna",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
+  "publish": "{\"envelopes\":[],\"held_by_pending\":[],\"in_mempool_carrier\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"rebroadcast_failed\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":20000},\"unpublished\":[]}",
   "rejected_jsonl": "{\"file\":\"0000000000.rec\",\"reason\":\"Ledger(NullifierSpent)\"}",
   "balances": [
    63,
@@ -45,8 +45,8 @@
  },
  {
   "case": "d: relayer 2 con --accept-unpaid",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":154,\"fee\":0,\"nf0\":\"c84517aeac9895049ea689bd163dce2d6ea6c589d309d937575fc2b471322d0c\",\"queued\":0,\"unpaid\":true}",
-  "publish": "{\"envelopes\":[{\"commit\":\"01590c493445bb846b9e3058ab71755a500ce18d8efe9f92a3ef90e669c4db55\",\"fee_sat\":544,\"records\":1,\"reveal\":\"eab27a244f7e36691d6a39c226cb4d3423e9884c378fe930114718aad7bfd11d\",\"reveal_vsize\":272,\"unpaid\":1,\"unpaid_sat\":1044}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":155,\"fee\":0,\"nf0\":\"07ce43df49504568a55d850b5ba4874300fe74fb3988a1ca8d4ac408ee6d3122\",\"queued\":0,\"unpaid\":true}",
+  "publish": "{\"envelopes\":[{\"commit\":\"c6c853586b701434db8ab0ffdddb7876bc1d7532f7d3dbbc28029d2c477cd162\",\"fee_sat\":2572,\"records\":1,\"reveal\":\"15749786adbe0650bd5ade5cbd385023b31bd44106a8d668a7e60849c20d20b1\",\"reveal_vsize\":1286,\"unpaid\":1,\"unpaid_sat\":3072}],\"held_by_pending\":[],\"in_mempool_carrier\":[],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"rebroadcast_failed\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000},\"unpublished\":[]}",
   "balances": [
    63,
    20,
@@ -55,25 +55,24 @@
  },
  {
   "case": "d2: relayer 1 torna dopo la pubblicazione di Y",
-  "publish": "{\"envelopes\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}"
+  "publish": "{\"envelopes\":[],\"held_by_pending\":[],\"in_mempool_carrier\":[],\"left_in_queue\":0,\"published\":0,\"rebroadcast\":[],\"rebroadcast_failed\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":20000},\"unpublished\":[]}"
  },
  {
   "case": "e: stesso record da Bob e dal relayer 1 prima del blocco",
-  "publish_r1": "{\"envelopes\":[{\"commit\":\"3bfcf2f33ef30fdde061abc9c599be270ae539e17f468fd31398cf3fd2a1bd0d\",\"fee_sat\":544,\"records\":1,\"reveal\":\"a6c321972fe6cdeac37dae9bea1a98c20804147f3ff64832f21aa7f6a9c416c3\",\"reveal_vsize\":272,\"unpaid\":0,\"unpaid_sat\":0}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":5000}}",
+  "publish_r1": "{\"envelopes\":[],\"held_by_pending\":[],\"in_mempool_carrier\":[{\"carrier\":\"961956e3b3ed8b07464bdb81e11fac77946da61ef0213fbfa7c901aef7ec3910\",\"file\":\"0000000002.rec\"}],\"left_in_queue\":1,\"published\":0,\"rebroadcast\":[],\"rebroadcast_failed\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":20000},\"unpublished\":[]}",
   "bob": [
-   "Published payment #2. Bitcoin transactions: commit de360529d1be774a9cca0444e83334b9c57d4cb509f7700f06bc34e8e598fcf8, reveal 7cd2cada581eca4827e313b4a16a5f2d91a7926564c181ff11af55de371f5525.",
+   "Published payment #2. Bitcoin transactions: commit 494076e5b580d928d63a425ed5d05a1194ede14cc64d9727f93652443d6148ac, reveal 961956e3b3ed8b07464bdb81e11fac77946da61ef0213fbfa7c901aef7ec3910.",
    "It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them)."
   ],
-  "mempool_txs": 4,
+  "mempool_txs": 2,
   "f_results_in_block": [
-   "ACCEPTED",
-   "V4_NF_SPENT"
+   "ACCEPTED"
   ]
  },
  {
   "case": "g: pagamento pubblicato davvero dal relayer 2 (per T15)",
-  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":169,\"fee\":0,\"nf0\":\"b5d669ac1824f0c51985b2905171f99eee1a064ef79c20475a1b732c5b3f7e31\",\"queued\":1,\"unpaid\":false}",
-  "publish": "{\"envelopes\":[{\"commit\":\"a4d902db0ecf0038c7847be3d9481da3124b43a7ace51a678b7ccb99bc125534\",\"fee_sat\":544,\"records\":1,\"reveal\":\"985aeec150b6bd69124f7fccf08e07280a3cee6d5043480972a2487c3a85abdf\",\"reveal_vsize\":272,\"unpaid\":0,\"unpaid_sat\":0}],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":3956}}",
+  "submit": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":170,\"fee\":0,\"nf0\":\"f4c1444fa5ef2e3a5c3ae51b7e61deba0fc3057c8dc8fe7e071b1099f3469b1c\",\"queued\":1,\"unpaid\":false}",
+  "publish": "{\"envelopes\":[{\"commit\":\"7897321684800fe11825a930a2f2aa69d964c6f0259feb74f0627c0dea6151dc\",\"fee_sat\":2572,\"records\":1,\"reveal\":\"32277fc3e6332163d2dc24af061f7c690149ef0d7ee91ccf0b2738c5059b13cb\",\"reveal_vsize\":1286,\"unpaid\":0,\"unpaid_sat\":0}],\"held_by_pending\":[],\"in_mempool_carrier\":[],\"left_in_queue\":0,\"published\":1,\"rebroadcast\":[],\"rebroadcast_failed\":[],\"unpaid_allowance\":{\"records\":1,\"sat\":1928},\"unpublished\":[]}",
   "balances": [
    63,
    16,
@@ -86,50 +85,44 @@
    "rounds": [
     {
      "submits": {
-      "alice": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"29498008006fd52a93ea333f8e7eabb8726e19a0d238f288fe5be21679907143\",\"queued\":2,\"unpaid\":true}",
-      "bob": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"dca6d3670622813ea0108a8a514c9e5db9b84333deaddc79800d827ca9de7157\",\"queued\":3,\"unpaid\":true}",
-      "carla": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":177,\"fee\":0,\"nf0\":\"3bffd4f06553074659495b322012aecbb2c766cba3be93bb68ee149eda827a02\",\"queued\":4,\"unpaid\":true}"
+      "alice": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":178,\"fee\":0,\"nf0\":\"f3747724ee6429367453a6c21b9a6c1d04a53c31da595c9061b17ba4e4fd7c16\",\"queued\":2,\"unpaid\":true}",
+      "bob": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":178,\"fee\":0,\"nf0\":\"c38ca6655b0d01e6d30323eba814aada302a2f1ce1e2308b1eca75e9c58e7e1b\",\"queued\":3,\"unpaid\":true}",
+      "carla": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":178,\"fee\":0,\"nf0\":\"35d271206b6c89fcc49bc2830fec23338fa900728be20b5182b265dd715a9d29\",\"queued\":4,\"unpaid\":true}"
      },
      "publishes": [
       {
-       "tip": 176,
-       "published": 1,
-       "unpaid_published": 1,
-       "left_in_queue": 2
-      },
-      {
        "tip": 177,
-       "published": 1,
-       "unpaid_published": 1,
-       "left_in_queue": 1
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
       },
       {
        "tip": 178,
-       "published": 1,
-       "unpaid_published": 1,
-       "left_in_queue": 0
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
       },
       {
        "tip": 179,
        "published": 0,
        "unpaid_published": 0,
-       "left_in_queue": 0
+       "left_in_queue": 3
+      },
+      {
+       "tip": 180,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
       }
      ]
     },
     {
      "submits": {
-      "alice": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"e974d110cfa4235a1ed1f3ee5cf14990d83d7686bd9d612ff76f87e596abd349\",\"queued\":5,\"unpaid\":true}",
-      "bob": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"d150496dfe88550eb1263ada7a52c39109c445141b00a0f31362fdb8b34b4a70\",\"queued\":6,\"unpaid\":true}",
-      "carla": "{\"anchor_depth\":6,\"batching\":\"shared envelope\",\"checked_at_height\":188,\"fee\":0,\"nf0\":\"b918f00bc5d097acab78aebdcbbf2f668f76bb13dd35fbd95aa60c143ed24a2e\",\"queued\":7,\"unpaid\":true}"
+      "alice": "send refused: Error: Not enough funds: need 2, spendable now 0.",
+      "bob": "send refused: Error: Not enough funds: need 2, spendable now 0.",
+      "carla": "Error: record refused: DuplicateNullifier"
      },
      "publishes": [
-      {
-       "tip": 187,
-       "published": 0,
-       "unpaid_published": 0,
-       "left_in_queue": 3
-      },
       {
        "tip": 188,
        "published": 0,
@@ -147,6 +140,12 @@
        "published": 0,
        "unpaid_published": 0,
        "left_in_queue": 3
+      },
+      {
+       "tip": 191,
+       "published": 0,
+       "unpaid_published": 0,
+       "left_in_queue": 3
       }
      ]
     }
@@ -155,36 +154,18 @@
     "alice-btc": 0,
     "bob-btc": 0,
     "carla-btc": 0,
-    "relayer2-btc": 2562
+    "relayer2-btc": 0
    },
    "unpaid_jsonl": [
     {
-     "height": 153,
+     "height": 154,
      "records": 1,
-     "sat": 1044,
-     "time": 1797776365
-    },
-    {
-     "height": 176,
-     "records": 1,
-     "sat": 1044,
-     "time": 1797776396
-    },
-    {
-     "height": 177,
-     "records": 1,
-     "sat": 1044,
-     "time": 1797776397
-    },
-    {
-     "height": 178,
-     "records": 1,
-     "sat": 1044,
-     "time": 1797776397
+     "sat": 3072,
+     "time": 1797939814
     }
    ],
-   "max_unpaid_per_publish": 1,
-   "unpaid_published_total": 3,
+   "max_unpaid_per_publish": 0,
+   "unpaid_published_total": 0,
    "balances_before_after": [
     [
      63,
@@ -192,9 +173,9 @@
      21
     ],
     [
-     2,
-     2,
-     16
+     0,
+     0,
+     13
     ]
    ]
   }

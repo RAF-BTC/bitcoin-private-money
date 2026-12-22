@@ -3,8 +3,8 @@
   "step": "MINT 100 -> Alice (emittente, autopubblicato)",
   "carriers": [
    {
-    "height": 125,
-    "reveal": "e64bf2a3f051e6dc96b52a03d4838e66456a3da81b8610f68d38178a88ea7a40",
+    "height": 126,
+    "reveal": "3ef02e3db15bb6ee6f945fa0fc22edfd0d2ffc335e138f8c9d5c060bdcc23f31",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -16,8 +16,8 @@
   "step": "Alice -> Bob 37 (autopubblicato)",
   "carriers": [
    {
-    "height": 132,
-    "reveal": "97a55421ad875ff5126ddb33ab7bfb9bd661110f4862ef09329fcb4e86f53640",
+    "height": 133,
+    "reveal": "e63d0063741ad5dcee929837b9a2b0756f31c7654a64a07e4d31cf06bfb506e4",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -29,8 +29,8 @@
   "step": "Bob -> Carla 12 (autopubblicato)",
   "carriers": [
    {
-    "height": 139,
-    "reveal": "a5674c5ffb80269fc38d24cf70be23df88ade2cd6336beda11ea5402e006e09a",
+    "height": 140,
+    "reveal": "4a9ba747e88b62f5b6fe2bf0f43fc1dca69ce5d8b0a0cf1971573761d0a68c28",
     "input": 0,
     "results": [
      "ACCEPTED"
@@ -46,8 +46,8 @@
   "step": "cancel: un terzo ripubblica il record annullato",
   "carriers": [
    {
-    "height": 148,
-    "reveal": "4532f1f56ccc3923302e32c42e6a4b27beb2d8e2f91be3c13b45b4db6d51a36c",
+    "height": 149,
+    "reveal": "8c3a6acc25fa8957b90a66a210b1d4ea48e603ca4656f108f6bcd86fb5c4c204",
     "input": 0,
     "results": [
      "ACCEPTED"

@@ -1,23 +1,23 @@
 {
  "cancel_with_reveal_in_mempool": {
   "rc": 1,
-  "out": "ynced to block 146.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nError: Payment #1 is already revealed (transaction 3adc5da40fcd11f367d622c751d0bf21fbc6ef64b14c3e0d524d30b5d50fe05a): it cannot be cancelled."
+  "out": "ynced to block 147.\nBalance: 0 spendable\n         25 locked in payments not yet confirmed\nPrivacy level: very weak (3 private records in the last 144 blocks).\nError: Payment #1 is already revealed (transaction 29479c43ec1fb31e6f4561dc7cd6c7e3ab6c36f3016a92e38f66163bdee3975e): it cannot be cancelled."
  },
  "cancel_after_mempool_loss": {
   "rc": 0,
-  "out": "in the last 144 blocks).\nCancellation of payment #1 sent (transaction 082d43367a0b091a42bda274efc5496747bdf6691dfc9e216ad456bea294e2cf). The cancellation itself publishes nothing.\nA cancel cannot take back a reveal that someone has already seen: anyone who saw it can extract the payment and publish it, and then it goes through normally. Either way the payment's notes stay reserved until block 290."
+  "out": "in the last 144 blocks).\nCancellation of payment #1 sent (transaction 9e02872e5d28b6451451ef75076d2401ddb9863056e3f93ae2b68cb4a186fc55). The cancellation itself publishes nothing.\nA cancel cannot take back a reveal that someone has already seen: anyone who saw it can extract the payment and publish it, and then it goes through normally. Either way the payment's notes stay reserved until block 291."
  },
  "third_party_rebroadcast_of_reveal": "error code: -25\nerror message:\nbad-txns-inputs-missingorspent",
  "republish_after_cancel": {
   "rc": 1,
-  "out": "oin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.\nError: Payment #1 was cancelled. Publishing the same record again would reuse its commit address and link the two publications. Its funds are free after block 290; then make a new payment (a new record)."
+  "out": "oin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.\nError: Payment #1 was cancelled. Publishing the same record again would reuse its commit address and link the two publications. Its funds are free after block 291; then make a new payment (a new record)."
  },
  "bob_balance_after_cancel": [
   "Balance: 0 spendable",
   "         25 locked in payments not yet confirmed",
   "Privacy level: very weak (3 private records in the last 144 blocks)."
  ],
- "third_party_carrier": "4532f1f56ccc3923302e32c42e6a4b27beb2d8e2f91be3c13b45b4db6d51a36c",
+ "third_party_carrier": "8c3a6acc25fa8957b90a66a210b1d4ea48e603ca4656f108f6bcd86fb5c4c204",
  "f_results": [
   "ACCEPTED"
  ],

@@ -1,44 +1,55 @@
 {
  "inscriptions": {
-  "vk": "107cdafe231bbfee2e8d49a76698512befaa29ae1a5540c7c534e40b45e6a91di0",
-  "params": "15fcd85af0dcd2591b7de8e83a77404e22757ae20b8fb09b1f459c117d2316e4i0",
-  "spec": "4dc7d5e2902e2589bd5e883b32dc4b13d10cdb0d250485ff12c75420da5a9b17i0",
-  "manifest": "0da298efc26836e6820ffba95e52f3ec1162167be430c609b0b75642edd1bc5fi0"
+  "vk": "ed8f040ba6b03eb6ef602c127e7e1281d22d6b46fb9cc2804ba14acb67d634b6i0",
+  "params": "72759483da8796b6203bd44de026df208a572fe49f4404cf4591e04111769440i0",
+  "spec": "a0225526896af540e9ee76529bb7700497dae008480f6f091585ffce52486361i0",
+  "source": "a30e8e9bb7175beefaf63716aa89655b9e970be1aa7e646ac37c044fbcdaa432i0",
+  "source_sha256": "9fc68b2eb713926ea6111e28b3ff242306bcc696bfef2f980e37135aca815394",
+  "manifest": "b2da52d1630c50d57f223f320997f43483e6ec8219b5002e8243205f760a230ai0"
  },
  "checks": [
   {
-   "artifact": "vk",
-   "id": "107cdafe231bbfee2e8d49a76698512befaa29ae1a5540c7c534e40b45e6a91di0",
-   "content_type": "application/octet-stream",
-   "bytes": 872,
-   "sha256": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+   "artifact": "manifest",
+   "id": "b2da52d1630c50d57f223f320997f43483e6ec8219b5002e8243205f760a230ai0",
+   "content_type": "application/json",
+   "bytes": 1057,
+   "sha256": "57c69c7b2ecf185782a2e23457794e16e2b66d253f0aef1ad77ff43e0a1cfd65",
    "equals_local_file": true,
    "equals_ord_server_content": true
   },
   {
-   "artifact": "params",
-   "id": "15fcd85af0dcd2591b7de8e83a77404e22757ae20b8fb09b1f459c117d2316e4i0",
+   "artifact": "vk",
+   "id": "ed8f040ba6b03eb6ef602c127e7e1281d22d6b46fb9cc2804ba14acb67d634b6i0",
+   "content_type": "text/plain;charset=utf-8",
+   "bytes": 55992,
+   "sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+   "equals_local_file": true,
+   "equals_ord_server_content": true
+  },
+  {
+   "artifact": "poseidon_params",
+   "id": "72759483da8796b6203bd44de026df208a572fe49f4404cf4591e04111769440i0",
    "content_type": "application/json",
-   "bytes": 137279,
-   "sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
+   "bytes": 17244,
+   "sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
    "equals_local_file": true,
    "equals_ord_server_content": true
   },
   {
    "artifact": "spec",
-   "id": "4dc7d5e2902e2589bd5e883b32dc4b13d10cdb0d250485ff12c75420da5a9b17i0",
+   "id": "a0225526896af540e9ee76529bb7700497dae008480f6f091585ffce52486361i0",
    "content_type": "text/markdown;charset=utf-8",
-   "bytes": 32030,
-   "sha256": "1304ab03656c5e708405f4638b35e4786de10e7c0f88f9d36478cc5a5cc6f095",
+   "bytes": 41166,
+   "sha256": "113f7aa7833deff7fe0f94885b53d8cbaf05dc262dc34f623d4c6c418a192279",
    "equals_local_file": true,
    "equals_ord_server_content": true
   },
   {
-   "artifact": "manifest",
-   "id": "0da298efc26836e6820ffba95e52f3ec1162167be430c609b0b75642edd1bc5fi0",
-   "content_type": "application/json",
-   "bytes": 978,
-   "sha256": "daffa1e6205774f427cdd5454d9d255cc8a812aaadd86016073cf0ff634edca4",
+   "artifact": "source",
+   "id": "a30e8e9bb7175beefaf63716aa89655b9e970be1aa7e646ac37c044fbcdaa432i0",
+   "content_type": "application/x-xz",
+   "bytes": 60052,
+   "sha256": "9fc68b2eb713926ea6111e28b3ff242306bcc696bfef2f980e37135aca815394",
    "equals_local_file": true,
    "equals_ord_server_content": true
   }
@@ -46,41 +57,56 @@
  "bootstrap_from_manifest_id_only": [
   {
    "artifact": "manifest",
-   "id": "0da298efc26836e6820ffba95e52f3ec1162167be430c609b0b75642edd1bc5fi0",
-   "bytes": 978,
-   "sha256": "daffa1e6205774f427cdd5454d9d255cc8a812aaadd86016073cf0ff634edca4",
-   "pin": "daffa1e6205774f427cdd5454d9d255cc8a812aaadd86016073cf0ff634edca4",
+   "id": "b2da52d1630c50d57f223f320997f43483e6ec8219b5002e8243205f760a230ai0",
+   "content_type": "application/json",
+   "bytes": 1057,
+   "sha256": "57c69c7b2ecf185782a2e23457794e16e2b66d253f0aef1ad77ff43e0a1cfd65",
+   "pin": "57c69c7b2ecf185782a2e23457794e16e2b66d253f0aef1ad77ff43e0a1cfd65",
    "ok": true
   },
   {
-   "artifact": "vk0",
-   "id": "107cdafe231bbfee2e8d49a76698512befaa29ae1a5540c7c534e40b45e6a91di0",
-   "bytes": 872,
-   "sha256": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
-   "pin": "ab18e617c69f757331745da3f3f45c1f6e11e78ef5af1081576a5bf545bc23c8",
+   "artifact": "vk",
+   "id": "ed8f040ba6b03eb6ef602c127e7e1281d22d6b46fb9cc2804ba14acb67d634b6i0",
+   "content_type": "text/plain;charset=utf-8",
+   "bytes": 55992,
+   "sha256": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+   "pin": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
    "ok": true
   },
   {
    "artifact": "poseidon_params",
-   "id": "15fcd85af0dcd2591b7de8e83a77404e22757ae20b8fb09b1f459c117d2316e4i0",
-   "bytes": 137279,
-   "sha256": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
-   "pin": "91c01eee2d3f1df5e8707c90eba17a0a952a9a39df3d49889ad1413f8cd6e4bb",
+   "id": "72759483da8796b6203bd44de026df208a572fe49f4404cf4591e04111769440i0",
+   "content_type": "application/json",
+   "bytes": 17244,
+   "sha256": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
+   "pin": "72d2375b4815e8871c1dca3e5768d3a84de404a42d7f7493189f9d81770b0112",
    "ok": true
   },
   {
    "artifact": "spec",
-   "id": "4dc7d5e2902e2589bd5e883b32dc4b13d10cdb0d250485ff12c75420da5a9b17i0",
-   "bytes": 32030,
-   "sha256": "1304ab03656c5e708405f4638b35e4786de10e7c0f88f9d36478cc5a5cc6f095",
-   "pin": "1304ab03656c5e708405f4638b35e4786de10e7c0f88f9d36478cc5a5cc6f095",
+   "id": "a0225526896af540e9ee76529bb7700497dae008480f6f091585ffce52486361i0",
+   "content_type": "text/markdown;charset=utf-8",
+   "bytes": 41166,
+   "sha256": "113f7aa7833deff7fe0f94885b53d8cbaf05dc262dc34f623d4c6c418a192279",
+   "pin": "113f7aa7833deff7fe0f94885b53d8cbaf05dc262dc34f623d4c6c418a192279",
+   "ok": true
+  },
+  {
+   "artifact": "source",
+   "id": "a30e8e9bb7175beefaf63716aa89655b9e970be1aa7e646ac37c044fbcdaa432i0",
+   "content_type": "application/x-xz",
+   "bytes": 60052,
+   "sha256": "9fc68b2eb713926ea6111e28b3ff242306bcc696bfef2f980e37135aca815394",
+   "pin": "9fc68b2eb713926ea6111e28b3ff242306bcc696bfef2f980e37135aca815394",
    "ok": true
   }
  ],
- "manifest_fields_locating_artifacts": [
-  "vks[0].vk_inscription",
-  "poseidon_params_inscription",
-  "spec_inscription"
- ],
- "not_on_chain": "proving key (off-chain artifact pinned by pk_sha256, spec 0.10 \u00a79)"
+ "content_types_of_spec_7_3": {
+  "manifest": true,
+  "vk": false,
+  "poseidon_params": true,
+  "spec": false,
+  "source": true
+ },
+ "not_shown_by_the_pins": "that the pinned key encodes R_transfer: rebuild it from the source archive (run_t21 --rebuild-vk)"
 }

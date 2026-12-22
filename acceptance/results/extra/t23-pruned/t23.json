@@ -3,25 +3,25 @@
  "activation": 112,
  "tip_before_fill": 133,
  "tip": 1133,
- "pruneblockchain_returned": 751,
- "pruneheight": 752,
+ "pruneblockchain_returned": 720,
+ "pruneheight": 721,
  "record_heights": [
   120,
   127
  ],
- "envelope_leaf_bytes_with_records": 1506,
+ "envelope_leaf_bytes_with_records": 9617,
  "missing_heights": [
   119,
-  751
+  720
  ],
- "n_missing_blocks_from_birth": 633,
- "bytes_missing_from_birth": 159948,
- "bytes_of_blocks_with_records": 2836,
+ "n_missing_blocks_from_birth": 602,
+ "bytes_missing_from_birth": 160340,
+ "bytes_of_blocks_with_records": 10947,
  "getblock_on_pruned": "error code: -1\nerror message:\nBlock not available (pruned data)",
  "already_synced_alice_balance": 63,
  "bob_restore": {
   "rc": 0,
-  "out": "Wallet restored in acceptance/results/extra/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
+  "out": "Wallet restored in <scratchpad>/ph3/t23/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
  },
  "bob_sync_after_restore": {
   "rc": 1,
@@ -37,6 +37,6 @@
  },
  "f_reader_fresh": {
   "rc": 3,
-  "out": "HALT at height 111: height 112 (548b2138381f5a01f6e8167b6cfd1a817654440c16eff5f4153b65011c181cf7): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
+  "out": "HALT at height 111: height 112 (05cc89cc8b192f4dd53a3430e2f4632252ff0e4a946566d65cb07e613dd96d30): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
  }
 }
