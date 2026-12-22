@@ -109,6 +109,8 @@ Stampa una riga per altezza: `<altezza> <digest in esadecimale minuscolo>` (spec
 | `tests/run_halo2.py`, `halo2_vectors.py` | test differenziale del verificatore (fase 1) |
 | `tests/PLAN.md` | matrice T01–T36 |
 | `scenario/run_scenario.py`, `scenario/run_extra.py` | scenario a tre wallet; T21, T14, T15, T23 con i CLI veri |
+| `vectors/bips/` | vettori ufficiali di BIP 340 e BIP 341, copiati da `bitcoin/bips` al commit `c383715` (licenze BSD; dal secondo sono tolti i campi con le chiavi private, che i test non usano) |
+| `results/groth16/` | file prodotti dagli scenari della versione Groth16 |
 | `results/`, `logs/` | esiti e log. I file con `ws`, `snapshot`, `rust` o `pkevil` nel nome, `T19-T34/t19-worstcase.json` e `t19-breakdown.json` sono di versioni precedenti |
 
 ## Stato (quinta ondata, fase 3; 2026-12-22)

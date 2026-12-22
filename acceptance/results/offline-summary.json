@@ -6,28 +6,28 @@
    "failures": 0,
    "errors": 0,
    "skipped": 0,
-   "seconds": 0.4
+   "seconds": 0.3
   },
   "test_vectors": {
    "tests": 17,
    "failures": 0,
    "errors": 0,
    "skipped": 0,
-   "seconds": 6.2
+   "seconds": 5.6
   },
   "test_halo2": {
    "tests": 29,
    "failures": 0,
    "errors": 0,
    "skipped": 0,
-   "seconds": 79.1
+   "seconds": 32.0
   },
   "test_ledger": {
    "tests": 8,
    "failures": 0,
    "errors": 0,
    "skipped": 0,
-   "seconds": 47.1
+   "seconds": 31.3
   }
  },
  "extra": {},

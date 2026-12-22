@@ -21,7 +21,7 @@
  "already_synced_alice_balance": 63,
  "bob_restore": {
   "rc": 0,
-  "out": "Wallet restored in <scratchpad>/ph3/t23/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
+  "out": "Wallet restored in <scratchpad>/ph3/t23b/t23-pruned/home-bob. Run `pbit sync` to find your funds (scanning from block 119)."
  },
  "bob_sync_after_restore": {
   "rc": 1,
@@ -37,6 +37,6 @@
  },
  "f_reader_fresh": {
   "rc": 3,
-  "out": "HALT at height 111: height 112 (05cc89cc8b192f4dd53a3430e2f4632252ff0e4a946566d65cb07e613dd96d30): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
+  "out": "HALT at height 111: height 112 (5456e833dbe212393bc9530ce8148454c373671d6e55ea4c39f9fc621a13e1c5): block unavailable: getblock: {'code': -1, 'message': 'Block not available (pruned data)'}"
  }
 }

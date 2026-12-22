@@ -1,68 +1,68 @@
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 createwallet scenario
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 createwallet scenario
 [rc=0]
 {
   "name": "scenario"
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 110
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 110
 [rc=0]
-7dde74d36772f1069558aedbe4630823e2d094f2",
-    "15deb8cb95ee930c8eeced00ae055bab8bc61e101595b3c7a8b4d5f7ff8d3e11",
-    "48cd719347fe472c36c05f1e5b28f06d504c6c40494b72d311e426ab34e34be6",
-    "3abbc8745d6950f2bfdf2c6c3a2a801db12140a304ba6008892b1954de8daec2",
-    "4aea9349f5fd1bdbc7669d6aefca5eee4e7196b2fbc533c544b8439c6ed1511f",
-    "3dee4aef5cfda89a40924f757bfad7efee10040b116321820fec5daf494de0a4",
-    "7238c80305d01c1b1cf5fcf356b684a5c43f07aab5b5e2ffe734a146e8e1c851",
-    "6974b67cdd63080a9ea11d3173dc20880b2abe2e473b99ac0cc9e6c60dd59214",
-    "03613a904abe1edb16cb251c85016651d675682001a4329e4d00e7cd4b1e9bf0",
-    "42cc357ade6df3a242cc1a2ebe0d412b576d180e545f39cfa5e1acb1ac5e76d8",
-    "0b52f82daa470a49256a5e5fe9380ce64a017fdc92f053e469fbecc3a176eeba",
-    "6f90fba4caa854af0f5301c6ca4d17c852f1ae896406adbc93c1fc08c74b2d15",
-    "62b5a34cf978bee89304a1d76ea150dce89879e16931c893d50ab9d7644f3e09",
-    "4ec3ceaff6701b153e58abf2b813048553ba5230ad243d387d1a1f3567ad0d05",
-    "488fb05ca9a9ddd55a85a1b989884ea1ab0da4edc2825f51eba9b135e4ad1769",
-    "5df07e38c40d1245627308748b8cc5fdb1b012cffc9ffb55c67045c14f40ed1e",
-    "4b41720d6368f17c803016d131e0c8fd06ca05fe40e121398ddfe400ede28da0",
-    "5c619e56877d66717e7937f984e2fa3ce4c7ab1dab63fbb053eb210ea8353a3c",
-    "7246243b5def714d242d67b5c0a344decfe5cae5a9b60963dbb8fe70becb8233",
-    "465ea7dbb7a8c7a88bdccf8e8107870aafa6ab4916486a869264880f21d355a0",
-    "3f8e54cd780a18fcc2253345d79ba9bbdf22f70b2366bc654dd9e98e8f90aa08",
-    "1f703f156cbdc9d0a32289b72b7cd041d6f07be12f65514de81a1efab8b539ff",
-    "0f4f4cf771b5f68c38bb4f1d22bd228116e87e8cebb02ceccb6a4b9e7fdb331e",
-    "4ea7a437f96c6c24758cb2e29b4d939991d2e8299f4bcf1d393f16fbf221ed98",
-    "35209011395abbeaafdccd114d63644c991dc653b36fa59ce12c94a9ddd58d7b",
-    "73a5d43a5adc99e7809906be3fa460100546f894a9ec28806e162ce22f3257f0",
-    "0d32a33ac20640f7760bb4cf766042ad955b73a4ef7af74e6c28277069e8b9a6",
-    "4c024d109c9ff4d05809f577c2a2a3ec27254721d00cbbd3e32a8948cbb5fb55",
-    "73a8997cc353de6a1eb9f5d279b8dbdea66288853337fd6505cb19a025c51c19",
-    "551b8b2cac4194db5f7a78754bfbd894281619f261cd9f56a4c9f8750866c950",
-    "7dc864c66c4dca4ba8f0e9a327c3d7edb018e37fca9945e1b189fb0cd54d66db",
-    "6b739622bad2e6fad430c45452795d662b4b44a5bcf8284e349713d6db108089",
-    "05314323fda5f4db0ab222a8b3831e5220250093537593e139fb935c3bfbdab0",
-    "2944419dc861590d018cd88d24e0d6ec7a37774c90f4dbd346d76fd677bc8539",
-    "52ac7b18f7d65c97e91e86bf3a6e789f9df70d697d648911b4cc0c89f9397d01",
-    "4b0965c59db030be369fa3d440630c78d25dd8c8e308938ea4e65f9773ffa941",
-    "353262b3668c1dd5fd2e793f2aeb5b6fcb01a5dc58ee0bc444d146cb212888b8",
-    "4316a2ed4795fec00936115e311509a9756fb6b023dcab5e5f7850d4bd1015bd",
-    "355d23cbd44769364c034ce2cca3b782aaeda1ffeaaead086f19681c6bc372e0",
-    "597e0dc946774e0649eedc3a18476da07cd7de7cab97087977e70203e41e604b",
-    "59e9435b5657a778f2a62da3bfcbc092b0283a053b0b9ebc571bce2da8ecedf6",
-    "3a24f85ca77a655945a51b4aa6c29e96e51addd2d8108ae743d8819313ac9292"
+b0c567f1c7daec174ef2610f0ebfde10c1216dcf",
+    "5a64aaa53a1f2062a408345e8585176e8c39b10fc9d714e8b6153b8b5a5e24ea",
+    "7c86f71f78f736c861150ed670b14f1e24285f3e942cc46737e1d566b67d4fd5",
+    "3b0e40f97221339087d56d07f70176102f81c2c6dfbfab66e8bc601c272eb0d3",
+    "1fe9385356de7852110c1f6074c84a16ab95d74ed9dc837b0beb9671be42ac0b",
+    "345439f4d1b6c4efa9b597b2c837c3a7d815a7d97eb4c10756d8a50e69ce7aca",
+    "383b725428cd1c255d2c2a141706b179982769425160896bd1c9b807e2a19d8d",
+    "24b512a2f31588521628b871c1f767e2b95e98f3343c82a3307fc69ac5eb0e64",
+    "59e9eeb6652aec8fbf0af4e7bee3883b402b168f050087670f2d1e431fc47e53",
+    "3053a6543a1c373eb81661b179ab37eaa0e51d6728966a30d18acfcb96d7dc60",
+    "6f94ff755b05e09e0615196387b5de6817da0f6ae3e6739dd5c2f506e3f2618f",
+    "1c1bb7de2a22db861fbd719fa556925fb1c144d308f3654fc426b7b74ae3da64",
+    "3662c0bc0dd40c1e90bd0588108b85d1a52dcffdd2fafe3ab1da8b0e6ba346a9",
+    "36494ce0fd0e5b77107f6cca911b9c40c1721733912fbe635a3534a1f2a73dee",
+    "1c6793037eac488eb9d69e1970181289622479960b9d1f067d44f5549ad5ecc4",
+    "67d8ce53e96b86a1259adb1c4f34dc217c069a3c44c63bb3272d84c272b552b5",
+    "6680b4d4709063f0a90159b1e4272e1d2cfd7b4163ba8d6638e11fddffe688e5",
+    "5623b25fe82e0d78701e5984274ef90b650a0f0f6a55a6cd5f96278c1fc36b8d",
+    "4f17d99fcc581075bea7f11c8dd346525b5bda830e58e2c54baa550899bf1086",
+    "57095b14b0d20d7ae143ac281f20a26587df01a7b5c9155171460a97ea0e0f3f",
+    "7a5b2d0581eedf7a3d4227988f32100981d1754ffdafc80dda7ac96f7afb79de",
+    "50677b0c8ed85b2429b044ccc9324801b49f54e0b1b0d1411c1135007b51df08",
+    "10d2d80a5af5a918c4540a62e3a7cd3af4ca89cd047bf67ffafca72019710f2d",
+    "1ec31edd47b236c8f82abf8a8c895f65376ae9951a26d18ecfcbea9187e83afb",
+    "70eca2a544879acfacc029c7e901820136c712d9195fb7d228e0d9ae940d77bc",
+    "3ea47b614656f4abbddb86d7921a045fd7904ba7428a8dc348ca1198b925dc5c",
+    "0db252960cec4b159ffb77640b52ea43a3e90ac3603c888e52017b21a1b4107c",
+    "0ee3e19b15a1e0a2b2e0b100d3bc801034caf8cd1100bdb0246adf9c3ecd228f",
+    "2d0fdd07b45c104727b51efb55a0be0570119bf200e310d1fc9822b5ba5e8d58",
+    "3ef32ad0a678ad6f41bb3340df7d453523de8e5e6cdf8db7e6aa9be189d88f91",
+    "5efac51cdb91e971cd8f1fa3552e12f13f005571d9fbccb0a5625c0a3e1d95ae",
+    "6af29ab73d545cd8f5cf61923bcd2c956bf183233640626f2bcb1b5d2254be05",
+    "71db5ea87cebc03af84145dee1f433477e56fcf45a60bbbf7d49b3751b692c20",
+    "2347aeebbfa9097ff3be2d149a6243f8779a41cdf0847b078229c8a934c1a4ff",
+    "7957ba1a58ef82d04e729745fd2e0e30fb710164a201eeecba6ebab2bf8f1af7",
+    "146b24dd49591f11cc8b79b59f9afa431bc98c5df3ceadd52241293cf57cb2b9",
+    "291de016b22cf6ff1120c8c1de4fd80119c4e08ef732b2df6e37903f39a28d8c",
+    "1f7cee5feb570b184512a0ffb2ae98c1300fe9360a2f67f8782f1529b4230bf8",
+    "649aed1b1097bac99fd81484892cd9a817bce2777486d511631e18d22042c04c",
+    "2e369a4276d48c7b0b908e4feb3c892b925f4191d6b23e51a38145b0498a095c",
+    "219ee3f93233bee4a02ea9d5a2d225df9b01d2c2631fbd7d7eacbf1d6be26561",
+    "00d6d371237b2847fd4be57a544e84b56cca07a604e43cde0620b47d71f82594"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockchaininfo
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockchaininfo
 [rc=0]
 {
   "chain": "regtest",
   "blocks": 110,
   "headers": 110,
-  "bestblockhash": "3a24f85ca77a655945a51b4aa6c29e96e51addd2d8108ae743d8819313ac9292",
+  "bestblockhash": "00d6d371237b2847fd4be57a544e84b56cca07a604e43cde0620b47d71f82594",
   "bits": "207fffff",
   "target": "7fffff0000000000000000000000000000000000000000000000000000000000",
   "difficulty": 4.656542373906925e-10,
-  "time": 1797939641,
-  "mediantime": 1797939640,
+  "time": 1797941429,
+  "mediantime": 1797941428,
   "verificationprogress": 1,
   "initialblockdownload": false,
   "chainwork": "00000000000000000000000000000000000000000000000000000000000000de",
@@ -74,460 +74,460 @@ $ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rp
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 createwallet alice-btc
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 createwallet alice-btc
 [rc=0]
 {
   "name": "alice-btc"
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=alice-btc getnewaddress
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=alice-btc getnewaddress
 [rc=0]
-bcrt1q5dle6rqqesksxkyqc7r0fhtwdnqe6dlgwq7sgy
+bcrt1qv3f0rsn0r3zn6ruf9q3kdey0nztls82048s344
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1q5dle6rqqesksxkyqc7r0fhtwdnqe6dlgwq7sgy 1
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qv3f0rsn0r3zn6ruf9q3kdey0nztls82048s344 1
 [rc=0]
-2d7674def8751898a2e480dfb98a526f37dca3898ac0861b298933c8c7429bff
+4e82c24dcbcd39e797bb398cfd1e88ea534d5f1c79263cc84cbeb075c53213da
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 createwallet bob-btc
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 createwallet bob-btc
 [rc=0]
 {
   "name": "bob-btc"
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=bob-btc getnewaddress
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=bob-btc getnewaddress
 [rc=0]
-bcrt1qxz7d2t96w7dld2h7zxc9sd8zuejywjkfytwtvs
+bcrt1qqfzgdhewhjr7m8cvppv530tlduf6zkcndv5zd3
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qxz7d2t96w7dld2h7zxc9sd8zuejywjkfytwtvs 1
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qqfzgdhewhjr7m8cvppv530tlduf6zkcndv5zd3 1
 [rc=0]
-f612d58930a3881d0ca528d7616a3a64ba7a84a40b0ba9e1e6ad793fc9c9d3a1
+42dd0055be5be59bf054b88d8ec47ec2323e7eb2143bf3545d098981cb208353
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 createwallet carla-btc
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 createwallet carla-btc
 [rc=0]
 {
   "name": "carla-btc"
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=carla-btc getnewaddress
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=carla-btc getnewaddress
 [rc=0]
-bcrt1qgkmk4ek7sqa8vtd48ksknyjgs0qymkxr4m62d2
+bcrt1q88gd4akcqfjrzeeunswk4gel5lup3z6unkrn0s
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qgkmk4ek7sqa8vtd48ksknyjgs0qymkxr4m62d2 1
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1q88gd4akcqfjrzeeunswk4gel5lup3z6unkrn0s 1
 [rc=0]
-f34a2c0823cb1c8a0c69ef91784a1f989c8a59b9c0eec86e98d5766bc8b5f825
+e5b51084cbdba5cd6d67a0bb6f8093395b0151c172cde4a6fabac493aea3d840
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 createwallet issuer-btc
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 createwallet issuer-btc
 [rc=0]
 {
   "name": "issuer-btc"
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=issuer-btc getnewaddress
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=issuer-btc getnewaddress
 [rc=0]
-bcrt1qhysf5rsmlsgq3t0e7d7nexzwk5ux0rqw42gsme
+bcrt1qz7jgjdxa5x7jalpccp3zfk5hhs69zdx7qanut4
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qhysf5rsmlsgq3t0e7d7nexzwk5ux0rqw42gsme 1
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario sendtoaddress bcrt1qz7jgjdxa5x7jalpccp3zfk5hhs69zdx7qanut4 1
 [rc=0]
-3a88992acd2a46547945c8e87b6c48b4d378ed966cc849d2c794e65514e3c01d
+b670d9dabcad20fd383082d438d516aca689cbcc900b4003fff1ca917bb5adf5
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 1
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 1
 [rc=0]
 {
-  "address": "bcrt1q58cf9c85jpq6ga5l5gjsklu9epuhnrgpjz28tk",
+  "address": "bcrt1qu77cu3yhyksgj38vag6ejkucn4tkgt7e48p42t",
   "blocks": [
-    "73435c80a8fe1101de6fb5e3d9ba0588ea9339df808c4664671954c661b526c2"
+    "0f7e5d5f6c62ae1f3c2baf37e9507f281328d454b7d31b525821d1d60d7a69fc"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockcount
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockcount
 [rc=0]
 111
 
-$ acceptance/tools/target/release/f-circuit vk <scratchpad>/ph3/t23/t23-pruned/deploy
+$ acceptance/tools/target/release/f-circuit vk <scratchpad>/ph3/t23b/t23-pruned/deploy
 [rc=0]
 7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 8
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 8
 [rc=0]
 {
-  "address": "bcrt1qn94c9x0vr6yxqpts7ltk2hpvm2xntl2vzme9wj",
+  "address": "bcrt1qv7n0xqvg6nq0s065cqyt8nv4aw46pr5k9hnqvj",
   "blocks": [
-    "05cc89cc8b192f4dd53a3430e2f4632252ff0e4a946566d65cb07e613dd96d30",
-    "6cd74dd91bc19404833f3f1c82b8c6c0ea6382675b5b0627d20c28adb1a52261",
-    "69f137535ecd0106fe2bfcb56d7b1d62ceda0b01ba01aa22460c792af45a8bed",
-    "4fd0815ead6571c691d422134cfdea727c493b094690fe13526d95df0fc17b63",
-    "33bff379986344c216c111f6b67de2f719bbfb5daf9cddfdc669e5a969a46b63",
-    "184fcd4017703974989db91819603ff62d829353f5046b79b08d7dc224a35af6",
-    "5ddd5b24cbf224a8e0c47810b9d0c63e9758719ad3aed7905cd49c8629c2e0d1",
-    "54769a475ebc1da8fae4d7b536f668ae4b426cd561aeacfb5ba21261c6d46cb8"
+    "5456e833dbe212393bc9530ce8148454c373671d6e55ea4c39f9fc621a13e1c5",
+    "45a66fe9b75f94999e0533c165bbd23e4e5b4739adb9803be3edbbcf33803655",
+    "27828da1e205c49601ce6a740067c7626ab417e510e588cb28542c38a132a4d2",
+    "776e604c7cd2bf5e72871197797a740cebd2b8cf65012d30edcff63a9843b695",
+    "6fb8de978bda22b15901d716a1d86ee4eba3c8466b989f1d7345acf118ce3f4e",
+    "7a1f12c7fda8e0f8e6602e1dc69d997653228b5319d5bdee9a7df4d70e975eff",
+    "02cde59a12fbe8e2f5fac8c70f74f0b1a716539809caa0de0f8815296e3cf775",
+    "3cfe3a9c78a3f0ccc663d628bce6f7329fd7e632e4b9cae99a1b16310352586b"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockcount
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockcount
 [rc=0]
 119
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice init --deployment <scratchpad>/ph3/t23/t23-pruned/deploy/deployment-alice-btc.json --birth 119
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice init --deployment <scratchpad>/ph3/t23b/t23-pruned/deploy/deployment-alice-btc.json --birth 119
 [rc=0]
 <output redacted: may contain backup words>
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-bob init --deployment <scratchpad>/ph3/t23/t23-pruned/deploy/deployment-bob-btc.json --birth 119
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-bob init --deployment <scratchpad>/ph3/t23b/t23-pruned/deploy/deployment-bob-btc.json --birth 119
 [rc=0]
 <output redacted: may contain backup words>
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-carla init --deployment <scratchpad>/ph3/t23/t23-pruned/deploy/deployment-carla-btc.json --birth 119
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-carla init --deployment <scratchpad>/ph3/t23b/t23-pruned/deploy/deployment-carla-btc.json --birth 119
 [rc=0]
 <output redacted: may contain backup words>
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice address
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice address
 [rc=0]
-pbrt1qp94ntjyfzxam54p8qyg3le8cqfjg3q340uazmnw4u79f956pxd3kq7st7ree38ex4cax0unm6vzvt46u999pxs98wqa7t34lm6l088seqd8q2ya
+pbrt1qrs066v4y5lf4q9wdkjv8g2etd77l8zmyvm5np7tcmtuue58ngnnzqe6pja6qu7xehx06ewh6lu2yhm7de6z7w7gl2c955fsf043n3s3f50e44wh
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-bob address
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-bob address
 [rc=0]
-pbrt1qz9qesx7jj2pnjp74qc6uz72dn0ta6eh5m27hykle40l9x9qllx35q3eq989ca68y88u44k6l8rgsd3zm65vl9kaqv6edyvsk3knjl44ccpyezr3
+pbrt1qzcu3rer4ee6u9m2qmsy9cxp5s3hyrrz5g7capv35643sxveh89pcq6gehta4x45ajnzlygm4k6v37jl7vwjrvuqxn9qrkv95a3q7zvvuch9965p
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-carla address
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-carla address
 [rc=0]
-pbrt1qrs0qpttlhx5mhalgszzg3nc7xfc2qrny3ds5d0g0gfyp375y6ez7qhpgfsd20gnz5qymsfnqcgghs22ggkjyalhup9ffwzjflxchgufcv7v8zh6
+pbrt1qq9t4lvzsumdxf6l65e8cc56k4heypnusy342zrucem9ldkxrlfsqq4u727tq0ktlrkrjjhn94q3hk89rmwhqucdv62ckjfmp45j58398c03q53s
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-issuer init --deployment <scratchpad>/ph3/t23/t23-pruned/deploy/deployment-issuer-btc.json --birth 119
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-issuer init --deployment <scratchpad>/ph3/t23b/t23-pruned/deploy/deployment-issuer-btc.json --birth 119
 [rc=0]
 <output redacted: may contain backup words>
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-issuer sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-issuer sync
 [rc=0]
 Synced to block 119.
 Balance: 0 spendable
 Privacy level: very weak (0 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-issuer mint --issuer-key <redacted> --to pbrt1qp94ntjyfzxam54p8qyg3le8cqfjg3q340uazmnw4u79f956pxd3kq7st7ree38ex4cax0unm6vzvt46u999pxs98wqa7t34lm6l088seqd8q2ya 100
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-issuer mint --issuer-key <redacted> --to pbrt1qrs066v4y5lf4q9wdkjv8g2etd77l8zmyvm5np7tcmtuue58ngnnzqe6pja6qu7xehx06ewh6lu2yhm7de6z7w7gl2c955fsf043n3s3f50e44wh 100
 [rc=0]
 Synced to block 119.
 Balance: 0 spendable
 Privacy level: very weak (0 private records in the last 144 blocks).
 Minting 100 units (public amount).
-Published payment #0. Bitcoin transactions: commit 8055b0320b5ad03ffd80d8b7b6bb7bbd4e14cbafb4da01369eb7e17c2ff87e40, reveal 72ac1805cc14525cd11e58585344821c2951f2d7677c3caf3c2c10219c676da9.
+Published payment #0. Bitcoin transactions: commit 0f54f1a15f38de62e34a955e39448cb5dcff90ce809a2e1706a43667ad2e4897, reveal f9fceead35adf1d06e8c7e4d523686710710889e818e18b3570eade94d52e3f4.
 It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 7
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 7
 [rc=0]
 {
-  "address": "bcrt1q6e5t4clpwhtckxhhqaeh96wkf7ud0p84axtkqn",
+  "address": "bcrt1q3l7h420hzqa2ja8tnehex789wh37mvfkg08a48",
   "blocks": [
-    "24a5f3b03cfe7ac271efbc051285f8d4bf12ee6092f42999771b3ad80be51a07",
-    "6863d425e84df849383880e10efbf1387a93c1b09bd8e8e714e688815832e033",
-    "18bb65d29a412d24dd8adffa29144759f5bc9a95f0c4b954bfb51c4ac7ed46be",
-    "7d52cfe6330727406eca0dbcf7858bedd58934c3a4b599ab62352bf5a65df9df",
-    "1ab2c1780514a28979a61fb6231e9412acf86cfd13e133c854684c34c1999ca3",
-    "21b82ac24cfe45c0b4b391a4fccb6d11bee846b9774bca7b7d6adde64c3381b0",
-    "33c73873d06a35d2fa0023f91658f30b7805f8b926cda1c9d130beb72b384b33"
+    "4f9518762453c9226f9ae760a84fa2d4747482b08fc2f62cbfe3650cb0326578",
+    "385c2d924a772a6e0ba16036d95677e2836ac17be7d874c5e8cdcd10697c2834",
+    "4259e485357875d67812f16dc1929cef56c277b9100902e2ac4c36cc0b4a30b6",
+    "1a8b7d3121fff1236cdc8be7246fdfc37b3a3cd37c7a08c88a53046cac246208",
+    "57c6f32b7479a0c2d995d66fc2805b09c46328f3aeaabac26d9c960816242bcc",
+    "725a52f952a771280ac86b0b3a3923d5aaa633e98d88718bf6ce57a11b3ba38d",
+    "702a0dfdba3e864710ec761b68d56b7d5ff9e79dad17d55b543d2118ab709676"
   ]
 }
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice send 37 pbrt1qz9qesx7jj2pnjp74qc6uz72dn0ta6eh5m27hykle40l9x9qllx35q3eq989ca68y88u44k6l8rgsd3zm65vl9kaqv6edyvsk3knjl44ccpyezr3 --self-publish
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice send 37 pbrt1qzcu3rer4ee6u9m2qmsy9cxp5s3hyrrz5g7capv35643sxveh89pcq6gehta4x45ajnzlygm4k6v37jl7vwjrvuqxn9qrkv95a3q7zvvuch9965p --self-publish
 [rc=0]
 Synced to block 126.
 Balance: 100 spendable
 Privacy level: very weak (1 private records in the last 144 blocks).
 Building the payment and its proof...
 Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
-Published payment #0. Bitcoin transactions: commit a0593fae8ffc2138105bb1684bca68fbd81383255040dcbcedc06cac5d4172b2, reveal 70176bf1ecff58ba5fb4b140c055df703cc634c39850172922436b47d4171b82.
+Published payment #0. Bitcoin transactions: commit af515f016e0040822c5730b9e3a9228d874a1a8bbff03291ef053717c5ca06e0, reveal 41db7497c785691caa8982ea4c01d801202b466308c6f17002e4ea3caff895e7.
 It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 7
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 7
 [rc=0]
 {
-  "address": "bcrt1qvnt6c55gjzyvf2kxn2gmv828u53h8879rxwksh",
+  "address": "bcrt1q7w8qddmlpy8daygwv02jjj6rqn0zh4tef25kxz",
   "blocks": [
-    "5b4305237af2e5c23b9e7fb5561c041bad8186c3a1fae13e2df575469321febb",
-    "3cec2afb8d7163ac36dbac2f51e15dd5aba278137e9ed0298ea7eea3df8b54ae",
-    "56e298f4f3c7b06d8ecc51e92170088b67e68a526c437d7e7642daf7543b7484",
-    "7f9565d229982cc03107e6cddb94737aa60a0867a15e4a6f0319781e02685099",
-    "0c8038d54c05d99b61732812b789c7d8a47d84096ee0adaaf807c3e999ee22e1",
-    "0ab5f2ad0d91baf5908a431c9194f1a88aa869d5bb701a91bb3b349a859f2363",
-    "132ae9df3449a1c6a84a1de0d51ee497d8951835d2da7529790d91a00301c3b7"
+    "5b1f0138e9c8478fb4afa3a4d1e019c763cc344fedb8af575177be51835b376d",
+    "3d312af2c8044f6115fda3eabf77fa59cf6c8c75c602299d59432f3d4646d525",
+    "60320b497f42958685b3b44a08d48b8f9e80eb9278689fa99e9f0f4b0ee9f1a5",
+    "7a73a6ca0420903caf8d5622a559bab39e5297e813a13bd8ee3481e56470a2a8",
+    "0c88198b89aaeb6a76ed25d875ae13ea6d6a5498cc7f1e39ab2b4aeacd77bbe6",
+    "3f550fe2704fe4e6f5e77f76c49234a000e8959af07cc63a86776de41b124fbd",
+    "4aa206b09f6be7d2a0c937588a213af81e00e1bb4146565d446f60d128e0a51c"
   ]
 }
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice sync
 [rc=0]
 Payment #0 is final (7 confirmations).
 Synced to block 133.
 Balance: 63 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice balance
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice balance
 [rc=0]
 Balance: 63 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-bob sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-bob sync
 [rc=0]
 Synced to block 133.
 Balance: 37 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-bob balance
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-bob balance
 [rc=0]
 Balance: 37 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-carla sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-carla sync
 [rc=0]
 Synced to block 133.
 Balance: 0 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-carla balance
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-carla balance
 [rc=0]
 Balance: 0 spendable
 Privacy level: very weak (2 private records in the last 144 blocks).
 
-$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18556 --cookie <scratchpad>/ph3/t23/t23-pruned/regtest-node/regtest/.cookie --state <scratchpad>/ph3/t23/t23-pruned/pbit-ledger.state --manifest-sha256 c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b20 --manifest <scratchpad>/ph3/t23/t23-pruned/deploy/manifest.json --manifest-id c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b2000000000
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18556 --cookie <scratchpad>/ph3/t23b/t23-pruned/regtest-node/regtest/.cookie --state <scratchpad>/ph3/t23b/t23-pruned/pbit-ledger.state --manifest-sha256 c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b20 --manifest <scratchpad>/ph3/t23b/t23-pruned/deploy/manifest.json --manifest-id c8bca0f7f8270157e106db3eef6e16661ae1a7a769092d009c95262f00117b2000000000
 [rc=0]
-{"applied":23,"digest":"d4bc3b26ca23f2ba72e1c34f5ca8657a85f7949978bdb515f9745cfac24e284f","halted":null,"hash":"132ae9df3449a1c6a84a1de0d51ee497d8951835d2da7529790d91a00301c3b7","rolled_back":0,"tip":133}
+{"applied":23,"digest":"f340afade1c9ca3818615222e6e6a677ab754c807a9d6c269f73019bc8806624","halted":null,"hash":"4aa206b09f6be7d2a0c937588a213af81e00e1bb4146565d446f60d128e0a51c","rolled_back":0,"tip":133}
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockcount
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockcount
 [rc=0]
 133
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockhash 120
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockhash 120
 [rc=0]
-24a5f3b03cfe7ac271efbc051285f8d4bf12ee6092f42999771b3ad80be51a07
+4f9518762453c9226f9ae760a84fa2d4747482b08fc2f62cbfe3650cb0326578
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblock 24a5f3b03cfe7ac271efbc051285f8d4bf12ee6092f42999771b3ad80be51a07 2
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblock 4f9518762453c9226f9ae760a84fa2d4747482b08fc2f62cbfe3650cb0326578 2
 [rc=0]
-9c14e910626c199343c226494ae3764cad47edbb6a90c373eca0c94c12dc4c8089cfe5069c1cd7845ba20d9e4bc3d85d652f290d280c24be5cff8e6a348ef8a853e60b131169d776b80f083c3cbd7758cf439a10ff68a1d2f373a83a398ec655d33d0e4ef930cfdec07ab86b8f2e19feb388a1bc4eaf8df37e276c593ba5193b9348edeb0d1ad854ca8ba8e849ba3a61f4653b3841b0cfcf570327f83b75c8fd4a2cf1a6b992574c6fb4c7140b65b9eeaf700623ad729976cff47c251825727cc07fc92bdfa5b7842cb027f2e3a9b78e6d392338bdcf935ff188d38d1b4d7a7a0b45fb9aef0f489df7923350c98918a3f6e35de1334087017cabeefc337f8baf57819907e5f7ce7c7688b57379542b88db4c03f626a0913a795f3bce2113e89acba21d60dd3c6b46cd89d821df5af08578e91f61abf580197d344d0802feb503e300ccb3a747bb95bd01e043105ddd4101b9ca822f94ff972292c1994cbc4c0ced5d7562b5aee8d14f637ddae6489f8117064d8c64b90242af1d4a5434c98b206b4bc518547c71b944f9ed2ce5845b8ab943613cb594b711a980e33cbf8e4e2c44adf06651dc510b692f058c0db9a3b34b862cfb9e46b42f357983fe9146890b04b80240e430fccd90b0a7e036027739d30c298b757691b662cf049d83e93200d9d9f674669953fc2f846bc05579d76a7465c7d9ce7cd68ba9791c115bdede27da76e4e4b705d8b16d08d8d63b27fd720e3edde399b32f9b639287fdd18ee73f6213f8c8c6a1dea9afc63e8bcb8e18a8dc8ebf30b50a23e44922621c9bb2eb1394c63f9b1026a386c1fcfae68e3a272a86410a0bf5fa39138d337b1dcf952a1dd85188c360bacc8924b8a2eb962133d8bcf09c6d8a649cb22bde9b228694573668e6d99fba6896334509215749f7e3ea1f808fdef2bfcdb99f6f5310adc217ad0814368553a898550507f6e62bdc3fab6058b6496bb0ed76e20043967430ec0cf98628350b0cdab6419967b260ae56ba25c239f87fdcd6f5f7f8e1c76326eb1ab1811ad3df7931c764ddfaa3df888dd7dbbe2eabcfd183cf7ae1c53a75135b1c70f88d409abc450e2988263b4d8350aa82a559b5bbfc18006557d1f67e4efabc9a1377bb4f58157c06d626f4b0ef9b30759fb700141797edc27bb46c42e10eb2fd641f7dfc4d0802d879f2ba262504b38c69cfd50076b270f34bbeff5e8deeb9d57115362e55cfd3c7aac3bfaf59cc05722a15d145d80512dee75e4c2bec1aefcfac878ff3d7d19a6f517b7e82c987ae21d84e57e875b8d35726447ad5f18a82f5119476b27329c457adede7956c83e4114a94a7ba037752df00e1e1815803bf93a59e6f580bb86d081a871c11aaed59dd9f84a01e4766e6818c26550e2eeca42339141fe3a11f25321c26451ca2504de1087e1ce4627a58339f172236928aa557b29cffd0e8475d3b86d5742efe8a899adda2c427551d52b070d77b96b3ee099874a44fdf677c142fa511e93cdc5657e8737511cdf47d0a8bbbf7313da8417d1b9ebb6684684d0f833075dc76580cec9137a418cfb9b547484f38e1fce8cff2baecb6c9b03e86f124c10434d3a40606c64763392e0125a83625b0d66b84b8bce11315c942ec269029dcb272eca55c7a3d14d301a52e9d0107d05c017678b7ebb3e23c2a401f6ca21c1b721ff8630a2d40c54d1c603035152f32bff66dca984db55a1e21b1239ceeadfca35b9d7fd6c78a88dc990777bbaaec3d5baf504234da86798bd1fac44f3cbefaea2ce74b634611328bf116d0c2055eaf0e3f329e48006b059cedba213e54727d33935c1a3ec38bc96766e9a30b109f2b72056e5246c59dc9153f8dd84cbc458be4b9e493fe34d4b668eb1701e19d05ffe557243b8d54aede1dacbd9a4bc24c416b97ca6a5bcc4c5ce5868c2a6663a9a94257b3c7e1dd1ba68ab92f6400000000000000e5e7dae8a760a9920cbc9695b059b0cd98d52b8e49997ef9297c58c7e1986624a116bd317fcf18bbaf1fd972abac13c0ce0a6be8962530255beb0da63b77aadc006821c11f73ac0d9a7c228871a92517c5bea735342b4b03fa532e2acc52f647e2f45dc477000000"
+01a140d07efc92e355b3ed6ece52cbbe4ae4f0db5f5f646071b1dc283689ef820f144f52a4892cff2af5766736b8698a395621c8da41e33241ae6a1c2f13a3016274481bc46e8b064c67292ba6b31b700a2ec81a63a55b62759f20ba3da847f6d985d802f5082bfae85e7c18ae26c907534f34ad598e46032638c3c005ebfd0d241c1f061dbec8038f4ad3ce3305c4e0756e66d2c7ebc392ebd09ecd1ff830cee61ab7862bbc3527694a6a4f2e1da05f8f705325778489996465654820fdb7a3c2da6b74cf576d0900a9da062437c8bbdb99e21e3a6350ea9b50eafd3642ddb737c8a2033b4f8ca0276d32eeec4d9fbcddb2feb2e560bf18e1a6639c189f2629902db243c134bfcbe628e4979f9c2eea334a7254d438149b663746bf08260e6178849622642455e2dacfdfa76751f9676c1735fc411d0d834d994d08022b16196535d5d46335c7720634687b5b1acd34acb0fc26e461498490074af7ba5db331ee63ae745666018574e23505ee3aea7dd988f5cefccc76ebc973b9e07b04271c637e21bff8f22a994d99bc77a448b9d3e21e21265cca89c91f768eeafa4cefbbd6f07d339ca10a865bbc2fd638ae26b418e8be23455be8b44b2cdf87afe20f3ad6fadb53bb7af81bd2c281af44e1fc0f81f1cc858a9a2acdbded8d60a7b0ee2782e1c8f5fd33439eaca040bcc487a3af32d98fc9f547e1a631c0cca1808b633bc86251091dff9ca35407fb29e852de66907378b9d7e327ad702a76bde21b1f08da875cd782e618523d16f12242c7e1ca776c937fc259cc04674665b1bdc6a030470bda60e4c1c199addd3117582e6c2ffe652e0c475b6420232963759f53222e0bf22594061fd195c8f850a5b7594b1fb76b3bc874e0794cfbbc20f9137de593dc8aba4e04d92f49ecf3554e1e749b917ad9edf9a56e7de3f9af8a963d47878f3fdf53cf40520c4ada6ee1a4aef0c83dc543ae8df87bca4042df8778bb6a3f2b74f8ceff1775eb1ee3e15952ef1b3761b4f015af69d6e09a6cd737771f305a13ef23e5ab6219fa22028160f69b555375986fb6d340c22f8c652d0207f22de997baf6cdb9a72fa69dd1525e909a3c47a3a493cbc5ba6c057d9c695a1d3f6a14a0aac879f96d69de3fe7e5f7c9ba2927af0644ccc6ce8664394776da8977bba692d2687a97de4d0802d1e5983470f2b82d4ecbe2f69ddffa6fd8e2464dbaf31ecf36b6322565e2fcd683cac8e6f9539da7329eb1213861dcfb7010188ff0251c6f06ff3847194f26e550851b4e131b78d971b1b6d5c48afefb151781e7174c8dadb6b61bbf807454a995e544ee1451c3becf2885477bc42e2042b5a9260784104c557caeb68e63ffaf2ec5064a34816db83f8514c40a1821c7c47b1de6e3ac873d02f620a4b62f13f9de4e14fbfed8888dcda342fc54a87591fc7fc3585f7c16fd3303254deb830360d1243058eb26ac8850361a484a7d6496ba9acd707343bc6fd5b4ad710bb83f368e1337f52fb53b372b85e31194316829c4b71340d76602397b1abff96a4833a166eaa5eb87faff79484b1f833e97906d068a90153a74ec35deec96e1cddcd071b71e07ad69f9be319c617e47e9667a76a392a91f9f6d4bc3bcb71e1f54476d723a516235ed5db8d99d9dc561de7398b9ba506b74ef9ac9fcd06a3864e80cb8b8e9c580926f25fb29ad69314c3c9ab47fe2ae74b7262adcec11562b97df6271bdfaf8cbc54c553d1d5bd8d1d667c600318895aaf85b9f7b62497eb7408f65a35c0acc173b849bd6523efb3f63aafec6760d2ed3ad4c0c3a5e2814196fdde0e076352d4f5a54252e80623b1f8f711709a07115b1d33321199da86d9452b7917cb9b560c94df62cf3a351a7fea16e36bd158a29df25a864fca58c3a0516cb9bd4517f6d46f4de9fe8bf4c5cbe46b4ee4d411c145ad0a9dc6e64ecf608d03f6400000000000000d695612008f847ae2e1906ab36d774975190cc16c360a0af12e67b00f3f34d75b7074b347818505030dcf74f81a0ee8d083c5b1fc31c45d2a64d6fa625a1d410006821c0410916dc615a7453f9825843eda5b442d81978cce40031603482c3da401bd39d77000000"
     }
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockhash 127
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockhash 127
 [rc=0]
-5b4305237af2e5c23b9e7fb5561c041bad8186c3a1fae13e2df575469321febb
+5b1f0138e9c8478fb4afa3a4d1e019c763cc344fedb8af575177be51835b376d
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblock 5b4305237af2e5c23b9e7fb5561c041bad8186c3a1fae13e2df575469321febb 2
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblock 5b1f0138e9c8478fb4afa3a4d1e019c763cc344fedb8af575177be51835b376d 2
 [rc=0]
-0f324051e12578cefb8ae62d209050bc881c61f3705f1ce9642c5daa7da9a162937dbcb0cb1dd2c5285817bc8b080bb21e593c8663686fc78ad75d126bd2b7fad0add26c8e1ab482ad21bfc22db963918a3dfec96df26e5f165b3fbaf210b54114550506451b3bfe710f3a8d4979b0128097ad99c2f9669aaf8911387c1b66d942558684a8077f0f934a446cb90450d9f711fdc1cde9f2bf20a7619e30cb2cfd00cf0aa92d0bf44798c4926276f3a5fb478e7df6a6e8acec9eb6f5c5e0864ef1623a440f10188b5ac3e9093eea240dcde467aec896d581804d86dc2e3197da6f18a5c090f1379b4689c6579dfa134c5e30d0391b7f37e14dcd0fb5bfe0907479b980e58c5f083f383866a480386742eb1b28eef82a38c8f3322e81e4381b6eda69decee64a16f6d60aec9ff30d5393b81f9c5e643a6efddd147e845133c13d418543c8c25f0504802833ac647b8b2b76c640bdf324771b3ae6b22ba2676b22466685e02d453c27c048563b586dfbccaef4a7c5900879dc1186831f87beaa346b6996a14d08022d6136a6450986dcd19b1da8fda3a18b4c7979d7dbea4b50e87ae83411cfdcc5055f1c38d2f415a35441d952e5073ebff3ac439749e7c30a4485e07728a4a9100f012206ed73246b1c414f7d545eefc59992988ac5120422755401eafc5911e3410cac0d3046302804f4714f26a408efc996ec431ebeba3fe8b7484b886d390b057f34eb9f3e393b2b9641b2bcff60d424d45724fcc880eeb38b0a2b971915c5a8dc306dde19d8a8c2fac60f0b697885c18babfd2ab096b2b13462d5acbca4eb66751cba42729dfa356a4aca14a71d14b9bd5d759d41518876db3f02ae7a703077f9089555e732da4f76d18b344e3cec5fc2131559a6b694036a125cc7a0876977ae153225dc8a70eaf43131690b4830ceebc6ee763d94b7b7f35ec28538b6c6de001d19de691b55cd7d83d929572c713ca84caf40feddb78c754a1186699971389b87410d3402c73faeb48f17cf1ed6d3f7ed1e22d9ad7b1359baef5dae5ea73590831798ee7ef36bec727e8ef874edffb2cc2761b1b7ad0aab87024c3b04ec2c222292f1fdca9e8aeb04ab455f798c361ce339b347400db157c4e58e99b83b19673c64f9b897f39632c55bd9884f92c274e77486025d4aaf814705025dd4ac146b83871add3e1fece5094aa509b518e6d058a5e869fcec30ca8da7da03e0fe384e1c1c3bea1c54ca86e8000d1e6b872e7d33aa808b46ba078f40ba33be9246c0840f178db320e24d0802985b261d1821c26ce16730ba8b0d0a0734021458246d1d0cceb735525a59cb0f19628958b36781f110f756466c5c8bb97feca818658bbdf4abf33f9c26278d8047590bfa6e3f90660c84b548f269950964a2dc7db7b5a321a50f16df6dad0d2304568c8e93cfa2b08c25d60d44e725e8efb8f1070263aedad1751f2ad3202ddc21f4f8b31c6b18982066272479851a67c7894cd9b05390b076678ab42698b613ddfc7e4fc17f82b8d495ae9e616529f99fffb552930c36d520498f15feaeaeb4745d8edce4d95070382d30904732fbfcc824ffa6b840298903943e74ef23266640591e3ca499423dd93968023e30a5cff17dedcb6654d6dd08943b95ff3a340826d775cb213089231560a8a9422b448d916ef95b09b1c2b6cc91028426752bccd066a843333c5ce23a2bebc298620b2ef34b7a8625beaca4c4da203eea6155aebf533a0f600c4e4317ff0dd9ab9f698177a1bc7c09042c2d69de37d75246777680344b6efde17a94d7af1f9e08a046d77dc3c81a0fa35fa52ad13b02055e023a84372ed6cfdc21bd5580a7595bfa97a9428fe5175acfa5edb34900ecc5c32acf54e456331ef32eb63cd53f002667297f1b42f103c485bebd193319bb2c9464f2cd2329ad198ce68722a277683c60cb1cbcbcc6d16f1c2d4a8571058c2092ce4b62671312e766ebfe1dac3693cf11ea29a16dc6cbb4174dd407a6190d6727c994f620933fb90684d8146be17397936ce34ad858b02b3f272c8f3b9439006821c1cdbe13ac8bcf8ebc62651f1bf7bd4aae5d611cf19500f6a54809998c8effafc57e000000"
+693cf530d219e9a120b087cfb6af5d0fed5f8d951e4d0bf583b2e3e61c7958f1721e175148249b9e85adb5001e7193d083164258379179ef02db4d7d32fcaff054a33e3bef073ac273120d06f815a75354e75b2b2655b0805d8f96c20ecfca7f9ccfdade4e29d54e4b689f8eef5d0e518dc7e92d11137f3537b96d9099737a85c2f0dff16e2ee1eacc5bb1c756e1decb28e93ab495f72370fcbaab4c57eb8492760f18b38f1812f80e30cfe82c47723147b6090de6e69dda0c5cdf50ff5226e6f6da4e4caa18fcad27e78eca41150cbbd165addb353278b005a07d0995809848bda615bf460a412d443b053daffba542fe019e91d02a25099ab0b8307d8c4382c3a4ce9cfe195675077f046a030e346538aa161c20fdacd008c9f7c624456e86f8b6ec537e07fabaebb257c1a824b46d9189fdb704d4c7da6d4585557eea8a0e740cca907a291edf47ed0d72d40e7f0923c60ab94253a5a5095a216d6fdbb7f7bce448337d1964a2a4edbd5a258f38b543b0507fdd3a7f054aa30481ca0d993d78feff4d0802cc221166cfd7fa8c2a1ae4acce42fdba2667808aec6d6f6b7f779aa0c222b54ee83128a5392e91e510efc34bb39cc0d620e5e09d63c9e7fa038b3b896374f06c9cee2b4ef4f581dbc5f4f4f6a9eb21394b79cec344c1cc9d978f6590540a8fc5f9dfa45b9ef30e6786c427c8a12795e7c5bd323bfa657a18df980ee8be5c9b116c0a0a981bf2ee8234b63b25506f5080f04871ff321f9b77214746376ee2d38aa6e018851ce3d5ad858ad8149345bb1ebbc301ad48b7f0295bc4d135e5c33aedd5d73fd0a975deea47a63720eeb1925c11d52340a98e42165fc489de1ac0af24c1f013f87fdeaf4ae0e321ab83caf18debc86bce3d6e023e42d9a4ba840c9990d06c1339556572495ecafb1d4ad2416e425c7ca464ce6560cba2b9724607e8de0fb9b68702dc3ec658dee9fac31b6b736470766953c0efd35e13c80066d6fd26ff598f95d2a25ba1db579a2b8c8c8724e2b9a485d496a74247bba67a4d4c0c36fcaf24fd949a1dc533a8c479c3c0cb725deb63101c7cdd2349cf8c22a9e08fe7577a3e66e1fa26532c0dba9ebc83931d7cb8b0f64801b231d927cfba8f4c84e99682ab3ead9a049dacfc9861c077b47c7c2e8719c7be20fad9fae0f73189b1cc70b88225cb5ee9847abc13a1c120d691d31222cbdf8f74c0426be019afe5ec4338348b2e3938eebc093272d34cd4cb4fe750eb02311f34c39d3c5f6430606927336a898ec63c5f994d08029d06ab8b88f51e92055bbae8b743924ab14cbfc173c1dfd785cd91976c3cb50b1dde1e53080cca49d58309a9558d4294d5ea1f23913b9b349d1b2c282ae19b4e575d7c3d99d806761ed6e719682532923702c28feb55d99dc1099bb266c56930c4b951f41451d7908136d1d99b545307125a9fdf11846548b9abb37644c2073ba6b494416284c283eca5df1b924a2fc3cd9b79f5891ff778b0ad90ef829d0ef631472d86ca0ae68d63c7b4928743d4b79cdd918d0444865bc1570fde9f277d948f37012165f4de2f4496c32b0c3be614fbc80b3e7e609a49f2ac06aaca2f0b4bdcf71e8b0936d218d88ee437dab9e86b5c4586f112b0d7e96932068a87376b42f40d4e6d28f5c3e7f80c2b40bd825935c44661ab25b1ee584c92b44298891d8d4ade985fc62cdeb343fa351a4db5bedc918b1af3b46e65bc5eba2595183ea8b790b18739a4055c12299772a1309245ef8873832fe8d2c614fd37909151289d3144238fb75f9c759cf89c7c7595375b1083e8a70ab783e767136ca28809ab862f72c6c5cc3b2060777b4902181489dfeadc6544800dc55d1bd1abb6250bfce4a0322e58d281b923b4a789bfa63d3c488e0395c3b1cf6e7084ebb1b883ee16ee1e6a027a48e06318c25b7437629f15b736932510b872fa0b0a47b1b2c88751b72d62dc61096a9ddc97f70c8c13180cede0b62f19741aa0e56a960e12e8d010493f2942d1de9689993d140baa318c4e9623ab5a11e1b3fd4bdc0af0592a006821c0d1514ad067c0c2fe8f765a044a22756d756fe4ae19d93ebeebbe800b160f89af42000000"
     }
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
 [rc=0]
-8b2cc15a1ae859d678c013ddab4fe7f3f6d1ab14",
-    "42f958f88440f69f0c57573f9e8497bb7660e9597b13c18ab40e3e88c33ae4d5",
-    "7323aefd1ffcf8dc980c76ec46e46720caf11e0effb5766bbaf5396a591df90e",
-    "340a76730c42b903dc19041ff0e33ebc7e32ee0f382f81a53979451b25d1a113",
-    "7517c44e8f64b80004c2a3e7d0a68dec6dd48abf87c242db283ab23015eaa943",
-    "37735b45fa085bdf69949caef64071fa0a47b28062dcd7c2aef3d3180116d46f",
-    "73dfad02a1d71f8e278707909b9a83f744392859bf55ff1d6d4da8c0c302b245",
-    "36ba88667a436d7d3174e166294e063e084f900056a3551c8124bc6676a32bf0",
-    "2550727175b28d0e36055fd2446fe04427a8968ba687def7186e9f6ae4d76732",
-    "2d60df02a4ff2ebc1accefc19e3fd7b26ca9e4c3c16a70e8c40cd6ad608d6099",
-    "098f306232979bfa45984ff7067803dd826b0807d95da90bbb5ada72193d4c4a",
-    "4fae1dc2c9c0e142a1bf9130ecd022f27632a1049a619226b53c091e8b6c15f5",
-    "298de4836a63f42335f4d204378f20c42639a7e6e0b38032f38e90b4f1c66cc1",
-    "75355be6d44fb1002f45ab9f1b38c81af318a2e15d2eda8eaccb0ae93e7154d8",
-    "28f0e3f4035f8924cc7fc8c23253de630d94d5d05e5aa1a7cdbf1eacaded1578",
-    "7a3c6dd295a969406d2698e93347b6779309e841d2f78db518e0ede1ffc0ebda",
-    "619a190f08b5fe12e6e738c323f7e23a4a135af650ff5a0a0608b8b4a216bcd7",
-    "59e410a9e40875d198b0cfb4c58c529076ead686ac328b0e9fa4bed10b574a0c",
-    "6008b5c9dde3f4b61df6119978b90cd6aea75907819d53a0abaf150037c1e3b5",
-    "2df1dd85307ed8d96939c181a05b5a82a581eb95fb2adbe1eefa083a4568e0f3",
-    "70a7c97bd7262a43ab1491fcf1b5746fb5d611599479ea5e626c797cecd9cbd6",
-    "1409489bfb9d0416291c7339f3c8bb363d3abaff34d541c44065868c43636aed",
-    "3a40911759d1fa2ff60b3e5147a2409b57181a8a72a44fe8ae06dbc081248852",
-    "32d619e627de4e10f9c857fad1fbcd5448a9b4fb2585f8632f05949ce5af3464",
-    "35bde476b7faddf9a81ed3cc23ddcbcde6e9c716f3f902c957621dcd6d62abdb",
-    "21c0c73d80292df5b0cca328e933db22745b7ee3f7ac6307bc8ee72caddb27d5",
-    "46d13ee79ce9f12169f4b9f0022b619ccd810ff6756378852caae093f5182baf",
-    "4ec860ddc7755b5882995424aeac52e7eed5a65e4379b5642c1c074cab400b39",
-    "0a07ecd0ed41e34ef1b7d8d75576c93035823bb7254c2c812ec116c3cddc4513",
-    "2e8d6ff35ca7e22e14d9d8872fd16e3884b6e5b681fc1b7c0605019a7f86cdda",
-    "563ba56dc5e9ad7a8d7bebaee877b8e1bf1c07d33b0a9409eabc13e033eeffc3",
-    "02cf61fcf194b58d30e44d26830a9acc75a3067e51571842a8d70d4bc73901f4",
-    "20282226510507b9f8890e82395ae8b2b08a2288b5ad1b0156a3fb803c4a0a7a",
-    "33b9a87f9ea5ad1a8c9766408ba5e4e207c16871af0b611a80766d785a660d9e",
-    "6d0672e10b48f76eb8ce4a55b79266dd09733cf38583699ad7def0b5b1471255",
-    "3db36b9e0d4c79f2cb44b4240a4db6ca0e29ebe77e1b49ece4f760931feee4cc",
-    "24f5540c8e69324350ba1af710e1ba119d742e996e447aedc5a0f076cc4581db",
-    "6d8a08d140a74aa64704499e9dc9f616a93243ec30c1546f9390c4032918f4ce",
-    "2774f19323887f4fbe02f03407302d9c8353901df0e6e64d87aea12c0a5ce3e0",
-    "45d0f95c85d4c843055b9d53212633c2d6154034e158e5991b8e13f2486df319",
-    "2a6155f9556f26ede88f2843b56ffc5a30b870bb79800c0a483a83dd55d2de60",
-    "24787007cc15dae159d64f7dbe1ceb53e5e1d19554cfbdf3940a30e0bfc5859c"
+2ad6d600dfd8f7cf52e22e60bd11b2ebd9195f27",
+    "0ddcebbaa06f0066e5a2908d8224c8586aaa51075815382a099ca060bf926e1d",
+    "5dd6738c4397094b9b761fd8f0f9e2664f2f445f6250b1461ec17febd7b81f78",
+    "5f3409d52d0f10df330b5fd4b717c32d0a5e6dc68c7e9d094b07d364b116bb46",
+    "11a5bfd6def44b783a47989cf92d2df43512d7b79368eb17088c7e07bc8329e8",
+    "7d8ffc67d156521a8aae996c206d04f0740a385ece37f397b9ba7c25f7e8dc9b",
+    "751133ef25ff032e86b836bb1a43cbcb3046b0582500028b9213213c3e749fd6",
+    "4bb92ddacc2091cced26a0ed97756803c670f98ad6f8ede65022a8870aecc394",
+    "10540a9fe685d21e108124c6eaf21db61640ec79a52b0f348e0e26bc13bc9ced",
+    "2c5465bc52882b9bfe9c0103cbab2252da9936aae470f188abec5b28e4f86896",
+    "30a44c8e8232cf02ea5514670bf4b0b41253b961b8a896f41086f2eed4708c85",
+    "649b9ed4aa9d210683bf117bed7f77ab83a1d8a5b1db13ad6fbd9e309293fcb1",
+    "33a9c784447949025a934fdd30ed98dea1febf9cb8a9c642724932e91275890b",
+    "69fbeed41097d30599b080e46cdceebcd699331267c3b421d05c9af5037298c6",
+    "5da2eb8b4dccf4b9894b1eef59ffb6a0f62504857bf1e428b10a06cb57c7abac",
+    "31001a8472fc59994616313293f987edacb64979f453d055771f63207101a6c1",
+    "3c8453fa9d82ba2f0579e9cf55e3ce2df0f84e9b59864494b982b7aafa1aceaa",
+    "6f228393ab16ade4070bd09f5823c6d143a4518bc4e99b426af498279f0c2b2b",
+    "2ffb0275eecb838ce317dff2a9369e2beea2efd412ff8da41f65601e1c2e81b3",
+    "0b41d111a9ce608756dc4e7a076880d539193a1970e8df51c6b0cd1859a648c2",
+    "20cea05839a28d28f8078a2b202d7e80b169d383e27aff3818f0c72e02b76b82",
+    "5bcb07bd170a44f57359a239b7bdf60c877fc353fa08c1c83a181a5325abd020",
+    "7380cb72e60f5007d41691d8da06a2e2ad0c27d0f04d0e08e1ec3b8e19f36d10",
+    "2b4dfe6dc58d6280dc2470b977db7251b3fa7d1b8d3d3ae63011a781b7181ca8",
+    "5fd6f37348392b2cb63b6a7125f9f8e2d183a4d6db7eeadc69a9c110e6c15ef9",
+    "73f93cb726491a5091fdaa6222636d98636e9a660ceb1d3cb6a1d2b822f339fc",
+    "038139251718f873d4df182602b84591a7e23b0f9880410976b3640d18e17960",
+    "43774d6511b3fa6bfa967f38367720a52b96fa6049a8bcbdc75b5e9f355e0fad",
+    "386aa5eeda30af6336ec9be5d93646a9a1aa71520ee47ebc93f9d6f1915ad062",
+    "663a7d5d2703b504e4e5fbdb25a9920d0049a78541243bc1369475e262b4bcae",
+    "0304fcd15bcb8da0fbc3d52cd4b82476af8cc448580e2e3f8d679a9f1810c92d",
+    "22aab0a04187ce4252ec8421eebc412144a0e3e457c05efe057e3071b6fa1851",
+    "408a55a9182e22f9ac08417d352ce1298fcb8532a6159eb6609a581a6a316a40",
+    "0c2a5975de5a97f2f9ab5d69f5d5e6cc8abdb5ee95b72b77c834efbc19da3d56",
+    "3d016db305e1d2289eeb76d5684a69eda65d2abd01298112442c522e0a0f244d",
+    "5d0c51803cfb9c6248dd179ff298edc06fe5c31fd5151514fb39bdf8f67df01b",
+    "5a88903b151182498165f46d2513e8b3ed90a101c9d0b204e3977939dc3faa60",
+    "7d8430cbdce46519da1b0451c8d70788e7bd342093c903e789b609db3970de9c",
+    "4b7795a82af110a6d9638ddf88513fdc5ebb2ae4adfa41887335183f28b05b53",
+    "416829c5c0c47ce466abab67b878bafe49ccd4f38edc9f7404b440330be78ac0",
+    "52ceb05cefeed6d9e3b0fd2216344ee416fa1d8b4670ffd900c2df6427f8ab16",
+    "0569c99b9034265bee891acadccde8d85dfc3c447563c7f47feb9c81a697b12f"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
 [rc=0]
-cbf9de1013a55ef181b3a77fbdd1f2492fe33017",
-    "56ee8355f9b7b62a49ed3bf646cb049b0332dd9cc0d8eeb9a582b257bee3160a",
-    "0466cd490a1ff04ad208f541d9605a11017176fdd07488b33bf4ede0d49baca0",
-    "42afd07452507bda03027be64c919a087b107a3aca885582360db8d609869488",
-    "17c75c2a4fd33b02c9d46c6258435896cdd0a36b7c9c2a2a4889d554ab860884",
-    "500a49910fd57e6b7580d6bbf3ddc9458f190d1295aab9361874962f5a673758",
-    "50ee660d0fefee5793207bac336a153c24e695137127e7cc614726ed9db30568",
-    "4070c8bc304cea7415bbdbd9512078cc11dd945dc2de38b2c838a055ce5d6293",
-    "67ce0fc2b9609f5ce543ef829cb053d707493af0ec1beef44a1e322136aca92d",
-    "13357abc07622abd4bcd0f050d05eb9d199b5081b74039751e6c1c8d49a96817",
-    "0c08bd38bcb0a5bf52f5472685167198be1e85b954107623b9ee5ee8cc186aab",
-    "5e20182745695402a261420fe07337e10922da6d9222ef10862fff6ed3427518",
-    "732e57cdd2596e586e01fe4f9c49c78582257d0db7f75e8aeb7affd17957a7ab",
-    "56eed1c6f1c99773527e56bf6eb0c92bab32a0fcf2486205926e4f6a21156535",
-    "2c48c75257ba526b443b944bf4748b8c3a5cbeb4ca9dc31f15bf3f587aec3802",
-    "15df9bbf4fd2e0ae9845f6e27e7b6599896b1bfa6aa6e2fdb54e93fd1326f9fb",
-    "05f192cc38ae94487753eeceb047e847183a80bd3da3005ab1b3af9eb8405784",
-    "43698ff0d53b29a21d971ff46c38e165b63fd6979e5d6d279f9bc0764a01bbb4",
-    "2c6f52fb8e00728d0ca16bbc45ad37d378815a56db09f0fd32efc5270827fbb9",
-    "59fa1403377469cc0d2f17e186b758b6073e80ca89f7e347ca95fb5879fd61a0",
-    "0c6b0b8d5214b3e17a8c1eaedc91d107dafe359446df2e8827a3c247e621fb9b",
-    "1359346db1fdeaee356ac09eeab6476dbb56d43e130147e4b875b452ba892afd",
-    "4869fd682b3d9a0aa51d2f78f969ea6f6d57b78e24c39a8097869c931f4140e8",
-    "0824f185258d4d4b23e32363a08be917326ed570a9559dae5e90d3fdd112d309",
-    "7de1a51b2c691f8ad1c553fd571eafad5de7c173289da8f7f69f5f7a5ded0d43",
-    "0b1a63afe9fcd5c150d290c5feae2cf10dfeac3dfaa09d6518e03cee7f616223",
-    "1851023d2b61ffc8cfee35ee8ba9762474a0f9e36352c20381f9a0bf5b927648",
-    "11c631ce8ade41080a0ef75f1758d112baf682e401d4947de89e49d61af10fe4",
-    "37a1d1a5c775464f151e54bbc2572ca6e7e89145ed6ae2d459f87d589450e33b",
-    "49fa991f1cb3712b7ff661c406f6ddf018909a676ee5738a5dc87e24f851cd6e",
-    "18bda803ebe0f2073789a49db9e90d2b2db7b8c6d8cf7bbae15ebd0bd27ce86d",
-    "3c0a67832a18e1b699090b7fa09f87a00b26536dd3939cf01faa112a9ddb1250",
-    "31913b6deb9b85663091199788f1d3f04c801ce042f8b2684bfd3a007649ab85",
-    "2bd5b3c3fe117fbe61ad38c1f747fce92b87aa1affcc9ccc43fe5243ae173b9b",
-    "674ea6117514af2149c7dbdfe288507a158e5ac68a978260a992a17a7b0b4320",
-    "61810f1babb0af8b4445129378885881443d188fae4d36dd98183d53e419e3d8",
-    "0746cdb0bc4dee9996cbcb09ffd2621dfb3e90ecb894eaa593c170a0dbb72e3e",
-    "07536c3a854b35516e08d475b4c8063b469d7c6adadc01307588ff87c4737e52",
-    "13ea4393ff01aa7869f9b970345345ed00ac40d645fb3dd9a3f3c388a5e2683f",
-    "351ca473d8ffc85c1aea3ad74f72ab490dd1fe0edbe9f30d48cbf5f3b5727b63",
-    "728ddffd00c612c11006d6f5473eb1830531181892a7e928300d55b9d696825f",
-    "670068f252405b07fa5f60dd8b17053c8c5b2cddc36a07e4592d3ab7f294dd2c"
+312c2fb7500c8ec6bed3ee18069702d561dc5dbb",
+    "76c680749e8c1f16dacc52776a581574a85b7d31cd3cd0026b17a8e24210ac76",
+    "4b31c94a73c18db5867f6475b351a3e5496f405388b7b1185e432d84f09f7240",
+    "233d6948e5b8c6e4e1ea96c5212cb0f4da5303d3f042d33cad9e81836e326433",
+    "2aecc834558d82a91e5370f146e85fd6ec1afd7509328bce54415b67638e238b",
+    "6d2b9511cfe74c7a66aeca99a0e071b8b42e015039697631177c6920481c5cf5",
+    "3b8bec17ce68f6a0a9efe20c7bf319a0e65701557db9bbbc4d6a75e72d95ac55",
+    "25b98489a5632ea7466638b191aa8e2eb6387a72dee75bdfbd60bbf84ceeff9f",
+    "556d4b88905cf2b9ee7577287c8f888a2c092ffb403158893333c66bf2b13eb4",
+    "1c2f772a1729a1c2942f0eea71369255d3d8bbecca9a1dcacff52801c8a48760",
+    "39068ad89880478ca28e0ee37a9e3c258e45b5980a24da7166ae6e31789a7739",
+    "7f31f78011f5aa7d736ecf246b0eeecd89a5573236998b31595f3a246695c78d",
+    "4e75b151a3ebac68857df5368b2298cc616c46bc9252390c9aa2a12a07792508",
+    "2846bdb9b8a66a5d2f19afe84a8757d3fa14631add4f0aabb24c0fb10e921ce4",
+    "376ed9d2836ab7e63dd3e1d7c22ac8dfe9cc20ef1c9d31036bb0523724907157",
+    "744cd74b909a716549d1f816530cfe8c165ac482491b3b08d1b7461a93805eb8",
+    "41436f5e84e2c97a4a8bab7562e95ad9cdbf8089a6488b9ec5a266822515631e",
+    "0d709a7ab17ff976f48aad79691f08c85cfc17394c68abc1256af2e8b36fe92e",
+    "433cd44238230cd61de1cdc51a61e695d441c5833d0bfbfd5afab80702144908",
+    "1b109970a18b57a08c4c22fb0e902b834e49762074d743cba200d3732ae10998",
+    "1510bacd2faae37a282d2f0e760d948936ff687c104644389bed0881cbcf0a5c",
+    "600e3ec52dd1556e109df73b0eb251603739c7db5949d6e2597492b47bd117af",
+    "2261e2b0ff51526a58029a49c896c22d48be92f18509abe51101edd411b2ea27",
+    "710db29291875454d40b97b78cbc968660687a5b9940f67991b14cd1e6f33bd4",
+    "1aba5fedd80cd96deeb17b4d52db75ac726f1e00d3365a93c6674da099420ad2",
+    "792cce61935f36d813bcc6ecdd80fc11bcf4bdc6b641f87e754aa97518655167",
+    "770775bfad937662cda4052f0ca77fde80c581b0cd3d8d56e00d36adff258cc4",
+    "6b84256a056689a8a6c43ac5b96d296eb4df8d5f5a201c686746f219235f6def",
+    "0aa0f05ebf817d3f3841cfd694e40975d04755dc07fde3bc1ce94a1cb39430f8",
+    "4977315b0e6f474f4b0e79a0bb8f4658b02004619fcb1cbacddb1a8cbd8ec1fe",
+    "23c27ea7f656ad5e461cf47df3ebff39a843779e1161d155037e9c48ce8ec4e0",
+    "3d0460e5238338454aa1e9aca899d5bb60181a19c969d5eceddc44315051c50e",
+    "01142b310913303e0d5c75edba3bfe4aeff690363483c6034528675e21e25c27",
+    "02d1f0b619f8667d3690f5ecf1f285f25d2c2decf0ac464207b9988b7d4b8965",
+    "3ae9573c6b304bba3c9a7dfe818c6ef0c6726aae72f9ae0cbb30456182cf6c59",
+    "5f578e74dc66e77cc5842ff9c458cac8855a351a0ab4f3559cb9540d3f6ccbcf",
+    "4c6336f0b4d1e03a18211b13ee5fb8825f20a7e501be3b6c7481da9e0695eab0",
+    "679b6637676c539fcbb28d0a805efb843141058a2a6d6f87502646cb90e1e875",
+    "58b5270f0398193bb3057c8ea144b01c4ccd298c71b62672d289de7453eccb10",
+    "15adebe078ff02ce626efd82860bf60e3e363d9e0eb3171261e0daa1d573940b",
+    "3c3742bb679f4c1b08ecc403d58429255bebf452f3a8be0cbb328cfe5585cdb3",
+    "125a02e7a6cd4a8af0d25982c5f0896c8d0f9560224acce6c4df371af6d44caa"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
 [rc=0]
-4b876d966255011aac09f69f634bd68695518d0c",
-    "0ce6a7f56663dad6eea3ecee9f5ab996834d0605a04a878fa10f7d620500eaa2",
-    "56c67dada6b76fd976b0459d72389fd2b90c2b1164e16271c0d4d225413a3d99",
-    "4cc2ea63d52c13be429e154faae7d235e57e589c79421571e535c50cf6682321",
-    "7d0c427037d146d89905385db719c6f93caf4f7b78a6df1172f4e4269904d462",
-    "594a4376436edab589f95f47eaf4fc12aeab42165edadf850de7ccb7f0c402b3",
-    "30ae01f6b671dcec5ca5291d79b954c533319d381d52e90536c05ea7da6e5df1",
-    "6d6257755e937815effee0a872a1cfa68ae8a4aef193eb6e6ead9fadc811341a",
-    "62078fc74671e535b25be0484f01468a92fa14549ea4f8e1e9ca6f4aeb110a5d",
-    "66b0e0d2a871847cd934cc76f38bc7a1aacea3d2b2861e9e2b1dc99458d89432",
-    "5f87fc36a926c4423cf328ed5b645f440823ecadb142ccf1052388025725ac03",
-    "1dab106c5a96ea44d6235bf6a717e6caee400bf7064a001aedb06ec3319f8740",
-    "465357bf503acb5e1021a4f1049421525fcf6d92ee72fc3e78d2115a12816958",
-    "3074bac9f70777ccf787e137845fa6a0cde3caecfa03164801319171d831e687",
-    "04f1236cbc54e911f0fc0314ff4a6e010eb7647f4bc10a07123f4515bb04075b",
-    "4ae0030362beb63b7d23bf1694aacf6146eaa0cd66fb7ae0f270be3486828c05",
-    "0a2a5ae0fbf475b47519a670b4cb1c62d7d1cdcb7cd4dfaf107bdf91ca028278",
-    "7695023886db4bbfb4665386dad96fda62c830e1e7a89e376cb5854abfb2b126",
-    "3fe3620403f7f44495a8ce99709fc86d1458c91a70b577f621fc55e469db1bf0",
-    "6f65aa44e8420983b4d001cb09fd98e60526150e459e41a81837668f3f91909a",
-    "6b090f0a1ddc142ff00b490d1b25685ca4c2290e210d3887e7c74ae6fbd93a80",
-    "0ffc81d7375569487f1b8c17d01dd1824d6f4423a9b99d03d6f9002af03e8cc3",
-    "5083dd7eb43acbf535bc5ff9d80355f8cc67af05a3e414d9db4843e7bc583933",
-    "132be150d0dbb7568ab638b8f622cc15aee105505676e267d29cdc07c81ed1cb",
-    "3979135cf079ebfa3c37c492019af81a189634e48c1b7aeaf9991baa48f450e1",
-    "2e3029f5f90321a5a84457225c9220f9820a7c9c0cc57d967902f4c80a63760e",
-    "5c4dae6966764c3644177455f7dd2acd67bb96ec41ae605b689a6a132cc7aa31",
-    "0c85b6f1bf463ffa27831306282cdece8937ac08ef56ebaf835b59989c7e9f1a",
-    "0e4609f5fce1025ada25a74d5db6f311a97411a69d59540a87f8d7f4b923ba88",
-    "5df6c6058adbbcf58fc99ada5b6c964ea22fa274afdaecffa41622271dbfa77d",
-    "7d86ff4cb68765546a1f19d55689713bc288bd6f21b292992bfc64e327cdbc83",
-    "7b4976042e4a536a31d2686a03255ae7c8387d3752fafa246fde2c4c0c498e6e",
-    "0af654dad85fbd600e9a85681a1b7792fff5c10d22d0b72115873e8b169830cf",
-    "790763b7a5c6bd9fe45ea4ae40c3497ed10a22864108d90cc2f3ac645ceff90c",
-    "3f052bcce659de34e90c457af6168fb5c97fea348031cd89e8b6fdb7c4915248",
-    "74b141dd1ddaf6d4bfb7c40222eb00bf3ad83496ff134148fa4a4a6359752378",
-    "4f07b51a860a954887d64e388591e49ab85194b82e88e84fd9baa47f841d7115",
-    "7ae3c30a54acb9fdc297f3fe23aa349c2a3295d420d3d426b385c9a788beb01e",
-    "7b239ec87b365f931dc3caca0689b588ed1ba8bacd0c3bd3e0479cbba36870ef",
-    "736b96244c13c1dbd9a45a71be4ca70a02f477f1b34bbdde727a204f5cceed1e",
-    "70340bbb97d825bcea1fca879d17b732a8d73cce5b0d061a5bfdcd9f89c61c4e",
-    "51c732330977d6ec4d78f5bf15bcf6227d7579a69a7e5809fba014ba6b87de8a"
+f873f3f0a453d5389f352ecd922cc3b2f8d08a7c",
+    "718420e1153d14cae660a6e53a7cce3a1fa80951d7ebbab0e17d2193868aa5e5",
+    "7570d3ea7d522aee640c7cff9c4c597f1e8b7ae4b2fc7136bc6096c4673e78e4",
+    "3c868ee27167dd863064bd9a6a9d48a3a963b79d60589e758492d7e25a205f77",
+    "36dc055b4d0dd62bf1af6f8525ab59acbd4dc1392aa224a5087ec625fee6d056",
+    "51f55f80c1eebcb49a1a8d8f816dbf65c1b12041379ee83db4ccd3600fc8661a",
+    "064c41222f7e08a9c0892210350fa237cb37816cdcf3951fc5d1bac897a25c35",
+    "4de708fa981f2f55a6ef047866883ef02fb0a0ba06e7cfc06bd695ba7fccbe21",
+    "7d9610784a303d14857b805ee07bf45940b1aa16d3926f143a3a499b284bb675",
+    "3c8cc2cf872988b259ba184b3c5dd00710c0af2720e4168504ea5d8d8d6880da",
+    "7def54412086ee5c9dc31a6f0aa2061154381cd75c528b630c60ce9703a18915",
+    "7fd391785d7368e71b3c4457aa0a082fa2ae9b70ef60f853bb05855f982c565e",
+    "64fb6c468cb059a2df324fb122f53a901c9f47dd8687d6f973979dad7349d94b",
+    "2db833d85ef77912b6d6f9d9d19aa7bf8c3ff7eee813699ddc679cee28baa412",
+    "3c6b8e0388d2da97b04a768d1d79d6791d24d2094600a72a046a419537f963ae",
+    "60965a26155289ad7c85cba9bac043e29501bd67c46165dd60cb1fe3dcd57ac1",
+    "75309627c67576672db2bb5a272ad575b963fba93599f69fd99e67ccc27aae91",
+    "38a4aff1473a46edbf50225cd07e41e5f11b02c4f89fdf60fc7a799f597339ce",
+    "0801835c0ecf3735d0fe2f2ebed5489c4e161d9c5e009a29ac31e8cc6f5e1615",
+    "75ad3c377ddcc3ff8aed382c061492adb77ec5e9f7c3772d26e5c0196fe4495e",
+    "3d850d634b0bcbe100e2582f3ced7c393d48081c773f508fdb3d09f76ae4712b",
+    "597cb5c4fecfa2cbf4f185d1c912b0e344209ce8a1bb973c8a5c37f5d2c6de76",
+    "3b77e6b5c6a3084388686f04a9ca5851b0c6538789c367f449988650fc518362",
+    "5548c2f7af80ea18836f209cbba78deaa795551e55ae2b3d019b99a5963bdd59",
+    "3e1e1f9a5b888ed126a4aa914fdd62e3abfab79793035c7666cdabaac67c2fe9",
+    "204418a1f370906ac37badacc35f8e804bc0ed71ee2c1c90f1afc33c267e8782",
+    "51d7a14d4462a156acf070b7f518f826fa28e98da8f4497a73052155b63293ed",
+    "3f90510fbeb70df8466a954396cd704eba2bb7bd083448a66446d03eadda9908",
+    "22f03461461667e0e771223057360f7daee7e9cac398600d22a594647230026f",
+    "09fd9e46f3d62dd793e208e7c0ca35719ebe2ecf9a7504ee820f3ab14e4482be",
+    "516c3807c75f69a11c86353685d73faac98faf12219648e951e458925128d6bd",
+    "5d908a728d73f0321762954cfc488d915bce03007d2cbc45b6a3fc7407f0b7ff",
+    "04970eefa47343acca7df33d873fcb06e24bda49172a5f14d5af39b3279e127b",
+    "61bf93ddc1e2ccd37580ed1dcac59265a339be9a8520fb25dcf38bcb80284295",
+    "5483aa6a6e21f089be86a016f80e5a6f71d508e566bc841d7d4aee91ad89bb30",
+    "03b8a792f8b8789251630054d352724d427a92b890a65036bca2864afa2d76bd",
+    "7b003d541dc51103f528bdf3479f138af4d4fe73d9d631d0594fd72cc85f8fc9",
+    "104c9024cf3e073c8686c2782589ce93ff107bc646a317ee9468d20866bd0d95",
+    "41f7af588f0cf3ebf258159c7df10c36ca8b39c38c9ccb63fc1160a6ff612cec",
+    "0fe1f9fd5f7bf2db0fc89c96824d9e24eb91fb19de494f6b05fc2fb915e9dcf7",
+    "418b6dfdf590cdf89a12c13faa2086de4fda9172fbdb5679e8edd9c750c58f54",
+    "5366f7dc1e2794a5186d1e3c1ceb3e0e3e086658211cd92f2b4cf851f0e9f658"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 -rpcwallet=scenario -generate 250
 [rc=0]
-31d26fde3a5d0d27c9e0aa0108c81b06a407ab74",
-    "2e7213240ef36290bf0d94cba9ba867ea3d24de15d158fa1ca058e6cabf48c1e",
-    "674a3671c4c20eff09d17101b60536ae4e73af44d85913f31b90791d87bc0cd7",
-    "73582423046497b66fa9f1cd260b32e3b536367dca7b1ac0284ad3fc26b6ee30",
-    "3978eefca52beff8c718be8171bb926e8c125dae2bd7f1c82fe049a850b6e4d6",
-    "13c8748c645fd648a617647bf70b6bac486f19a1cf0e0ee2625bceac70d1f8d8",
-    "215a547f6a6b800e5347892ef0e2d64013baf27c9a428c01307d2d6014d16f44",
-    "69efd141df644b85959020614b8eebb19108d0b0e8a62bfef1d911443c59fa25",
-    "1dc96ff4ff4305081aa7425e6433b903830b6692203850fcbb3c0ce235e05fb8",
-    "7076bfbd4d5d1447d6d623d271daf3877f3b31ddffac5aa9b88ce6f49245cbfc",
-    "49420b829b12c5c5d1fc4d93323e77a2e52c68ae12ee13730ddfe75702badb09",
-    "05af0e40ae04853f60b3e41e81b515457abf6a6c73a59b4f39d53042d5c61f6e",
-    "02ac061b9cb32f28946fdb320e1b4a710ce446d20db5996a72a094e37d555dab",
-    "54df32fd31d74d24aec51ed028a400ffbe8ad23c48145f58dfed52eb49deea1e",
-    "6bad057654494c134da27fb5c50192614f4650f39829cce5068d1a1db459ca4e",
-    "67c18e65653d8db9400767631b131fd018d7672128bce730a1acacd1bb48cae2",
-    "0b03f18d2eea866759a0c8f305095c5fcbbd58b4c2333f314c755f82468a5ba3",
-    "5664b915b33343994618996d99da7da6335ba90c4f0952f2c27bbeec8980e7e0",
-    "25e4f921005b735c0a030ef28ab6b0c24b00d2247ee4e0ba9154950ace1e97d5",
-    "0c25df0f0b6bed13e87f8ff840f1915710a87267def12eae68fe00181b8be3b7",
-    "66f06c35f51382f3163d29f683620fc0ffedc8d832aa9f2a127bc4422831df90",
-    "388697249e57bda4cc563cd8481deaea1d559664ff64ad00bfb091ef8d9aa60a",
-    "5d64d8259cd143f79e0ace3f2dd0c2536cf1e780964afc0a476972c6dd6d09ae",
-    "117d48e7c09b3903e0f4a903cf8a33c2fea58f8f292285983a464653800dd1d8",
-    "00d3c24af89630929de64a490b458c2148ed9adc832b166c5e8925b0ea4c2b26",
-    "0b6e5d9d831856906855e13b197e52560e0c2cc59ec15c0628bcbbdbfb59a122",
-    "5f8a7ac29596505f8badbf2eb9219a612fdeb51d47ec532169cc74106f3ec888",
-    "1bc7cfb6b8f2493f2bd8b409869f84879a19b2dd7e43ed52ca96a860ac1477bb",
-    "7abf6d04202bd5675298ab0bc43199a076e559467f96f6ba25d67f539258625e",
-    "703bf1641abeab0366e58458f88b3106634f799ec0f1a00cdc0f06ecd7b73bff",
-    "64a05669616cd62479f50542a9c54630af223e77b6d6d8cfd5db1c20dd0e1625",
-    "04d5618f2f71be07f37f48d3489ef2b49c74ed0b155f279020ce6c33ed5117f0",
-    "27e28c7841d6a88b51f387e4a67d1dc27222d83538ce5c640c38e091595873db",
-    "3d7c6fb8fa8840dd3bd106c0a79756afa0262c6dcf0b1abfc29e751d74fa0370",
-    "01c8f89c1cab5b70abecdc3b60604a887fe2d72ff8eee82549adf50d95c8fe70",
-    "7a29aff6c2c82aceacd2d7f5bef4f28ad31165d2d87b139cbe455b128481b3ba",
-    "063e01bee7e430e78e05212e58a37e3c2f8cf984d0853ca698fee014e58cc2d8",
-    "5628295b503d62decd2a88dbab9f574fe21f444d84ce9bb5c0884e7e0cf53c19",
-    "1187f8bdc9a686d5c25869c1341e39bddf3721c1c0953289a242ae8dbaec5a2e",
-    "2d805265b705fd19afc1f78ae3433dbeeef1560dabecc3f6f0648d645d3d2d3d",
-    "3bca6f4e45df471376f9a7792f8bd829481d112b492556dcff4439d7f8606bd1",
-    "45309011b5f49562d748c530e734e6c49f0c9826d7377ce643b1ba41d9fc1b82"
+ba79bcdf7bb85a1adccf10e8b48feaf869d9f018",
+    "1dc82454a323746a5867bdde9d88f4d5a5389046834046ae7721032f0952ebb4",
+    "0fe6168789dc1862bbae1908c4be796230f176316f9feb146f8b042659a37fe0",
+    "066689ced25bfac4dd77b82a9a159bbae4e57bc5a2ac7dc9ea3a569a3121a7b5",
+    "07ff386d2bf129f167732d2b22b8bbe41ab4076ab39b46e2172c2f71c250a1ec",
+    "022ed87c87e89e5cb51477eaae97531b107efe73a9de50dccf9e4f0c3c50c412",
+    "6490a52878ab4b41aa28b188265396a6ba0ef5c4a9cdeaf0540cd359d74d5402",
+    "2c075e8f0317e5ba1e6bb664e52479d339c130c2af750e3a7fd36d76b54d6930",
+    "4e85deef19848de302766f395f3f7bcb532b81dee090c2a675e5918d6a2f591d",
+    "77b38d945565faa07f147629cf11d014ae950a80d25ee332882ea78d2384790f",
+    "17cf341e95312b6c837413fa5d4e276e9f008a5c2db749330162d2f29a0b6664",
+    "3b02be21b97d1801b5949d823b4bdef97285ac97727daf3b507b1300ff170ec9",
+    "011760b615cf5fa2abbd937c128e72883365734f3f2a6ddcd63c2def48a80807",
+    "75e2df7b37f61906340b5c3c544e6252816d60425c554ec7cdc7caf4f9e7a06b",
+    "2a9b6d8fafde66a199457d8db965d514cea9fb939bcf8114a510709b0aa26e5f",
+    "5c08290deb14307397016fac961eb49f0738edfdd9b6545af36d1bb51bb87e15",
+    "0a8e4588033ccaac4e8f7e8a6ce7affb29da4711f68cfca657401958c5869a99",
+    "124f6ab57fc394dd74ae8d90f29954513677fc0648f81ece4f49d4558358a639",
+    "4ded932df4298e52fbd69296130d5d62005b649c25a0f51263dee11a5f04a784",
+    "59c767504c68e3dc8f376040f82f597b62eadcb25818f91e814848df745fccc9",
+    "3c3cf53e06c97ef98da811641153fa080051bc024e2e42427e50cd2d320fcd61",
+    "56aa9874023ac1658e7c6302fb5a02c6f60b5bd37dcfd6003ccc5b531bf76917",
+    "34b3bc0fe50e544ac50660852b90a7318df8d97246bd0fb8ba9d9cb41f6b105a",
+    "540512279c52549838e6fc129dd013895b544e711c1c24901f796d916ecc00a8",
+    "3a67914777a5fb5726825d3a69a1a56c1d1fbfbf9534900b3cd88ab06ae505f3",
+    "01bd5a463e2d736d146183339736931f48f77a310bc75efbee57906c83f1f89c",
+    "23542752994f20655c905f1e64acae496108f5a9a06bde89dbdb5baf58f83ff6",
+    "065146eb7b64025e3b6f211ee57d35a939f171fc22a3dc9d4e826e39a713f6dc",
+    "097546f90b86f071bb346e442dee838014706709179220f21e07612806793cb3",
+    "747de3e54670716401e1607162cf507606e2ed94e9c5405ae05dca083786db2b",
+    "24c8d75b72e67ac0b43873cf678bc57102216258562f5c9dd0d6e42c52c237e1",
+    "689ed07e18fdc25ae93e3f4b0859ef16ad0759af2faf76423bb0ceb70abddcf6",
+    "0c26d8dd4bd3bc8b4b16620a19884157c955ff529dc7f351ea6183de16ef5f5a",
+    "398ce46ddf5342f4f8c792976080413525e32706e6a9bb09b94530e63bc70807",
+    "787fdcf316ac45b1289fb4fdf7c7ecfbd1b276e09f9cd9f9ed3e070cca539809",
+    "0f5d2b279154803c349aa7706fc9af9a6679b6b63a6341c9e5370463e7eff8de",
+    "11d6f17c9d4ce5ac30e7dc1e684cbee0b8ea53db1b95055ee5e8796a090170bd",
+    "3fceda25ee921492c02cb71eaa7459ee22ee0f3cef5d9810a3ec216a0d833b4b",
+    "4f0fd4cf707cc8d831b712128acf4c1348d0b5baff4e451629d024e960351562",
+    "7b60eaf587908d9d7057b4bbaa8a9615a3369eb7c05db0f63afcff3677b4a809",
+    "393b2c131ed874543a37051b156d8e22a7a217621ef9729b4ba5db96ba6ed4e3",
+    "411fd2e05ae1446405202538df414963c0b187595d3e61ec036388db4daa5e52"
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockcount
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockcount
 [rc=0]
 1133
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice sync
 [rc=0]
 Synced to block 1133.
 Balance: 63 spendable
 Privacy level: very weak (0 private records in the last 144 blocks).
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 pruneblockchain 833
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 pruneblockchain 833
 [rc=0]
 720
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockchaininfo
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockchaininfo
 [rc=0]
 {
   "chain": "regtest",
   "blocks": 1133,
   "headers": 1133,
-  "bestblockhash": "45309011b5f49562d748c530e734e6c49f0c9826d7377ce643b1ba41d9fc1b82",
+  "bestblockhash": "411fd2e05ae1446405202538df414963c0b187595d3e61ec036388db4daa5e52",
   "bits": "207fffff",
   "target": "7fffff0000000000000000000000000000000000000000000000000000000000",
   "difficulty": 4.656542373906925e-10,
-  "time": 1797939811,
-  "mediantime": 1797939810,
+  "time": 1797941599,
+  "mediantime": 1797941598,
   "verificationprogress": 1,
   "initialblockdownload": false,
   "chainwork": "00000000000000000000000000000000000000000000000000000000000008dc",
@@ -539,22 +539,22 @@ $ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rp
   ]
 }
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 getblockhash 120
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 getblockhash 120
 [rc=0]
-24a5f3b03cfe7ac271efbc051285f8d4bf12ee6092f42999771b3ad80be51a07
+4f9518762453c9226f9ae760a84fa2d4747482b08fc2f62cbfe3650cb0326578
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice sync
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice sync
 [rc=0]
 Synced to block 1133.
 Balance: 63 spendable
 Privacy level: very weak (0 private records in the last 144 blocks).
 
-$ target/release/pbit --home <scratchpad>/ph3/t23/t23-pruned/home-alice balance
+$ target/release/pbit --home <scratchpad>/ph3/t23b/t23-pruned/home-alice balance
 [rc=0]
 Balance: 63 spendable
 Privacy level: very weak (0 private records in the last 144 blocks).
 
-$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23/t23-pruned/regtest-node -rpcport=18556 stop
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/t23b/t23-pruned/regtest-node -rpcport=18556 stop
 [rc=0]
 Bitcoin Core stopping
 

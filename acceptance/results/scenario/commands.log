@@ -1,0 +1,821 @@
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 createwallet scenario
+[rc=0]
+{
+  "name": "scenario"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 110
+[rc=0]
+704c8db45f1cb1aacbdb53b3806c041b30befd9a",
+    "1785160f551181c65643ee93f33bea0668afaddf3bc07b24c88188df54f69aef",
+    "49815f22f28e1ec62698f156b3b3d4843c7d6ab134a32c8aa9ac752c69092566",
+    "460b2bb49760f01c8d5a6e87c9eacfb474882d3e0818a165d2f307631d154066",
+    "78ae4f291239a9762c42a5e6f5772a5f82a82292c32cdd0f95f8b9b16718af31",
+    "416157e7806785678fe955a3ad0d28d0f5b628c475f0bd43914a24843abebe22",
+    "3f193bc070dd626fed59afca59c0999de7c26fce8ecb2bf989c355bdd47023fd",
+    "4e058366f3b57d51fd7d013a7f4e03392e2069e3016dcbadea286d01c3ff633f",
+    "6d13cbdae76855f610b64d91101c5e68f3fb9a1c0d18578be028fc2f68b5540f",
+    "431a9115452f6d8538ab31e59731d08c549376259990a53ed21cd97745567b3a",
+    "3e0afa84402716512d0bb1d0da8271e5423845cbbf03d31abac59025b608ea1b",
+    "232117b050ff2f1138c8ffdf896d53cba4725ae7f9a3b17792af7e48f22a9448",
+    "7967a7b538b58c20f65d4d3ab986bf1f8009ff1617f203ae59a2cdbf1b0c535b",
+    "2d9a704689b772ed6d8ec3a067863b2f1eba37016e16d73c0788ffaf62567053",
+    "5d469cb28cb2cae623b83249261e78daaaa6d67b9b63cfb575a25285d1710f95",
+    "012a5c55166fe6c8e0f2782f7536bfa2228e1906fe8a35a667a710c18eb52529",
+    "39935363c15d2431591b2e8dc5a43a227f8b9519565a645370d3869c83877c2d",
+    "2ea140193c6152d4ea5dfc9569bb7ed9b39ed10e1cd849b13ef0be7a47835d01",
+    "35a72c3875494f31f41dc3bd617463e7aee29d492174c90ca2527e914259be6d",
+    "35a11432e22646e5973799f61782bb676807e52e4d0b029675d8c548acfbfb0c",
+    "4248c6341032a5d694e617303257ef4c55b0ab3d3177c94a82a11a453d6c619e",
+    "4087195de8a4b3cd272a3be2fc53b84aeae667a602e80b600280f9304ebd867c",
+    "285d523c6c5ab6c7d880b16c75b6f3a7fef0d57123db0ac777e512fff128e974",
+    "06051daf2ac7b6e9d01af58aeb6eaca442dbd8f9aa3d2aa88abc660b91926228",
+    "7ac69b58fa39b4dbb2e201185fd6eca18c07d1174b1a850e6330d36780b26f0d",
+    "2be5b5273ea3b234a3a953dd6d2594e7f5b7adc3c6a468157028317131bf8dac",
+    "583d258fdd4f6545880929fa301f59e21dd43800f994acc2f4ab8b767a2cd0d3",
+    "0a7232edc049964ef5011aa8eb88c195b69840d9ef5f29e8528f25def507d8ad",
+    "50cf787b0c9be1b3bfedd5ea3164feef2d10a79df05032ac03cc1f79abed8495",
+    "10f36801924706db8329d8707ce154a44bec6874838c70886d219bac3fe0fa36",
+    "278c6720b173b8ce812f7a3a3f237344877704a33aed95cd43f9d3ffebf203dc",
+    "4086221fb68c935e6e5c47ce95f6d1689bda5781c22fad81d07f34c9ed202582",
+    "43f68d8da539e390cddba747724b42afff68562d8f98c41e2ede39816559aa54",
+    "5eebf5b594db10baefa44a46a55772e4f8567d5a726c2fdbb25a4a571b699692",
+    "01515498c584d3fd0561fb0b6a01a3b4b3f07289a36a2b28ddcabbfbc11070bd",
+    "76a0a817a430dd700d42bfb012f0784f6033d1c48be8b5a71a855d8abecc0e9e",
+    "6810d93c8c2352ebb76242e54859a97a1db441bc475b7d3fbc1548bc85257a68",
+    "0edc7333b7dd508fdc28f85efe702c102942d717961a70767e4c2a4a8215895a",
+    "0f619b12670251da0a8472d21a1813f583d8af5d36c2f45fe127e9765c3bf9c4",
+    "0c5a152de4a7e3d37905a0e26d83fd9c21196d359942046e07141533740c7999",
+    "5ac6b9e1d50becfb0a9a428c06eaf88992721f4337c1efc86df22853f4157da2",
+    "5b833ae4db2487ec2d679077c5c9c943a6c5bcc10e5faeb08723b697e442d6bf"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+110
+
+$ acceptance/tools/target/release/f-circuit vk <scratchpad>/ph3/scen2/self/deploy
+[rc=0]
+7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 8
+[rc=0]
+{
+  "address": "bcrt1qq6asktryyhrtynkgx5t3sxhmy2pfmhzrxfqq4m",
+  "blocks": [
+    "6ee4f456eaaa4b2dbb22d3acef1eb038981217b5b5e87ffb44bd896951614ace",
+    "6aaed83bd3cf3b6f72868abcb31f667c27dc65169c99751cf2b0c863bb3a7281",
+    "463f640ffdbfb731512d2b1aad94788dff52639a9103972b7d98c8978467f64d",
+    "44fad7c38443178128dad9586ab12143c99c80328d408388ef08fc516dba9f6f",
+    "3b0268a1d878e191dbe7768fc5bc6fdaa2f60f5d9822aacc0e2ec25ba802d219",
+    "58ae69544f90e3d5b3d995a138f3de241cbb2da1578d173ceee14f55f397ae4c",
+    "17e370c4546327c402adf6133f7aeb0e899c712f76d39f7015dcd2ca5289971e",
+    "1e7107f6831bbf40e4ec95da229f94a03f9d203d50a6c2766c3e864798da07b2"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+118
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice init --deployment <scratchpad>/ph3/scen2/self/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob init --deployment <scratchpad>/ph3/scen2/self/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla init --deployment <scratchpad>/ph3/scen2/self/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice address
+[rc=0]
+pbrt1qzydfjhhugvt08hsxeqqrugvvujqmcv4qrkqfnjrxacf8hvn7fpsuq30426k35pzvhk25tdkzm5ma296pa9kq8q4a00rupejp6em4uev2sx2hxq4
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob address
+[rc=0]
+pbrt1qz8r2j54eqvnehgrcqf0y83tqfw70ekrfttu68mrql09wpeu43vswqhxgzucvfhvr7v3fypvsynmfp2alnjmaxch26yrzwh67jnze0zh2qmltef9
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla address
+[rc=0]
+pbrt1qqznhrc2z8tnq7d6d8u5njul3qpxcq6fmn0nus8mvcuxk48je3rs6q6x9nmt23qr0eg59wdjc5wthzxp627ah80v3gw2vhcn7elqa2gcrgv7n4xq
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice sync
+[rc=0]
+Synced to block 118.
+Balance: 0 spendable
+Privacy level: very weak (0 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice mint --issuer-key <redacted> --to pbrt1qzydfjhhugvt08hsxeqqrugvvujqmcv4qrkqfnjrxacf8hvn7fpsuq30426k35pzvhk25tdkzm5ma296pa9kq8q4a00rupejp6em4uev2sx2hxq4 100
+[rc=0]
+Synced to block 118.
+Balance: 0 spendable
+Privacy level: very weak (0 private records in the last 144 blocks).
+Minting 100 units (public amount).
+Published payment #0. Bitcoin transactions: commit 59355b4f962a35ab48e049daf255d940fbc4289d34c6635628ec058810343250, reveal 9b96626487500f44f55052480466122b9c0e0b515508f66388f00fe6a7dffd23.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1q786sd9p07eueyed39lvzep9t955cc3xzxme436",
+  "blocks": [
+    "5dedd07a127507b155836c2e03e3cd7f18375017a5916b6c48207ebabb2029b8",
+    "7b9dc45a8a1e32e0d789d324b9450f33c26a5f4e11e387ce181020e06684f1f8",
+    "719407fd98ccc1836a65128f5f0ffe41c54e21527a417dab2889df79fac07777",
+    "5d8869eede29ef3c109f1df8e21315b72cfd127e3a11d9e553101522e05c56d2",
+    "6617ca000c2fba3ed2b168875010f844fcf037ea49bdc9a6a4801c824ae00598",
+    "588d501f7e5ebccedd03500d4a97f96ba08d7db93b34cadd12c4fe86663189f2",
+    "6718d5176da061ff9fb49691807b6a602ae07399499e4c5806e86f7ad69eef33"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice sync
+[rc=0]
+Payment #0 is final (7 confirmations).
+Synced to block 125.
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice balance
+[rc=0]
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/self/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/self/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff --manifest <scratchpad>/ph3/scen2/self/deploy/manifest.json --manifest-id 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff00000000
+[rc=0]
+{"applied":16,"digest":"031bf902fc7f0a473780624ecc2023a59a5fbbbb688fa64071ae7bdb48602940","halted":null,"hash":"6718d5176da061ff9fb49691807b6a602ae07399499e4c5806e86f7ad69eef33","rolled_back":0,"tip":125}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice send 37 pbrt1qz8r2j54eqvnehgrcqf0y83tqfw70ekrfttu68mrql09wpeu43vswqhxgzucvfhvr7v3fypvsynmfp2alnjmaxch26yrzwh67jnze0zh2qmltef9 --self-publish
+[rc=0]
+Synced to block 125.
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+Building the payment and its proof...
+Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
+Published payment #1. Bitcoin transactions: commit 2a24e2e8c94c9da546c9c62e38217bb8bdeb470a157a681d2634a35dbc45aadc, reveal cf4b06fb0d10c2ab8c232ec3243f028b9a68962f0711fad863c1a221f7fc06ae.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1q4ckf8059lffcj8twhtzvqq6mvmd4eazrvj9r6e",
+  "blocks": [
+    "539271dee76772e2bf121525aa4bbc52e57d3c52ac3f397c2b9b21c1a5e5169b",
+    "3763c9f0681eb0006cefb6432c13a293fc32508cd88e0f48a798da20149e0460",
+    "039563611ed67b3ad1949ef119ee596404c1b14cdf568180139ebd4e2561f992",
+    "059883cd02caa37b412ba5fcbfcd38d7205b51da4b81ad017ee2e4e51dcd8678",
+    "60bc26ebdcb56da08c44746b3f3e1b8dd5fee035f0e9c13f8c7dcd1bfe59c433",
+    "3cc170ad512a4bd49caccc68255b52d432c58be1cb3b137cebb8b8293664e5a6",
+    "01d66fe7c45fff4f40c4854dc00aabe4ecced07df44dd4985d9a59675899bd88"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice sync
+[rc=0]
+Payment #1 is final (7 confirmations).
+Synced to block 132.
+Balance: 63 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob sync
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob balance
+[rc=0]
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla sync
+[rc=0]
+Synced to block 132.
+Balance: 0 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla balance
+[rc=0]
+Balance: 0 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/self/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/self/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":7,"digest":"39f2bd940c07377a3a035f667d3b59bf5fb571f3b901625dfb79c8d466b104d5","halted":null,"hash":"01d66fe7c45fff4f40c4854dc00aabe4ecced07df44dd4985d9a59675899bd88","rolled_back":0,"tip":132}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob sync
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob send 12 pbrt1qqznhrc2z8tnq7d6d8u5njul3qpxcq6fmn0nus8mvcuxk48je3rs6q6x9nmt23qr0eg59wdjc5wthzxp627ah80v3gw2vhcn7elqa2gcrgv7n4xq --self-publish
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+Building the payment and its proof...
+Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
+Published payment #0. Bitcoin transactions: commit 96cf3d0cb1b2f4ec826a520bd55c979758b2fc1c0687f25386494d8d8286ceeb, reveal f8ef699415bd692ab2cec6217ec436a72ef800a95843ec544b312a0961519f2b.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1qweeky345fmu7wmptxce0whldf34ru7sergly5d",
+  "blocks": [
+    "1f589e903f107fd8ba7884a5c16c01b8a1a3a2e01ae938e1ead44dd784f69405",
+    "1dcedb6a6e3f3aac31172615a35c565d670cd8151987a418520746fd7a63df06",
+    "17646538c9f4ada6e36ea04443af8a84c6fbd3651f3da415203d84e9ec7609ac",
+    "42e8a18e8adb922acebb847f67412adabc7c90b234dffd9394302c8c77214c0b",
+    "112ecfbb986c99c9f5abde962f3ea510121f87473c03af6f370715fa538e33e0",
+    "02c6dcb988661cdba3786551eec5a9550d974f54001b717c78ef81defa511c3b",
+    "4772e724343e9656f6de2286247a8127c9235d3e73657c1175f8644c28e39385"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice sync
+[rc=0]
+Synced to block 139.
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob sync
+[rc=0]
+Payment #0 is final (7 confirmations).
+Synced to block 139.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla sync
+[rc=0]
+Synced to block 139.
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla balance
+[rc=0]
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/self/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/self/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":7,"digest":"e43491b6a3b9c6a2d8c215a997495d8de7667aaafcaba585e32006f301dced28","halted":null,"hash":"4772e724343e9656f6de2286247a8127c9235d3e73657c1175f8644c28e39385","rolled_back":0,"tip":139}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob restore --words <redacted> --birth 118 --deployment <scratchpad>/ph3/scen2/self/deploy/deployment-scenario.json
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob sync
+[rc=0]
+Synced to block 139.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+139
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qpu4cuu4fal379pkuuw297v09yzyceg67adr3ky",
+  "blocks": [
+    "745ffb85ebb0a84ae60b83993d02e0a3369ecaebdd4fa5da195b100f7b4f6638"
+  ]
+}
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/self/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/self/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":1,"digest":"9d415090b8a2d44a6be7b3b72bcd77ede543edba481285c8e941110c4a0f3ee0","halted":null,"hash":"745ffb85ebb0a84ae60b83993d02e0a3369ecaebdd4fa5da195b100f7b4f6638","rolled_back":0,"tip":140}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+140
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 getblockhash 139
+[rc=0]
+4772e724343e9656f6de2286247a8127c9235d3e73657c1175f8644c28e39385
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 invalidateblock 4772e724343e9656f6de2286247a8127c9235d3e73657c1175f8644c28e39385
+[rc=0]
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1qkd9p0nap2u360k2wmkff2ruwg02wchsg7r3zfm
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 generateblock bcrt1qkd9p0nap2u360k2wmkff2ruwg02wchsg7r3zfm []
+[rc=0]
+{
+  "hash": "3d99066b9b267d3633230016754871acb21173e4e67f160f3f15c6c81ae7243c"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1qteqz7peezw8hewhcgumz5ha8axjdn7jn089saz
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 generateblock bcrt1qteqz7peezw8hewhcgumz5ha8axjdn7jn089saz []
+[rc=0]
+{
+  "hash": "54f2af7ff016f1115abfe7a20286a522ecce05bcf0a82bfefe29cbf9fca8fe9b"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1qqj8jutfgf8j3nyenvxwkkl0cede8rgp5wcccwf
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 generateblock bcrt1qqj8jutfgf8j3nyenvxwkkl0cede8rgp5wcccwf []
+[rc=0]
+{
+  "hash": "751baab8171641f416bc7457dd385fe8f8d50669c70c9ab27030c0fa19aa8cc9"
+}
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/self/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/self/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":3,"digest":"304587ba886bbae502387489d2784c9729d21a900a011e726ec3ed8c9d6a286d","halted":null,"hash":"751baab8171641f416bc7457dd385fe8f8d50669c70c9ab27030c0fa19aa8cc9","rolled_back":2,"tip":141}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice sync
+[rc=0]
+Synced to block 141.
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob sync
+[rc=0]
+Synced to block 141.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla sync
+[rc=0]
+Synced to block 141.
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/self/home-carla balance
+[rc=0]
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/self/regtest-node -rpcport=18586 stop
+[rc=0]
+Bitcoin Core stopping
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 createwallet scenario
+[rc=0]
+{
+  "name": "scenario"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 110
+[rc=0]
+5f345be2e724d7f7944e15cde8cc8846cd1ec85f",
+    "2bf222290b0e23ffef3767468a9bac3dc07787d5bfe1be17c618859d42b13fac",
+    "2da253ca460f4c5be15c04ea077148119b6e7c2764c659d7720462c29efc847f",
+    "54a1ff9a130b9359b57dc848ef8be94bb3ec103162d8104f552546dea3059df3",
+    "77053e9aa064cae1274713e4f1ac3620c1a297e00e73e45a244375371b6e2d3e",
+    "3c02299457d38a2236613d21684daabc11d0c0b846076188776fc32a0c082a6c",
+    "60b909ef7b0b258b48d5565d5594550b725490b620c624317c4e52f46524a83e",
+    "7382881dccfa926d2948394a38d42b41afefbbff69aa7b5784d1f76f72c80528",
+    "51ab51a870f3eaf13fb24895764cd49440197284fd050784e835427cecbe8aab",
+    "0046cce17b48ee8c59bac64b99c51eb23ff42d1a66db31d06063a78641b335df",
+    "03d7a262b7239b3d57bb7dbcbd9eb0e520c911cce12d0ab5d6cf02c126a92d23",
+    "42ec40995fd84965bd93de98206373e16b3a3fdbf19b5989394cfa4fd8d1a5ec",
+    "1874c56557add32650292f3a48036629167975a67677b7811bc72975d15c8aae",
+    "1eae099897b2a5b2eeb5c6a85ec2ab02a7d051cb5462e73bd7aa255e7b9fc3e6",
+    "26c6a7b06d2d3a344c86b78e9767ec2d5e0144aa65795f60e0722930c57d111d",
+    "77c6f4fc3bb8976330b1109832daf8a442b41e07947d1aaf73f1c4666bd36455",
+    "7e73ee568c55c509464b84d3b54ec4454248e0088442b1b8dea507b1bbd23856",
+    "7d9f358e68fcfdbf64db35a6535dc4ded4c4e542b1f79b501cfb7720ea148f8d",
+    "25cb2afdcdbb9f3af1fc00a0697145413c108afe9bfd3dd78bad6b29bc0e3528",
+    "089368c8e627e0e2bde24eb9767bab409c6ceea11d04f57173b106c0195efad4",
+    "7954dd192817974af4604cdeff4685e8b1a9851e87d74648538876d1ad9c5a21",
+    "276a601cf048776517056ef3693213c0be1039772ba33ffe8d448a3acb40e7af",
+    "622adbfdb712e20c69d299888d2b1e24b0ae0e707b71e558b5afc5ecd42e5695",
+    "522c9d7b6d14c4136504c100777d129f73f1d0e51bd4826f0301b5c4414fede6",
+    "0fb8ee7aa0b1e79a38402720cd7a572b8242dd0de7b5fc11074973ac61484304",
+    "68c49e064b8de93bf65725e45066cf0a4cc3091603c6caf08ebd91f3b891458a",
+    "5aaddd864bb559537a4e6c3619d1a9ea94e7cd3aeabfa97dd9ee998b5b7a5e4d",
+    "049a9a0ae0a34f71fd7999d9b90e8d2f327df4f68ef03bf0fa323a2fbd77d10f",
+    "0d2e994413b6dece7f36e117583f456aa5002b6c87542c151d9ecb057eb598c6",
+    "3d1683b4f2688b0ef07c2d8ecc8e12076a1901da6fa41c8b5821c451d223673c",
+    "319494f7e339301d515ce04ca6534125968ba72b846463a01ae280b88585fed6",
+    "6d17dd5797a2d840d52b0ec1644124ab11133ba2235cd4770673023cfec7e958",
+    "16af5d3c50a74c069c89d5079fcd869aec56bfd430fa989ccd35e711b2e1994e",
+    "60682ac89b6555029c8dd0bad2835cbd76afd4a3d328773720bc501b74b9742b",
+    "72e43d04ecb0403fb7bd0b0796e803324bf5fd1d27cb41d4179da43aa11bd99f",
+    "63ca3c689654d2b685d17e75448e86f0bf056af4af6f9ddb999ce4c65ca52475",
+    "62e672756ce8f98bdee43ffa0f74fe64914fc46a2d1a4012788c5b7d2fd60dcd",
+    "2cf440d7fca5f631abf88e36cfebe82b093481863cff6ba3a24a05964db4960b",
+    "649eff20879abe661674febd4ad2023f79278330e400b1875101dac0304ae7ad",
+    "24ae4c908fffc441b9092c340757de1a90b693cfd724b9e0e5ce8243e7416df7",
+    "24b463181024812ef3e7af857043b8ab0389b2c189e7ae02fa135276275a9265",
+    "7a34cd633d2352d0b1c7e954ea330b0b5231c62083ccd49777e096b3433ef681"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+110
+
+$ acceptance/tools/target/release/f-circuit vk <scratchpad>/ph3/scen2/relayer/deploy
+[rc=0]
+7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 8
+[rc=0]
+{
+  "address": "bcrt1qpv0u7ghv23jesez2plrvtfrr0dg455ygsc4wp5",
+  "blocks": [
+    "78331e12e6b18a68d8c59f9a4421b7949e79630467279465727d7e641d6922f0",
+    "7c0b03292909cd9393d5dec33581f1426914375e58f29feb07eed6e52d806642",
+    "6f3811c868114f1a480451d326fab74b4cb4b3ec6a9f69487e5f12db352e8dca",
+    "46bc034fdd0ca18358b1b2b087ce8018cf8908bc99f1591832c23e985fb00edc",
+    "4d7ebabf7265f7c25a1bbf3e3e59b1f1f91a2c4636b138dee7572421703da4bd",
+    "6afbc6846c319c4c568583e2d2698dfd801bd1bbb5af7ea287f31a7b1f85e371",
+    "33ae2c15183cdacdbb09242c79697ac5d498a7dab9bf86f344d19cc4fff89381",
+    "02593ac051ba313d141210d448cf684221df2f9a76c0a2ed8cd04703a2ce1b9a"
+  ]
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+118
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice init --deployment <scratchpad>/ph3/scen2/relayer/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob init --deployment <scratchpad>/ph3/scen2/relayer/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla init --deployment <scratchpad>/ph3/scen2/relayer/deploy/deployment-scenario.json --birth 118
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice address
+[rc=0]
+pbrt1qp6ds45qjnur55h9kqmfj53w687awxk4m9jsrx5jj2qh0vk4f7ancquxujjn4ad3063kd0glk2qz6t3md36k72c2vnt9wfr9p095pgyttgnnnj5d
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob address
+[rc=0]
+pbrt1qr497u7qhgsnjlkvmpqldtl4094cjlvue3rcw5t9tn89wuq4vg33zqe0x9tnl4m457s78cnluzt3f7qdnpzghhv6q8sccr3da2vhsf3y6qj9d7uj
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla address
+[rc=0]
+pbrt1qz8wf60wyn3yqunycfds2d0lqljdprv9u4e0wnqm7sf76cnkw06sxqnu55hat37daupn56w97x25sh784uxqwvj5f2w2rj8cz2hcm7nwyqj2ulme
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice sync
+[rc=0]
+Synced to block 118.
+Balance: 0 spendable
+Privacy level: very weak (0 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice mint --issuer-key <redacted> --to pbrt1qp6ds45qjnur55h9kqmfj53w687awxk4m9jsrx5jj2qh0vk4f7ancquxujjn4ad3063kd0glk2qz6t3md36k72c2vnt9wfr9p095pgyttgnnnj5d 100
+[rc=0]
+Synced to block 118.
+Balance: 0 spendable
+Privacy level: very weak (0 private records in the last 144 blocks).
+Minting 100 units (public amount).
+Published payment #0. Bitcoin transactions: commit f9e7062b066a7ca0f111102c21e35f7e735a258661a21f7274af6bd60f5e3835, reveal 6c494116ac2881d23e701bf197dc45b43a1f74ee56ab3f185308b0f4df373a80.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1q5v8ktj4nx7g3pmlf9937enle0s5f0fr8tnsj5e",
+  "blocks": [
+    "4522969ae4c841156d24bc1d8f823ed1e7c3c3e470b6bcb528b1afce85c0c932",
+    "4a9f13352ec933a40c98d57295762f67883247d49819778edf32232bdd965b10",
+    "08027a354a539f1f4b5dae7d060e6a813112e28190e9786d93c24b2c20b87b87",
+    "1cb0d07ef9fdb4ca1468e3efebd20b2c08b0613c7ba7ea928eb45a1bdcc8f2b6",
+    "2375c05d6e77eee0b8fbfee4a8923fe0d87cee21c23b5e99dafb69a35b26954a",
+    "6f3c98e59ab9722ebe9e6bc986d065757c4591c6083f9998f644388251e5801b",
+    "24667949638ac8db8661f936db07e8f8368670bc9856edd5747ef48b038acb48"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice sync
+[rc=0]
+Payment #0 is final (7 confirmations).
+Synced to block 125.
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice balance
+[rc=0]
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/relayer/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff --manifest <scratchpad>/ph3/scen2/relayer/deploy/manifest.json --manifest-id 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff00000000
+[rc=0]
+{"applied":16,"digest":"a50ea87ce84442b3c3587cdea40f833e039eb790ca4a69a1cac046b853a3582f","halted":null,"hash":"24667949638ac8db8661f936db07e8f8368670bc9856edd5747ef48b038acb48","rolled_back":0,"tip":125}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice send 37 pbrt1qr497u7qhgsnjlkvmpqldtl4094cjlvue3rcw5t9tn89wuq4vg33zqe0x9tnl4m457s78cnluzt3f7qdnpzghhv6q8sccr3da2vhsf3y6qj9d7uj --self-publish
+[rc=0]
+Synced to block 125.
+Balance: 100 spendable
+Privacy level: very weak (1 private records in the last 144 blocks).
+Building the payment and its proof...
+Privacy: publishing yourself pays the Bitcoin fee from your own Bitcoin wallet. Anyone can see that this payment came from that wallet. Use a relayer to avoid this.
+Published payment #1. Bitcoin transactions: commit 3f0f57c69d1fcc3a0c506c422b9a21224b02465c583fe0e9f77e61ca2abe0ca2, reveal 11fdb38521239d0a60319196da9a27e7b201503a8066484a26b2de3f82be2df6.
+It counts as confirmed after 6 blocks; run `pbit sync` to check (it also sends them again if a reorg drops them).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1qjr5l052w2lkfsu2zuvzatew8llxzjc68epp0y0",
+  "blocks": [
+    "51d6cbe69ce63891877b489a692c04b091c5149b9c267a10b0849aaf6175b6d4",
+    "1f142a1c2f10806551e097250d8d18213f3791d81e7df6e701cd38b99608def6",
+    "279e5c31420aff4a048fb26b65975c77d583ad598776b221e5133424ea56856d",
+    "3f627a6d485495e521fcecbe7f42f36346f3248519e06ab061243e5c4ddcc5e6",
+    "4dcede9c0b8cb6df2cc4c53b5eabe530a3d3fd478af3c5696c9a7eeba2eee0a8",
+    "16df0a5bb4fc52eab4a928c9443729a88be31ab17d66f4819c482545fd6ffa10",
+    "6073e3658f5192b683515cb6ba816dd1ca63eb2a2d859896b12e277f0a4c2e01"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice sync
+[rc=0]
+Payment #1 is final (7 confirmations).
+Synced to block 132.
+Balance: 63 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob sync
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob balance
+[rc=0]
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla sync
+[rc=0]
+Synced to block 132.
+Balance: 0 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla balance
+[rc=0]
+Balance: 0 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/relayer/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":7,"digest":"a392cbef55d502a41f8a4171055caa4ac347fa3d622d808c6bc5c5ef68964117","halted":null,"hash":"6073e3658f5192b683515cb6ba816dd1ca63eb2a2d859896b12e277f0a4c2e01","rolled_back":0,"tip":132}
+
+$ target/release/pbit-relayer init --state <scratchpad>/ph3/scen2/relayer/relayer-state --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --wallet scenario --manifest <scratchpad>/ph3/scen2/relayer/deploy/manifest.json --manifest-id 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff00000000 --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff --min-fee 0
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit-relayer address --state <scratchpad>/ph3/scen2/relayer/relayer-state
+[rc=0]
+pbrt1qru62cewdtnlyguj0glzygsglap89t45puuxt5k9hnz430jxsq23gqeqfj9gw6xnz8k8e2e8xqlynapxujaxj59z0zpj259kzvn45gq84gxn4ryk
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob sync
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob send 12 pbrt1qz8wf60wyn3yqunycfds2d0lqljdprv9u4e0wnqm7sf76cnkw06sxqnu55hat37daupn56w97x25sh784uxqwvj5f2w2rj8cz2hcm7nwyqj2ulme --relayer-fee 0 --relayer-address pbrt1qru62cewdtnlyguj0glzygsglap89t45puuxt5k9hnz430jxsq23gqeqfj9gw6xnz8k8e2e8xqlynapxujaxj59z0zpj259kzvn45gq84gxn4ryk
+[rc=0]
+Synced to block 132.
+Balance: 37 spendable
+Privacy level: very weak (2 private records in the last 144 blocks).
+Building the payment and its proof...
+Payment #0 is ready. Hand it to your relayer:
+  pbit export-record --id 0 --out payment-0.pbit
+If the relayer has not published it after 6 blocks, `pbit sync` tells you what you can do.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob export-record --out <scratchpad>/ph3/scen2/relayer/bob-to-carla.pbit
+[rc=0]
+Wrote payment #0 (4696 bytes) to <scratchpad>/ph3/scen2/relayer/bob-to-carla.pbit.
+The file reveals nothing about you; send it to any relayer over any channel. It is valid until block 276.
+
+$ target/release/pbit-relayer submit --state <scratchpad>/ph3/scen2/relayer/relayer-state <scratchpad>/ph3/scen2/relayer/bob-to-carla.pbit
+[rc=0]
+{"anchor_depth":6,"batching":"shared envelope","checked_at_height":133,"fee":0,"nf0":"d5993c093d4b42b6f76bceebde5e985467fb184be1f9711d9aebd626d8ad9916","queued":0,"unpaid":false}
+
+$ target/release/pbit-relayer publish --state <scratchpad>/ph3/scen2/relayer/relayer-state --max-batch 8
+[rc=0]
+{"envelopes":[{"commit":"b1ef97597572640b6f84b1ab8719956166297d5e238d41370d9d99f571eb2ca8","fee_sat":2572,"records":1,"reveal":"df5ab30e9caf47dab1b78cc5477afc2e3daf55bd63c25a15e786acc0ff4084b8","reveal_vsize":1286,"unpaid":0,"unpaid_sat":0}],"held_by_pending":[],"in_mempool_carrier":[],"left_in_queue":0,"published":1,"rebroadcast":[],"rebroadcast_failed":[],"unpaid_allowance":{"records":1,"sat":20000},"unpublished":[]}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 7
+[rc=0]
+{
+  "address": "bcrt1qvs22t6g4cqmeuzaxynn8ah3g3s8ppk8m9l0x6c",
+  "blocks": [
+    "345f3b0962b09bba62b7e50ac1770a561d23c4e9ff29a619fdcc461633a4513c",
+    "20d243969f0fce580f7df9db17efe31591b74612e4781d0e0758ccc2a3902b05",
+    "6a5e65e919e4ff58bee585d0fe53b4066990a7f1788f5c5e80886cc6c9cc77a4",
+    "216be22cfac11cdbc524b8e59d49a9a254d32a5164a9a62990d587cc680a7429",
+    "09002b7f9c08c39f808edf990960ac1e7b942efdcb9bbe45cb58c573725baf4c",
+    "1d2bd67d1203c4a51cca459eba8dbcd87ed5883c6bef93b83cf43b829c67fc69",
+    "74ab207e289bee2a695f5de990c3bcf7e4524f32a901d5da895ab09eaabb982d"
+  ]
+}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice sync
+[rc=0]
+Synced to block 139.
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob sync
+[rc=0]
+Payment #0 is final (7 confirmations).
+Synced to block 139.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla sync
+[rc=0]
+Synced to block 139.
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla balance
+[rc=0]
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/relayer/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":7,"digest":"3d2db6c72ab3b118eccc7ac80142fcd18814f87abd8bdd4987b7bab88c1297f4","halted":null,"hash":"74ab207e289bee2a695f5de990c3bcf7e4524f32a901d5da895ab09eaabb982d","rolled_back":0,"tip":139}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob restore --words <redacted> --birth 118 --deployment <scratchpad>/ph3/scen2/relayer/deploy/deployment-scenario.json
+[rc=0]
+<output redacted: may contain backup words>
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob sync
+[rc=0]
+Synced to block 139.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+139
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario -generate 1
+[rc=0]
+{
+  "address": "bcrt1qd0qkrhsq2v2rskrwz4aeg7rvppxst2a0nm634r",
+  "blocks": [
+    "5ab791329b4364529161a3ba0962c6fb2e024577c7be3fba562c41c4212b9d34"
+  ]
+}
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/relayer/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":1,"digest":"8ce0fd1e72ebdf083ca19a28baa4d99b74ce0730e0289a0bb26bcdfc6d53a869","halted":null,"hash":"5ab791329b4364529161a3ba0962c6fb2e024577c7be3fba562c41c4212b9d34","rolled_back":0,"tip":140}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 getblockcount
+[rc=0]
+140
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 getblockhash 139
+[rc=0]
+74ab207e289bee2a695f5de990c3bcf7e4524f32a901d5da895ab09eaabb982d
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 invalidateblock 74ab207e289bee2a695f5de990c3bcf7e4524f32a901d5da895ab09eaabb982d
+[rc=0]
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1qr365eprnacm2nhvhalqeetpsvy65g8fmzjta4q
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 generateblock bcrt1qr365eprnacm2nhvhalqeetpsvy65g8fmzjta4q []
+[rc=0]
+{
+  "hash": "0733ae68d0f79f612a5c532e3e834f1f74deb221e5029b84a50ffa98f754e66a"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1qje0u59dvk2u3hquhaw6s7eg92npq2r4u08ruu0
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 generateblock bcrt1qje0u59dvk2u3hquhaw6s7eg92npq2r4u08ruu0 []
+[rc=0]
+{
+  "hash": "4155d206190909f80babccd2ffa74853cdae0a415f32aab4d1cc32329097863f"
+}
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 -rpcwallet=scenario getnewaddress
+[rc=0]
+bcrt1ql5jyfs50ss924qs7ktdmtk85wwph0tz8mzq7nv
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 generateblock bcrt1ql5jyfs50ss924qs7ktdmtk85wwph0tz8mzq7nv []
+[rc=0]
+{
+  "hash": "439d913046cee979225d18ced5a400f8aa183bd259a98c26a691224320fd5539"
+}
+
+$ target/release/pbit-ledger sync --rpc-url http://127.0.0.1:18586 --cookie <scratchpad>/ph3/scen2/relayer/regtest-node/regtest/.cookie --state <scratchpad>/ph3/scen2/relayer/pbit-ledger.state --manifest-sha256 156f32e4615d72e69533ad067f64c1ae11704c993104fef9a2611137e6c88eff
+[rc=0]
+{"applied":3,"digest":"ae07724614492465f253317f1f2d5aab7eb9d3656f6eb10ffeb4ec0cbac58c8f","halted":null,"hash":"439d913046cee979225d18ced5a400f8aa183bd259a98c26a691224320fd5539","rolled_back":2,"tip":141}
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice sync
+[rc=0]
+Synced to block 141.
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-alice balance
+[rc=0]
+Balance: 63 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob sync
+[rc=0]
+Synced to block 141.
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-bob balance
+[rc=0]
+Balance: 25 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla sync
+[rc=0]
+Synced to block 141.
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+Note: the chain reorganised; 1 block(s) were replaced.
+
+$ target/release/pbit --home <scratchpad>/ph3/scen2/relayer/home-carla balance
+[rc=0]
+Balance: 12 spendable
+Privacy level: very weak (3 private records in the last 144 blocks).
+
+$ bitcoin-cli -regtest -datadir=<scratchpad>/ph3/scen2/relayer/regtest-node -rpcport=18586 stop
+[rc=0]
+Bitcoin Core stopping
+
