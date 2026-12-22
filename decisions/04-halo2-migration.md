@@ -46,7 +46,7 @@ L'ultima versione con Groth16 è il commit `109bc65`. Non resta nel workspace: c
 
 **Fase 3.** F riesegue il piano di accettazione e T19 sul ledger vero. Misure di costo rifatte su regtest. Documenti aggiornati.
 
-Fase 1 e fase 2 sono chiuse (2026-12-22). In fase 3, in più: T19 a macchina libera e sulle due disposizioni di §8.2; `run_extra.py` con il tetto dei non pagati esplicito e una moneta confermata per envelope.
+**Migrazione chiusa il 2026-12-22**: tutte e tre le fasi sono eseguite. In fase 3, in più: T19 a macchina libera e sulle due disposizioni di §8.2; `run_extra.py` con il tetto dei non pagati esplicito e una moneta confermata per envelope.
 
 ## Proprietà dei file in questa ondata
 
