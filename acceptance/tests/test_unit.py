@@ -27,7 +27,7 @@ def read(*p):
 
 class TestSecp(unittest.TestCase):
     def test_bip340_vectors(self):
-        for row in csv.DictReader(io.StringIO(read("third_party", "bips", "bip-0340", "test-vectors.csv").decode())):
+        for row in csv.DictReader(io.StringIO(read("acceptance", "vectors", "bips", "bip-0340-test-vectors.csv").decode())):
             exp = row["verification result"] == "TRUE"
             self.assertEqual(secp.schnorr_verify(bytes.fromhex(row["message"]), bytes.fromhex(row["public key"]),
                                                  bytes.fromhex(row["signature"])), exp, row["index"])
@@ -36,7 +36,7 @@ class TestSecp(unittest.TestCase):
                 self.assertEqual(s.hex().upper(), row["signature"].upper())
 
     def test_bip341_vectors(self):
-        j = json.loads(read("third_party", "bips", "bip-0341", "wallet-test-vectors.json"))
+        j = json.loads(read("acceptance", "vectors", "bips", "bip-0341-wallet-test-vectors.json"))
         n = 0
         for v in j["scriptPubKey"]:
             st = v["given"]["scriptTree"]
