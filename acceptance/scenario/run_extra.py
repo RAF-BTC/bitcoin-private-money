@@ -52,11 +52,13 @@ Fail = base.Fail
 
 class Extra(base.Scenario):
     def __init__(self, a):
-        super().__init__(a)
         os.makedirs(RES, exist_ok=True)
-        self.cmdlog = open(os.path.join(RES, "commands-%s.log" % a.cmd), "w")
+        super().__init__(a)
         self.ord_proc = None
         self.btc_wallets = []
+
+    def cmdlog_path(self):
+        return os.path.join(RES, "commands-%s.log" % self.a.cmd)
 
     # ------------------------------------------------------------------ node, wallets, ord
     def start_node(self, tag, extra=()):

@@ -62,7 +62,10 @@ class Scenario:
         os.makedirs(RES, exist_ok=True)
         self.work = a.workdir or tempfile.mkdtemp(prefix="f-scenario-")
         self.status = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "runs": {}}
-        self.cmdlog = open(os.path.join(RES, "commands.log"), "w")
+        self.cmdlog = open(self.cmdlog_path(), "w")
+
+    def cmdlog_path(self):
+        return os.path.join(RES, "commands.log")
 
     # ------------------------------------------------------------------ plumbing
     def sh(self, args, check=True):
