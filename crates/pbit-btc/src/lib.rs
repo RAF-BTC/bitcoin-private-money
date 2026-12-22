@@ -13,12 +13,14 @@ pub mod envelope;
 pub mod mempool;
 pub mod publish;
 pub mod rpc;
+#[cfg(test)]
+mod test_node;
 
 pub use block::{fetch_block, BlockData, CarrierTx};
 pub use envelope::{envelope_leaf, extract_envelopes, parse_envelope_leaf};
 pub use mempool::mempool_envelopes;
 pub use publish::{
-    prepare_publish, publish, publish_with, recover_commit, CommitInfo, Prepared, Published,
-    SubmitMode, V0_MIN_CARRIER_FEERATE,
+    prepare_publish, prepare_publish_from, publish, publish_with, recover_commit, CannotFund,
+    Coins, CommitInfo, Prepared, Published, SubmitError, SubmitMode, V0_MIN_CARRIER_FEERATE,
 };
 pub use rpc::Rpc;

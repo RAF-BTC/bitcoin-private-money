@@ -8,7 +8,7 @@
 
 use crate::envelope::envelope_leaf;
 use crate::rpc::Rpc;
-use anyhow::{anyhow, bail, Context, Result};
+use anyhow::{anyhow, bail, Result};
 use bitcoin::consensus::encode::{deserialize_hex, serialize_hex};
 use bitcoin::hashes::Hash;
 use bitcoin::key::{Keypair, TapTweak};
@@ -125,11 +125,54 @@ pub fn wallet_script(wallet: &Rpc) -> Result<ScriptBuf> {
     Ok(addr.script_pubkey())
 }
 
-/// Wallet-funded, wallet-signed transaction paying `outputs`, nLockTime = tip (Core-like); not sent.
+/// Coins of the Core wallet that may fund a commit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Coins {
+    /// The wallet's own rule: confirmed coins and its own unconfirmed change.
+    WalletDefault,
+    /// Coins with at least one confirmation. A commit that spends unconfirmed change joins the cluster
+    /// of the earlier pair, and two large envelopes do not fit in one cluster (`submit_pair`).
+    Confirmed,
+}
+
+/// The wallet cannot fund the outputs with the coins it may use (`fundrawtransaction` answered
+/// RPC_WALLET_ERROR, -4). Nothing was signed or broadcast.
+#[derive(Clone, Debug)]
+pub struct CannotFund {
+    node_error: serde_json::Value,
+}
+
+impl CannotFund {
+    /// The wallet's reason, for example "Insufficient funds".
+    pub fn message(&self) -> &str {
+        self.node_error["message"].as_str().unwrap_or("no reason")
+    }
+}
+
+impl std::fmt::Display for CannotFund {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "rpc fundrawtransaction error: {}", self.node_error)
+    }
+}
+
+impl std::error::Error for CannotFund {}
+
+/// [`fund_outputs_from`] with [`Coins::WalletDefault`].
 pub fn fund_outputs(
     wallet: &Rpc,
     outputs: &[(ScriptBuf, u64)],
     feerate_sat_vb: f64,
+) -> Result<Transaction> {
+    fund_outputs_from(wallet, outputs, feerate_sat_vb, Coins::WalletDefault)
+}
+
+/// Wallet-funded, wallet-signed transaction paying `outputs`, nLockTime = tip (Core-like); not sent.
+/// The error is a [`CannotFund`] when the wallet lacks coins of the kind asked for.
+pub fn fund_outputs_from(
+    wallet: &Rpc,
+    outputs: &[(ScriptBuf, u64)],
+    feerate_sat_vb: f64,
+    coins: Coins,
 ) -> Result<Transaction> {
     let outs: Vec<serde_json::Value> = outputs
         .iter()
@@ -141,10 +184,15 @@ pub fn fund_outputs(
         .collect::<Result<_>>()?;
     let locktime = anti_fee_sniping_locktime(wallet)?.to_consensus_u32();
     let raw = wallet.call("createrawtransaction", json!([[], outs, locktime, true]))?;
-    let funded = wallet.call(
-        "fundrawtransaction",
-        json!([raw, {"fee_rate": feerate_sat_vb, "replaceable": true}]),
-    )?;
+    let mut options = json!({"fee_rate": feerate_sat_vb, "replaceable": true});
+    if coins == Coins::Confirmed {
+        options["minconf"] = json!(1);
+    }
+    let funded = match wallet.call_inner("fundrawtransaction", json!([raw, options]))? {
+        Ok(v) => v,
+        Err(node_error) if node_error["code"] == -4 => return Err(CannotFund { node_error }.into()),
+        Err(e) => bail!("rpc fundrawtransaction error: {e}"),
+    };
     let signed = wallet.call("signrawtransactionwithwallet", json!([funded["hex"]]))?;
     if signed["complete"].as_bool() != Some(true) {
         bail!("wallet could not sign the commit: {}", signed["errors"]);
@@ -279,34 +327,65 @@ pub struct Published {
     pub submitted_as: &'static str,
 }
 
-fn send_raw(rpc: &Rpc, tx: &Transaction) -> Result<Txid> {
-    let r = rpc.call("sendrawtransaction", json!([serialize_hex(tx)]));
-    match r {
-        Ok(v) => {
-            Ok(Txid::from_str(v.as_str().ok_or_else(|| {
-                anyhow!("sendrawtransaction: not a string")
-            })?)?)
-        }
-        Err(e)
-            if e.to_string().contains("already in mempool")
-                || e.to_string().contains("txn-already-known") =>
+/// `sendrawtransaction`: `Ok(Err(reason))` if the node refuses `tx`, `Err` if it does not answer.
+/// A transaction that the node already has, in the mempool or in a block, counts as sent.
+fn send_raw(rpc: &Rpc, tx: &Transaction) -> Result<std::result::Result<(), String>> {
+    /// `RPC_VERIFY_ALREADY_IN_UTXO_SET`: in a block, with an output still unspent
+    const ALREADY_IN_UTXO_SET: i64 = -27;
+    let answer = rpc.call_inner("sendrawtransaction", json!([serialize_hex(tx)]))?;
+    Ok(answer.map(|_| ()).or_else(|e| {
+        let message = e["message"].as_str().unwrap_or_default();
+        if e["code"] == ALREADY_IN_UTXO_SET
+            || message.contains("already in mempool")
+            || message.contains("txn-already-known")
         {
-            Ok(tx.compute_txid())
+            Ok(())
+        } else {
+            Err(format!("rpc sendrawtransaction error: {e}"))
         }
-        Err(e) => Err(e),
+    }))
+}
+
+/// Why [`submit_pair`] failed, by what the network may hold because of the call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SubmitError {
+    /// The call put nothing on the network: the node refused the commit, or said beforehand that it
+    /// would refuse the reveal. A pair that was never sent before can be forgotten.
+    NothingBroadcast { reason: String },
+    /// The commit is on the network, or may be because a send got no answer, and the reveal is not
+    /// known to be there. The caller must keep the pair, to send it again or to cancel the commit
+    /// ([`recover_commit`]).
+    RevealMissing { reason: String },
+}
+
+impl std::fmt::Display for SubmitError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NothingBroadcast { reason } => write!(f, "{reason}: nothing was broadcast"),
+            Self::RevealMissing { reason } => {
+                write!(
+                    f,
+                    "{reason}: the commit may be on the network without its reveal"
+                )
+            }
+        }
     }
 }
 
-/// The node's reason if it would refuse `reveal` behind `commit` right now, from `testmempoolaccept`
-/// on the pair (nothing is broadcast). `None` if it would accept the reveal, gives no verdict on it
-/// (the commit is already in the mempool or in a block) or cannot be asked.
-fn reveal_refusal(rpc: &Rpc, pair: &serde_json::Value) -> Option<String> {
-    let verdicts = rpc.call("testmempoolaccept", json!([pair])).ok()?;
-    let reveal = verdicts.as_array()?.last()?;
-    reveal["package-error"]
+impl std::error::Error for SubmitError {}
+
+/// The node's reason if it would refuse the reveal of `pair` behind its commit right now, from
+/// `testmempoolaccept` on the pair (nothing is broadcast). `None` if it would accept the reveal or
+/// gives no verdict on it (the commit is already in the mempool or in a block, or is itself refused).
+fn reveal_refusal(rpc: &Rpc, pair: &serde_json::Value) -> Result<Option<String>> {
+    let Ok(verdicts) = rpc.call_inner("testmempoolaccept", json!([pair]))? else {
+        return Ok(None);
+    };
+    let reveal = &verdicts[1];
+    Ok(reveal["package-error"]
         .as_str()
         .or_else(|| reveal["reject-reason"].as_str())
-        .map(str::to_string)
+        .map(str::to_string))
 }
 
 /// Submit a (commit, reveal) pair. If the node says beforehand that it would refuse the reveal,
@@ -315,26 +394,44 @@ fn reveal_refusal(rpc: &Rpc, pair: &serde_json::Value) -> Option<String> {
 /// cancellation. The usual reason is the cluster limit of 101,000 vB ("too-large-cluster"): a
 /// commit funded by the unconfirmed change of an earlier pair joins that pair's cluster, and two
 /// envelopes of 43 records of 4,696 B do not fit together.
+///
+/// A pair whose commit is already in the mempool or in a block can be submitted again: only the
+/// reveal is then missing.
 pub fn submit_pair(
     rpc: &Rpc,
     commit: &Transaction,
     reveal: &Transaction,
     mode: SubmitMode,
-) -> Result<&'static str> {
+) -> std::result::Result<&'static str, SubmitError> {
+    let nothing = |reason: String| SubmitError::NothingBroadcast { reason };
+    let missing = |reason: String| SubmitError::RevealMissing { reason };
     let pair = json!([serialize_hex(commit), serialize_hex(reveal)]);
-    if let Some(reason) = reveal_refusal(rpc, &pair) {
-        bail!("the node would refuse the reveal ({reason}): nothing was broadcast");
+    if let Some(reason) = reveal_refusal(rpc, &pair).map_err(|e| nothing(format!("{e:#}")))? {
+        return Err(nothing(format!(
+            "the node would refuse the reveal ({reason})"
+        )));
     }
+    let mut unanswered = false;
     if mode == SubmitMode::PackageThenSequential {
-        if let Ok(r) = rpc.call("submitpackage", json!([pair])) {
-            if r["package_msg"].as_str() == Some("success") {
-                return Ok("package");
-            }
+        match rpc.call_inner("submitpackage", json!([pair])) {
+            Ok(Ok(r)) if r["package_msg"] == "success" => return Ok("package"),
+            Ok(_) => {}
+            Err(_) => unanswered = true,
         }
     }
-    send_raw(rpc, commit).context("commit rejected")?;
-    send_raw(rpc, reveal).context("reveal rejected")?;
-    Ok("sequential")
+    match send_raw(rpc, commit) {
+        Ok(Ok(())) => {}
+        Ok(Err(refused)) if !unanswered => {
+            return Err(nothing(format!("commit rejected: {refused}")))
+        }
+        Ok(Err(e)) => return Err(missing(format!("commit rejected: {e}"))),
+        Err(e) => return Err(missing(format!("commit: {e:#}"))),
+    }
+    match send_raw(rpc, reveal) {
+        Ok(Ok(())) => Ok("sequential"),
+        Ok(Err(e)) => Err(missing(format!("reveal rejected: {e}"))),
+        Err(e) => Err(missing(format!("reveal: {e:#}"))),
+    }
 }
 
 /// A signed (commit, reveal) pair, not yet broadcast. Callers that must be able to cancel the commit
@@ -356,7 +453,11 @@ impl Prepared {
             vout: self.commit_vout,
         }
     }
-    pub fn submit(&self, rpc: &Rpc, mode: SubmitMode) -> Result<Published> {
+    pub fn submit(
+        &self,
+        rpc: &Rpc,
+        mode: SubmitMode,
+    ) -> std::result::Result<Published, SubmitError> {
         let how = submit_pair(rpc, &self.commit, &self.reveal, mode)?;
         Ok(Published {
             commit_txid: self.commit.compute_txid(),
@@ -370,9 +471,7 @@ impl Prepared {
     }
 }
 
-/// Fund (wallet `wallet`) and sign a commit + reveal of `payload` with leaf and internal key
-/// `signing_key`, without broadcasting. Refuses `feerate_sat_vb < min_carrier_feerate` (V-1) before
-/// touching the wallet.
+/// [`prepare_publish_from`] with [`Coins::WalletDefault`].
 pub fn prepare_publish(
     rpc: &Rpc,
     wallet: &str,
@@ -380,6 +479,29 @@ pub fn prepare_publish(
     payload: &[u8],
     feerate_sat_vb: f64,
     min_carrier_feerate: f64,
+) -> Result<Prepared> {
+    prepare_publish_from(
+        rpc,
+        wallet,
+        signing_key,
+        payload,
+        feerate_sat_vb,
+        min_carrier_feerate,
+        Coins::WalletDefault,
+    )
+}
+
+/// Fund (wallet `wallet`, with its `coins`) and sign a commit + reveal of `payload` with leaf and
+/// internal key `signing_key`, without broadcasting. Refuses `feerate_sat_vb < min_carrier_feerate`
+/// (V-1) before touching the wallet. The error is a [`CannotFund`] when the wallet lacks such coins.
+pub fn prepare_publish_from(
+    rpc: &Rpc,
+    wallet: &str,
+    signing_key: &SecretKey,
+    payload: &[u8],
+    feerate_sat_vb: f64,
+    min_carrier_feerate: f64,
+    coins: Coins,
 ) -> Result<Prepared> {
     if !(feerate_sat_vb.is_finite()
         && feerate_sat_vb >= min_carrier_feerate
@@ -403,10 +525,11 @@ pub fn prepare_publish(
     // commit output must not be dust (P2TR: 330 sat), which raises tiny reveals above `feerate`
     let reveal_fee = fee_for(vsize, feerate_sat_vb).max(P2TR_DUST_SAT);
     let commit_value = reveal_fee;
-    let commit = fund_outputs(
+    let commit = fund_outputs_from(
         &w,
         &[(info.script_pubkey.clone(), commit_value)],
         feerate_sat_vb,
+        coins,
     )?;
     let vout = commit
         .output
@@ -451,15 +574,15 @@ pub fn publish_with(
     min_carrier_feerate: f64,
     mode: SubmitMode,
 ) -> Result<Published> {
-    prepare_publish(
+    let prepared = prepare_publish(
         rpc,
         wallet,
         signing_key,
         payload,
         feerate_sat_vb,
         min_carrier_feerate,
-    )?
-    .submit(rpc, mode)
+    )?;
+    Ok(prepared.submit(rpc, mode)?)
 }
 
 /// Plan signature (A-1 approved, spec §8.2 V-1): commit + reveal, package first, sequential fallback;
@@ -560,7 +683,8 @@ pub fn recover_commit(
     let mut wit = Witness::new();
     wit.push(sig.as_ref());
     tx.input[0].witness = wit;
-    send_raw(rpc, &tx)
+    send_raw(rpc, &tx)?.map_err(|refused| anyhow!(refused))?;
+    Ok(tx.compute_txid())
 }
 
 #[cfg(test)]
@@ -740,6 +864,101 @@ mod tests {
                 .to_string();
             assert_eq!(!e.contains("non-standard"), standard, "{n} x {len} B: {e}");
         }
+    }
+
+    /// Runs `submit_pair` on a node whose answers to `submitpackage`, to the commit and to the reveal
+    /// are given (`None`: the node closes the connection without an answer). Returns the outcome and
+    /// the methods called.
+    fn submit_to(
+        preflight: Option<serde_json::Value>,
+        package: Option<&'static str>,
+        sends: [Option<Result<(), (i64, &'static str)>>; 2],
+    ) -> (Result<&'static str, SubmitError>, Vec<String>) {
+        use crate::test_node::{Reply, TestNode};
+        let tx = |n: u8| Transaction {
+            version: Version::TWO,
+            lock_time: LockTime::ZERO,
+            input: vec![TxIn {
+                previous_output: OutPoint::new(Txid::from_byte_array([n; 32]), 0),
+                ..Default::default()
+            }],
+            output: vec![TxOut {
+                value: Amount::ZERO,
+                script_pubkey: reveal_output_script(),
+            }],
+        };
+        let (commit, reveal) = (tx(1), tx(2));
+        let commit_hex = serialize_hex(&commit);
+        let node = TestNode::start(move |method, params, _| match method {
+            "testmempoolaccept" => preflight.clone().map_or(Reply::Close, Reply::Result),
+            "submitpackage" => {
+                package.map_or(Reply::Close, |m| Reply::Result(json!({"package_msg": m})))
+            }
+            "sendrawtransaction" => match sends[usize::from(params[0] != commit_hex.as_str())] {
+                Some(Ok(())) => Reply::Result(json!("00")),
+                Some(Err((code, message))) => Reply::Error(code, message),
+                None => Reply::Close,
+            },
+            other => panic!("unexpected call: {other}"),
+        });
+        let r = submit_pair(
+            &node.rpc,
+            &commit,
+            &reveal,
+            SubmitMode::PackageThenSequential,
+        );
+        (r, node.seen())
+    }
+
+    #[test]
+    fn submit_pair_tells_nothing_broadcast_from_a_missing_reveal() {
+        const TEST: &str = "testmempoolaccept";
+        const PACKAGE: &str = "submitpackage";
+        const SEND: &str = "sendrawtransaction";
+        let fits = || Some(json!([{"allowed": true}, {"allowed": true}]));
+        let refused = Some(Err((-26, "refused")));
+        let ok = Some(Ok(()));
+        let nothing = |r: &Result<_, _>| matches!(r, Err(SubmitError::NothingBroadcast { .. }));
+        let missing = |r: &Result<_, _>| matches!(r, Err(SubmitError::RevealMissing { .. }));
+
+        let (r, seen) = submit_to(fits(), Some("success"), [ok, ok]);
+        assert_eq!(
+            (r, seen),
+            (Ok("package"), vec![TEST.into(), PACKAGE.into()])
+        );
+
+        // the node would refuse the reveal, or cannot be asked: no transaction is sent
+        let too_large = json!([{}, {"package-error": "too-large-cluster"}]);
+        let (r, seen) = submit_to(Some(too_large), Some("success"), [ok, ok]);
+        assert!(nothing(&r) && seen == [TEST], "{r:?} {seen:?}");
+        let e = anyhow::Error::from(r.unwrap_err());
+        assert!(e.to_string().contains("too-large-cluster"), "{e}");
+        assert!(e.downcast_ref::<SubmitError>().is_some());
+        let (r, seen) = submit_to(None, Some("success"), [ok, ok]);
+        assert!(nothing(&r) && !seen.contains(&PACKAGE.into()), "{r:?}");
+
+        // the commit is refused: the reveal is never sent
+        let (r, seen) = submit_to(fits(), Some("transaction failed"), [refused, ok]);
+        assert!(nothing(&r) && seen == [TEST, PACKAGE, SEND], "{r:?}");
+
+        // the commit is accepted and the reveal is not
+        for reveal in [refused, None] {
+            let (r, seen) = submit_to(fits(), Some("transaction failed"), [ok, reveal]);
+            assert!(missing(&r) && seen == [TEST, PACKAGE, SEND, SEND], "{r:?}");
+        }
+        // a send without an answer may have reached the network
+        for commit in [refused, None] {
+            let (r, _) = submit_to(fits(), None, [commit, ok]);
+            assert!(missing(&r), "{r:?}");
+        }
+        let (r, _) = submit_to(fits(), Some("transaction failed"), [None, ok]);
+        assert!(missing(&r), "{r:?}");
+
+        // the commit is already in a block: only the reveal is missing, and it is sent
+        let mined = Some(Err((-27, "Transaction outputs already in utxo set")));
+        let known = json!([{"allowed": false, "reject-reason": "txn-already-known"}, {}]);
+        let (r, _) = submit_to(Some(known), Some("transaction failed"), [mined, ok]);
+        assert_eq!(r, Ok("sequential"));
     }
 
     #[test]

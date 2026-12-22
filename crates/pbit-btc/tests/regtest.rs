@@ -9,12 +9,12 @@ use bitcoin::secp256k1::{Secp256k1, SecretKey};
 use bitcoin::{OutPoint, ScriptBuf, Txid};
 use pbit_btc::envelope::envelope_bytes;
 use pbit_btc::publish::{
-    anti_fee_sniping_locktime, build_signed_reveal, fee_for, fund_outputs, reveal_output_script,
-    reveal_vsize, submit_pair, wallet_script, SubmitMode,
+    anti_fee_sniping_locktime, build_signed_reveal, fee_for, fund_outputs, fund_outputs_from,
+    reveal_output_script, reveal_vsize, submit_pair, wallet_script, SubmitMode,
 };
 use pbit_btc::{
     fetch_block, mempool_envelopes, prepare_publish, publish, publish_with, recover_commit,
-    CommitInfo, Rpc,
+    CannotFund, Coins, CommitInfo, Rpc,
 };
 use serde_json::json;
 use std::path::{Path, PathBuf};
@@ -368,4 +368,34 @@ fn mempool_envelopes_reads_unconfirmed_carriers() {
     assert_eq!(found.len(), 2, "only the two reveals carry envelopes");
     mine(&r, 1);
     assert!(mempool_envelopes(&r).unwrap().is_empty());
+}
+
+#[test]
+#[ignore]
+fn confirmed_coins_only_leaves_the_default_unchanged() {
+    let r = rpc();
+    let name = format!("confirmed-{}", r.block_count().unwrap());
+    r.call("createwallet", json!([name])).unwrap();
+    let w = r.wallet(&name);
+    let to = wallet_script(&w).unwrap();
+    let funding = fund_outputs(&r.wallet(&wallet_name()), &[(to.clone(), 1_000_000)], 2.0).unwrap();
+    let hex = bitcoin::consensus::encode::serialize_hex(&funding);
+    r.call("sendrawtransaction", json!([hex])).unwrap();
+    mine(&r, 1);
+    let spend = |coins| fund_outputs_from(&w, &[(to.clone(), 100_000)], 2.0, coins);
+    // the only coin is confirmed: both rules pick it
+    let first = spend(Coins::Confirmed).unwrap();
+    assert_eq!(first.input[0].previous_output.txid, funding.compute_txid());
+    let hex = bitcoin::consensus::encode::serialize_hex(&first);
+    r.call("sendrawtransaction", json!([hex])).unwrap();
+    // only unconfirmed change is left: the default spends it, as before
+    let e = spend(Coins::Confirmed).unwrap_err();
+    let why = e.downcast_ref::<CannotFund>().expect("typed error");
+    println!("no confirmed coin: {}", why.message());
+    let chained = spend(Coins::WalletDefault).unwrap();
+    assert_eq!(chained.input[0].previous_output.txid, first.compute_txid());
+    let same = fund_outputs(&w, &[(to.clone(), 100_000)], 2.0).unwrap();
+    assert_eq!(same.input[0].previous_output.txid, first.compute_txid());
+    mine(&r, 1);
+    spend(Coins::Confirmed).expect("the change is confirmed now");
 }
