@@ -46,6 +46,7 @@ RES = os.path.join(ROOT, "acceptance", "results", "extra")
 ORD = shutil.which("ord") or "/opt/homebrew/bin/ord"
 CONF = int(os.environ.get("PBIT_CONF", "7"))   # spec 0.8 §10: anchors at depth >= 6
 USERS = ("alice", "bob", "carla")
+UNPAID_SAT_PER_DAY = 5_000   # cap for relayer 2: three of the six unpaid records at 1 sat/vB
 Fail = base.Fail
 
 
@@ -312,7 +313,8 @@ class Extra(base.Scenario):
 
     def t14(self, a):
         r1 = self.relayer("relayer1", "relayer-btc")
-        r2 = self.relayer("relayer2", "relayer2-btc", ["--accept-unpaid"])
+        r2 = self.relayer("relayer2", "relayer2-btc",
+                          ["--accept-unpaid", "--unpaid-max-sat-per-day", str(UNPAID_SAT_PER_DAY)])
         raddr = self.sh([base.RELAYER, "address", "--state", r1]).strip()
         t14 = []
         # (a) relayer 1 accepts the record and then is unavailable (never publishes)
@@ -422,7 +424,7 @@ class Extra(base.Scenario):
         """URGENT 25: users pay themselves through relayer 2 (accept_unpaid) with the fee note addressed to
         their own address (unreadable for the relayer: unpaid; the 'fee' returns to them). Two rounds of
         three simultaneous records (Alice, Bob, Carla); relayer 2 publishes once per block. Checks the
-        default budget: at most 1 unpaid record per block and 5,000 sat per day."""
+        budget: at most 1 unpaid record per block (default) and UNPAID_SAT_PER_DAY."""
         users = ("alice", "bob", "carla")
         wallets = ["%s-btc" % u for u in users] + ["relayer2-btc"]
         before = {w: self.btc_balance(w) for w in wallets}
@@ -465,8 +467,8 @@ class Extra(base.Scenario):
         res = {"rounds": rounds, "btc_spent_sat": spent, "unpaid_jsonl": log, "max_unpaid_per_publish": per_block,
                "unpaid_published_total": total_unpaid, "balances_before_after": [pbit_before, self.balances()]}
         self.finding("budget unpaid: al più 1 record non pagato per blocco", per_block <= 1, "massimo per publish %d" % per_block)
-        self.finding("budget unpaid: spesa del relayer per record non pagati <= 5000 sat al giorno",
-                     sum(x.get("sat", 0) for x in log) <= 5000, "unpaid.jsonl: %d sat in %d pubblicazioni, relayer -%d sat in tutto" %
+        self.finding("budget unpaid: spesa del relayer per record non pagati <= %d sat al giorno" % UNPAID_SAT_PER_DAY,
+                     sum(x.get("sat", 0) for x in log) <= UNPAID_SAT_PER_DAY, "unpaid.jsonl: %d sat in %d pubblicazioni, relayer -%d sat in tutto" %
                      (sum(x.get("sat", 0) for x in log), len(log), spent["relayer2-btc"]))
         self.finding("budget unpaid: oltre il budget i record restano in coda", total_unpaid < 6,
                      "pubblicati %d su %s inviati" % (total_unpaid, sum(1 for rd in rounds for v in rd["submits"].values() if v.startswith("{"))))
