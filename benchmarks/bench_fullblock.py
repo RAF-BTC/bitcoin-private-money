@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Fills one regtest block with relayer carriers of 128 TRANSFER records each, close to the 4 MWU
+"""Fills one regtest block with relayer carriers of 84 TRANSFER records each, close to the 4 MWU
 block limit, then times the reader on that block (fetch over JSON-RPC + strict extraction).
 This measures the per-block cost a restoring wallet pays when PBIT data fills whole blocks.
 
-Usage: python3 -I benchmarks/bench_fullblock.py <datadir> <rpcport> [carriers=44]
+Usage: python3 -I benchmarks/bench_fullblock.py <datadir> <rpcport> [carriers=10]
 Writes benchmarks/results/fullblock.json.
 """
 import json
@@ -18,17 +18,18 @@ from regtest_rpc import Node  # noqa: E402
 import scan_blocks as S  # noqa: E402
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
+PER_CARRIER = 84               # the largest standard envelope (spec §7.2)
 
 
 def main():
     datadir, rpcport = sys.argv[1], sys.argv[2]
-    carriers = int(sys.argv[3]) if len(sys.argv) > 3 else 44
+    carriers = int(sys.argv[3]) if len(sys.argv) > 3 else 10
     node = Node(datadir, rpcport)
     S.configure(datadir, rpcport)
     node.wallet("relayer")
     node.split("relayer", carriers + 2, 0.01)
     for _ in range(carriers):
-        node.publish("relayer", [T.random_record() for _ in range(128)], 1.0)
+        node.publish("relayer", [T.random_record() for _ in range(PER_CARRIER)], 1.0)
     bh = node.mine(1)[0]
     blk = node.cli("getblock", bh, 1)
     h = blk["height"]
@@ -43,7 +44,7 @@ def main():
         parse.append((t2 - t1) * 1e3)
         nrec = n
     out = {"load1_at_end": round(os.getloadavg()[0], 2), "height": h, "block_weight": blk["weight"], "n_tx": blk["nTx"], "records": nrec,
-           "expected_records": carriers * 128,
+           "expected_records": carriers * PER_CARRIER,
            "fetch_ms_median": round(statistics.median(fetch), 2), "fetch_ms_max": round(max(fetch), 2),
            "parse_ms_median": round(statistics.median(parse), 2),
            "parse_us_per_record": round(statistics.median(parse) * 1e3 / max(1, nrec), 2),

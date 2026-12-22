@@ -1,0 +1,9 @@
+step,median,max,unit,kind
+"derive the proving key from the source, once per wallet process, all cores",241.055,327.395,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+"prove, all cores (self-verification included)",218.78,229.724,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+"prove, 1 thread (self-verification included)",605.127,613.994,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+"derive the verifying key, once per reader process, all cores",191.611,238.654,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+"verify one valid proof, 1 thread",6.992,7.168,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+"verify one invalid proof, 1 thread",6.995,7.191,ms,"MEASURED; 5 processes, load1 2.1-3.1 on 10 cores"
+first confirmation,416,1797,s,"MODEL: exponential block intervals, mean 600 s; max = 95th percentile"
+"receiver can spend (anchor depth >= 6, spec §10)",3600,,s,MODEL: mean of 6 intervals

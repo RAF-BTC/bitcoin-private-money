@@ -1,0 +1,6 @@
+item,vsize,weight,kind
+"commit (1 P2TR in, commit + change P2TR out)",154,616,MEASURED (min over commits; wallet coin selection can add inputs)
+reveal with 1 TRANSFER record,1286,5141,MEASURED
+marginal record in the same envelope,1181.53,4726.13,MEASURED slope (reveal N=84 minus N=1)/83
+fixed cost per carrier (commit + reveal without its record),258.47,1030.87,MEASURED difference
+self-publish per payment,1440,5757,MEASURED (canonical commit)

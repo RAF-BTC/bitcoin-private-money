@@ -1,0 +1,28 @@
+component,bytes,where,kind
+record.record_version,1,witness (tapscript push),SPEC §6.2
+record.kind,1,witness (tapscript push),SPEC §6.2
+record.vk_index,1,witness (tapscript push),SPEC §6.2
+record.anchor_height,4,witness (tapscript push),SPEC §6.2
+record.expiry_height,4,witness (tapscript push),SPEC §6.2
+record.nf_0,32,witness (tapscript push),SPEC §6.2
+record.nf_1,32,witness (tapscript push),SPEC §6.2
+record.cm_0,32,witness (tapscript push),SPEC §6.2
+record.cm_1,32,witness (tapscript push),SPEC §6.2
+record.cm_2,32,witness (tapscript push),SPEC §6.2
+record.epk,33,witness (tapscript push),SPEC §6.2
+record.ct_0,89,witness (tapscript push),SPEC §6.2
+record.ct_1,89,witness (tapscript push),SPEC §6.2
+record.ct_2,89,witness (tapscript push),SPEC §6.2
+record.proof,4224,witness (tapscript push),SPEC §6.2
+record.memo_len,1,witness (tapscript push),SPEC §6.2
+envelope N=1: payload framing (varint count + varbytes lengths),4,witness,MEASURED
+"envelope N=1: leaf overhead (key, CHECKSIG, IF/ENDIF, tag, version, push opcodes)",72,witness,MEASURED
+envelope N=2: payload framing (varint count + varbytes lengths),7,witness,MEASURED
+"envelope N=2: leaf overhead (key, CHECKSIG, IF/ENDIF, tag, version, push opcodes)",99,witness,MEASURED
+envelope N=8: payload framing (varint count + varbytes lengths),25,witness,MEASURED
+"envelope N=8: leaf overhead (key, CHECKSIG, IF/ENDIF, tag, version, push opcodes)",262,witness,MEASURED
+envelope N=32: payload framing (varint count + varbytes lengths),97,witness,MEASURED
+"envelope N=32: leaf overhead (key, CHECKSIG, IF/ENDIF, tag, version, push opcodes)",913,witness,MEASURED
+envelope N=84: payload framing (varint count + varbytes lengths),253,witness,MEASURED
+"envelope N=84: leaf overhead (key, CHECKSIG, IF/ENDIF, tag, version, push opcodes)",2322,witness,MEASURED
+reveal witness: Schnorr signature + control block + element lengths,103,witness,"SPEC (BIP341), leaf length prefix 3 B"

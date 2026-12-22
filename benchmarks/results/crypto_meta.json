@@ -1,0 +1,11 @@
+{
+ "utc": "2026-12-22T12:05:50Z",
+ "relation": "R_transfer v0.1 (2 in, 3 out, C1-C14), halo2_proofs 0.4.2, IPA over Vesta, two lanes",
+ "vk_id": "7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd",
+ "runs": 5,
+ "reps_per_run": 5,
+ "cores": 10,
+ "sample": "median of the reps of one process",
+ "load1_min": 2.15,
+ "load1_max": 3.1
+}

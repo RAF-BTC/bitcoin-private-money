@@ -1,0 +1,6 @@
+n_payments,record_bytes_total,self_publish_weight,self_publish_vsize,relayer_batch_weight,relayer_batch_vsize,prove_total_s_all_cores,verify_total_ms_1_thread,scan_ms_for_n_records,db_growth_bytes_min_max,kind
+1,4696,5757,1440,5757,1440,0.22,6.99,0.022,160-4996,sizes MEASURED; CPU = n x measured unit cost (MODEL)
+2,9392,11514,2880,10483,2621,0.44,13.98,0.045,320-9992,sizes MEASURED; CPU = n x measured unit cost (MODEL)
+8,37568,46056,11520,38840,9710,1.75,55.94,0.179,1280-39968,sizes MEASURED; CPU = n x measured unit cost (MODEL)
+32,150272,184224,46080,152269,38068,7.0,223.74,0.717,5120-159872,sizes MEASURED; CPU = n x measured unit cost (MODEL)
+84,394464,483588,120960,398026,99507,18.38,587.33,1.882,13440-419664,sizes MEASURED; CPU = n x measured unit cost (MODEL)

@@ -1,0 +1,11 @@
+{
+ "load1_at_end": 3.01,
+ "blocks": 21,
+ "records_found": 254,
+ "elapsed_s": 0.154,
+ "fetch_ms_median": 2.137,
+ "fetch_ms_p95": 56.13,
+ "parse_ms_median_blocks_with_records": 0.103,
+ "parse_us_per_record": 10.29,
+ "reader": "Python strict reader (benchmarks/scan_blocks.py), JSON-RPC getblock verbosity 3"
+}

@@ -1,0 +1,14 @@
+{
+ "load1_at_end": 3.49,
+ "height": 225,
+ "block_weight": 3981148,
+ "n_tx": 21,
+ "records": 840,
+ "expected_records": 840,
+ "fetch_ms_median": 126.83,
+ "fetch_ms_max": 137.7,
+ "parse_ms_median": 5.71,
+ "parse_us_per_record": 6.8,
+ "samples": 10,
+ "reader": "Python strict reader, JSON-RPC getblock verbosity 3"
+}

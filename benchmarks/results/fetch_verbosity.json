@@ -1,0 +1,13 @@
+{
+ "load1_start": 3.49,
+ "h225_verbosity0_ms_median": 64.5,
+ "h225_verbosity0_response_bytes": 3974419,
+ "h225_verbosity1_ms_median": 2.4,
+ "h225_verbosity1_response_bytes": 2282,
+ "h225_verbosity2_ms_median": 74.9,
+ "h225_verbosity2_response_bytes": 15913212,
+ "h225_verbosity3_ms_median": 129.2,
+ "h225_verbosity3_response_bytes": 15922029,
+ "load1_end": 3.49,
+ "note": "JSON-RPC over localhost, Python client, 7 samples per point"
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Transport benchmark on an isolated regtest node (Bitcoin Core v32.1).
 
-For N in {1, 2, 8, 32, 128} payments it builds, broadcasts and mines:
+For N in {1, 2, 8, 32, 84} payments it builds, broadcasts and mines:
   - self-publish: N independent (commit, reveal) pairs, each reveal carrying 1 TRANSFER record;
   - relayer batch: 1 commit + 1 reveal carrying N TRANSFER records in one envelope.
 Weights and vsizes are read back from the node and compared with ceil(weight/4) and with the
@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbit_tx as T  # noqa: E402
 from regtest_rpc import Node  # noqa: E402
 
-NS = [1, 2, 8, 32, 128]
+NS = [1, 2, 8, 32, 84]         # 84 records: the largest standard envelope (spec §7.2)
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
 
 

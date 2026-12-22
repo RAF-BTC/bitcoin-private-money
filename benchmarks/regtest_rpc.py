@@ -62,16 +62,13 @@ class Node:
         leaf = T.envelope_leaf(T.xonly(sk), pl)
         qx, lh, control = T.taproot_commit(leaf)
         spk = T.spk_p2tr(qx)
-        out_spk = bytes.fromhex(self.cli("getaddressinfo", self.cli("getnewaddress", "", "bech32m", wallet=wallet),
-                                         wallet=wallet)["scriptPubKey"])
-        dummy, _ = T.reveal_tx("00" * 32, 0, 10**8, spk, leaf, lh, control, sk, out_spk, 1000)
-        rv_fee = math.ceil(feerate * math.ceil(T.weight_of(dummy) / 4))
-        amt = rv_fee + 546
+        dummy = T.reveal_tx("00" * 32, 0, 10**8, spk, leaf, lh, control, sk)
+        amt = max(330, math.ceil(feerate * math.ceil(T.weight_of(dummy) / 4)))
         ctxid = self.cli("send", [{self.addr_of(qx): f"{amt / 1e8:.8f}"}], None, "unset", feerate,
                          {"change_type": "bech32m"}, wallet=wallet)["txid"]
         cinfo = self.cli("getrawtransaction", ctxid, 2)
         vout = [o["n"] for o in cinfo["vout"] if o["scriptPubKey"]["hex"] == spk.hex()][0]
-        raw, _ = T.reveal_tx(ctxid, vout, amt, spk, leaf, lh, control, sk, out_spk, rv_fee)
+        raw = T.reveal_tx(ctxid, vout, amt, spk, leaf, lh, control, sk)
         tma = self.cli("testmempoolaccept", [raw.hex()])[0]
         if not tma["allowed"]:
             raise RuntimeError(f"reveal rejected: {tma.get('reject-reason')}")

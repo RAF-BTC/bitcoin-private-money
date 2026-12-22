@@ -96,11 +96,11 @@ def push(data):
 
 
 # ---------------- PBIT records and envelope ----------------
-RECORD_LEN = {"TRANSFER": 664, "MINT": 736}          # spec §6.2 (memo length 0)
+RECORD_LEN = {"TRANSFER": 4696, "MINT": 4768}          # spec §6.2 (memo length 0)
 RECORD_FIELDS = [                                     # spec §6.2 field sizes (bytes)
     ("record_version", 1), ("kind", 1), ("vk_index", 1), ("anchor_height", 4), ("expiry_height", 4),
     ("nf_0", 32), ("nf_1", 32), ("cm_0", 32), ("cm_1", 32), ("cm_2", 32), ("epk", 33),
-    ("ct_0", 89), ("ct_1", 89), ("ct_2", 89), ("proof", 192), ("memo_len", 1)]
+    ("ct_0", 89), ("ct_1", 89), ("ct_2", 89), ("proof", 4224), ("memo_len", 1)]
 
 
 def random_record(kind="TRANSFER"):
@@ -132,18 +132,20 @@ def spk_p2tr(qx):
     return b"\x51\x20" + qx
 
 
+REVEAL_SPK = b"\x6a\x04" + bytes(4)                   # spec §7.2: OP_RETURN with four zero bytes
+
+
 # ---------------- reveal transaction ----------------
 def reveal_tx(prev_txid_hex, prev_vout, prev_value, prev_spk, leaf, leaf_hash, control, sk,
-              out_spk, fee_sat):
-    """One script-path input spending the commit, one output. Returns (raw bytes, out_value)."""
-    out_value = prev_value - fee_sat
-    if out_value < 330:
-        raise ValueError("commit too small for this fee")
+              out_spk=REVEAL_SPK):
+    """One script-path input spending the commit, one zero-value output: the whole commit is the fee."""
+    if prev_value < 330:
+        raise ValueError("commit below the dust limit")
     version = struct.pack("<I", 2)
     locktime = struct.pack("<I", 0)
     outpoint = bytes.fromhex(prev_txid_hex)[::-1] + struct.pack("<I", prev_vout)
     seq = struct.pack("<I", 0xfffffffd)
-    out = struct.pack("<q", out_value) + cs(len(out_spk)) + out_spk
+    out = struct.pack("<q", 0) + cs(len(out_spk)) + out_spk
     sha = lambda b: hashlib.sha256(b).digest()
     sigmsg = (b"\x00" + b"\x00" + version + locktime
               + sha(outpoint) + sha(struct.pack("<q", prev_value)) + sha(cs(len(prev_spk)) + prev_spk)
@@ -152,7 +154,7 @@ def reveal_tx(prev_txid_hex, prev_vout, prev_value, prev_spk, leaf, leaf_hash, c
     sig = schnorr_sign(sk, tagged("TapSighash", sigmsg))
     wit = cs(3) + cs(len(sig)) + sig + cs(len(leaf)) + leaf + cs(len(control)) + control
     raw = (version + b"\x00\x01" + cs(1) + outpoint + b"\x00" + seq + cs(1) + out + wit + locktime)
-    return raw, out_value
+    return raw
 
 
 def weight_of(raw):

@@ -2,7 +2,7 @@
 """Fees, throughput, storage and restore figures derived from the measured CSV/JSON files.
 
 Every output row says whether a number is MEASURED (read from a results file) or MODEL (arithmetic on
-measured inputs, with the assumption written in the row). Nothing here comes from a mock prover.
+measured inputs, with the assumption written in the row).
 Inputs: results/transport_txs.csv, crypto_summary.csv, scan_summary.json, fullblock.json.
 Usage: python3 -I benchmarks/model.py
 """
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pbit_tx as T  # noqa: E402
 
 RES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "results")
-NS = [1, 2, 8, 32, 128]
+NS = [1, 2, 8, 32, 84]
 FEERATES = [1, 5, 10, 25, 50, 100]
 SHARES = [0.001, 0.01, 0.05]
 BLOCK_WU = 4_000_000
@@ -47,14 +47,13 @@ def write(name, rows):
 def main():
     txs, crypto, scan, full = load()
     cmeta = json.load(open(os.path.join(RES, "crypto_meta.json")))
-    load_note = (f"; load1 {cmeta['load1_min']:.1f}-{cmeta['load1_max']:.1f} on {cmeta['cores']} cores"
-                 f"{' (CONTAMINATED by other agents)' if cmeta['contaminated'] else ''}")
+    load_note = f"; {cmeta['runs']} processes, load1 {cmeta['load1_min']:.1f}-{cmeta['load1_max']:.1f} on {cmeta['cores']} cores"
     commits = [r for r in txs if r["role"] == "commit"]
     canon_commit = min(commits, key=lambda r: r["node_vsize"])           # 1 P2TR input, 2 P2TR outputs
     rev = {(r["mode"], r["n_payments"]): r for r in txs if r["role"] == "reveal" and r["mode"] == "relayer_batch"}
-    rv1, rv128 = rev[("relayer_batch", 1)], rev[("relayer_batch", 128)]
-    marginal_vb = (rv128["node_vsize"] - rv1["node_vsize"]) / 127
-    marginal_wu = (rv128["node_weight"] - rv1["node_weight"]) / 127
+    rv1, rvmax = rev[("relayer_batch", 1)], rev[("relayer_batch", NS[-1])]
+    marginal_vb = (rvmax["node_vsize"] - rv1["node_vsize"]) / (NS[-1] - 1)
+    marginal_wu = (rvmax["node_weight"] - rv1["node_weight"]) / (NS[-1] - 1)
     fixed_vb = canon_commit["node_vsize"] + rv1["node_vsize"] - marginal_vb
     fixed_wu = canon_commit["node_weight"] + rv1["node_weight"] - marginal_wu
     write("cost_model.csv", [
@@ -62,7 +61,7 @@ def main():
          "weight": canon_commit["node_weight"], "kind": "MEASURED (min over commits; wallet coin selection can add inputs)"},
         {"item": "reveal with 1 TRANSFER record", "vsize": rv1["node_vsize"], "weight": rv1["node_weight"], "kind": "MEASURED"},
         {"item": "marginal record in the same envelope", "vsize": round(marginal_vb, 2), "weight": round(marginal_wu, 2),
-         "kind": "MEASURED slope (reveal N=128 minus N=1)/127"},
+         "kind": f"MEASURED slope (reveal N={NS[-1]} minus N=1)/{NS[-1] - 1}"},
         {"item": "fixed cost per carrier (commit + reveal without its record)", "vsize": round(fixed_vb, 2),
          "weight": round(fixed_wu, 2), "kind": "MEASURED difference"},
         {"item": "self-publish per payment", "vsize": canon_commit["node_vsize"] + rv1["node_vsize"],
@@ -108,27 +107,25 @@ def main():
 
     # ---- latency ----
     g = lambda m, t: crypto[(m, t)]
-    lat = [
-        {"step": "prove (proxy R_transfer v0, 10 threads)", "median": g("prove_ms", "10")["median"],
-         "p95": g("prove_ms", "10")["p95"], "unit": "ms", "kind": "MEASURED (D binary, re-run by E)" + load_note},
-        {"step": "prove (proxy, 1 thread)", "median": g("prove_ms", "1")["median"], "p95": g("prove_ms", "1")["p95"],
-         "unit": "ms", "kind": "MEASURED" + load_note},
-        {"step": "verify single (proxy, prepared VK, 1 thread; median of 60 per run)", "median": g("verify_ms_median_of_60", "1")["median"],
-         "p95": g("verify_ms_median_of_60", "1")["p95"], "unit": "ms", "kind": "MEASURED (p95 over 10 run medians)" + load_note},
-        {"step": "verify batch n=668, per proof, 1 thread", "median": g("batch_batch_n668_per_proof_ms", "1")["median"], "p95": "",
-         "unit": "ms", "kind": "MEASURED (1 run)"},
-        {"step": "proof deserialization with curve+subgroup checks", "median": g("batch_deserialize_validate_ms", "1")["median"],
-         "p95": "", "unit": "ms", "kind": "MEASURED (1 run)"},
-        {"step": "first confirmation", "median": INTERVAL_S, "p95": round(-INTERVAL_S * math.log(0.05)), "unit": "s",
-         "kind": "MODEL: exponential block intervals, mean 600 s"},
-        {"step": "receiver can spend (anchor depth >= 3, spec §10)", "median": 3 * INTERVAL_S, "p95": "",
-         "unit": "s", "kind": "MODEL: mean of 3 intervals; not measured"}]
+    steps = [("derive the proving key from the source, once per wallet process, all cores", "prover_context_wall", "all"),
+             ("prove, all cores (self-verification included)", "prove_wall", "all"),
+             ("prove, 1 thread (self-verification included)", "prove_wall", "1"),
+             ("derive the verifying key, once per reader process, all cores", "verifier_context_wall", "all"),
+             ("verify one valid proof, 1 thread", "verify_valid_wall", "1"),
+             ("verify one invalid proof, 1 thread", "verify_invalid_wall", "1")]
+    lat = [{"step": name, "median": g(m, t)["median"], "max": g(m, t)["max"], "unit": "ms", "kind": "MEASURED" + load_note}
+           for name, m, t in steps]
+    lat += [
+        {"step": "first confirmation", "median": round(INTERVAL_S * math.log(2)), "max": round(-INTERVAL_S * math.log(0.05)), "unit": "s",
+         "kind": "MODEL: exponential block intervals, mean 600 s; max = 95th percentile"},
+        {"step": "receiver can spend (anchor depth >= 6, spec §10)", "median": 6 * INTERVAL_S, "max": "",
+         "unit": "s", "kind": "MODEL: mean of 6 intervals"}]
     write("latency.csv", lat)
 
     # ---- storage (ledger) per record: spec §4/§8 sizes ----
     tiers = [("nullifiers + leaves only", 2 * 32 + 3 * 32),
              ("+ full Merkle tree for path serving (~1 internal node per leaf)", 2 * 32 + 3 * 32 + 3 * 32),
-             ("+ record archive for wallet scanning (record + 44 B id)", 2 * 32 + 3 * 32 + 3 * 32 + 664 + 44)]
+             ("+ record archive for wallet scanning (record + 44 B id)", 2 * 32 + 3 * 32 + 3 * 32 + T.RECORD_LEN["TRANSFER"] + 44)]
     sto = []
     for name, b in tiers:
         for n in NS:
@@ -153,7 +150,7 @@ def main():
                          "crypto_scan_s": round(t_rec, 1), "block_fetch_s_full_blocks": round(t_blk, 1),
                          "restore_one_year_s": round(t_rec + t_blk, 1),
                          "per_record_us": round(rec_us, 2), "fetch_ms_per_full_block": fetch_full_ms,
-                         "kind": "MODEL: measured per-record crypto (E re-run of D scan bench) and Python strict "
+                         "kind": "MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict "
                                  "reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"})
     write("restore_model.csv", rest)
     # ---- components: record fields (spec §6.2) and envelope framing (measured leaf/payload sizes) ----
@@ -171,10 +168,8 @@ def main():
     write("components.csv", comp)
 
     # ---- per N: sizes measured, CPU and storage as MODEL from measured unit costs ----
-    prove10 = float(g("prove_ms", "10")["median"])
-    verify1 = float(g("verify_ms_median_of_60", "1")["median"])
-    bpp = {k: float(g(f"batch_batch_n{k}_per_proof_ms", "1")["median"]) for k in (1, 2, 8, 64)}
-    batch_ref = {1: 1, 2: 2, 8: 8, 32: 8, 128: 64}   # measured n, or the largest measured n below (upper bound)
+    prove_ms = float(g("prove_wall", "all")["median"])
+    verify_ms = float(g("verify_valid_wall", "1")["median"])
     pern = []
     for n in NS:
         selfr = [r for r in txs if r["mode"] == "self_publish" and r["n_payments"] == n]
@@ -184,14 +179,11 @@ def main():
                      "self_publish_vsize": sum(r["node_vsize"] for r in selfr),
                      "relayer_batch_weight": sum(r["node_weight"] for r in batr),
                      "relayer_batch_vsize": sum(r["node_vsize"] for r in batr),
-                     "prove_total_s_10thr_sequential": round(n * prove10 / 1e3, 2),
-                     "verify_total_ms_single": round(n * verify1, 2),
-                     "verify_total_ms_batch": round(n * bpp[batch_ref[n]], 2),
-                     "batch_per_proof_from_n": batch_ref[n],
+                     "prove_total_s_all_cores": round(n * prove_ms / 1e3, 2),
+                     "verify_total_ms_1_thread": round(n * verify_ms, 2),
                      "scan_ms_for_n_records": round(n * rec_us / 1e3, 3),
                      "db_growth_bytes_min_max": f"{tiers[0][1] * n}-{tiers[2][1] * n}",
-                     "kind": "sizes MEASURED; CPU = n x measured unit cost (MODEL, proxy relation); "
-                             "batch measured at n=1,2,8; for n=32 and 128 the per-proof cost at n=8 and n=64 is an upper bound"})
+                     "kind": "sizes MEASURED; CPU = n x measured unit cost (MODEL)"})
     write("per_n.csv", pern)
     print("cost_model:", open(os.path.join(RES, "cost_model.csv")).read())
 

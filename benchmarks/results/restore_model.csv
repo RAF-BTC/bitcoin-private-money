@@ -1,0 +1,7 @@
+share,mode,records_per_carrier,records_per_year,crypto_scan_s,block_fetch_s_full_blocks,restore_one_year_s,per_record_us,fetch_ms_per_full_block,kind
+0.001,self_publish,1,36266,0.8,6666.2,6667.0,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
+0.001,relayer_batch,32,44150,1.0,6666.2,6667.2,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
+0.01,self_publish,1,365292,8.2,6666.2,6674.4,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
+0.01,relayer_batch,32,442030,9.9,6666.2,6676.1,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
+0.05,self_publish,1,1825934,40.9,6666.2,6707.1,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
+0.05,relayer_batch,32,2209097,49.5,6666.2,6715.7,22.41,126.83,"MODEL: measured ECDH and AEAD per record, proofs not verified again, and Python strict reader on a full regtest block of PBIT records; 1 thread; mainnet blocks differ"
