@@ -68,6 +68,7 @@ Requirements:
 cargo build --locked --release
 cargo test --locked --release -p pbit-core -p pbit-circuit -p pbit-ledger -p pbit-btc -p pbit-relayer --lib
 cargo test --locked --release -p pbit-wallet --bins
+python3 -I acceptance/tests/run_offline.py      # independent Python reader, no node needed
 ```
 
 Regtest integration tests and the three-wallet scenario (Alice 100 → Bob 37 → Carla 12, final balances 63 / 25 / 12, restore from seed, reorg) are described in [`acceptance/README.md`](acceptance/README.md). Every node is started with `-regtest -listen=0 -connect=0`; `infra/regtest.sh` refuses to continue if the node is not on regtest.
