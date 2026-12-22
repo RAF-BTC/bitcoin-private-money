@@ -56,6 +56,7 @@ pub fn verify(ctx: &VerifierContext, public: &[Fr; 10], proof: &[u8]) -> bool;
 
 - `vk_pinned_text` returns the text that `halo2_proofs` 0.4.2 renders for the pinned verifying key
   (`format!("{:?}", vk.pinned())`), 55,992 bytes. These are the bytes to inscribe (spec §7.3, §9).
+  `cargo run --release -p pbit-circuit --example vk_text` writes them to standard output.
 - `vk_id` is the SHA256 of that text. It is the `vk_id` of message M (spec §6.3) and the manifest's
   `vk_sha256`. For this circuit:
   `7bea8ccc21fe7b59706ea0c83305ee51c45e85234d1a472af62660332f2f37dd`.
