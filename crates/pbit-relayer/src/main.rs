@@ -1,34 +1,45 @@
 //! `pbit-relayer` CLI (regtest only). State directory layout (mode 0700):
-//! - `config.json`, `manifest.json` (canonical, pinned by SHA256 at init), `vk/<i>.bin`;
+//! - `config.json`, `manifest.json` (canonical, pinned by SHA256 at init);
 //! - `mnemonic.txt` (BIP-39 words, 0600; `pbit restore` spends the collected fee notes);
-//! - `ledger.json` (pbit-ledger state; rebuilt from the chain if its format changed);
-//! - `counter` (next commit key index), `queue/<seq>.rec`;
-//! - `pending/<commit_txid>.json` + `.payload`: written BEFORE the reveal is broadcast (with the raw
-//!   commit and reveal), re-sent by `publish` if a reorg evicted them, removed once the batch is
-//!   confirmed or settled, or cancelled by `recover`;
-//! - `published.jsonl`, `rejected.jsonl`.
+//! - `ledger.json` (pbit-ledger state; rebuilt from the chain if it cannot be read);
+//! - `queue_seq` (next queue number), `queue/<seq>.rec`;
+//! - `pending/<commit_txid>.json` + `.payload`: written BEFORE anything is broadcast (with the raw
+//!   commit and reveal), sent again by `publish` while the reveal is not in the mempool, removed when
+//!   the batch is released (`pbit_relayer::release`), when the node refused it before any broadcast, or
+//!   by `recover`;
+//! - `published.jsonl`, `rejected.jsonl`, `unpaid.jsonl`.
+//!
+//! The verifying key is derived from the circuit at every start and checked against the manifest.
 use anyhow::{anyhow, bail, Context, Result};
+use bitcoin::consensus::encode::{deserialize_hex, serialize_hex};
 use bitcoin::hashes::{sha256, Hash};
-use bitcoin::OutPoint;
+use bitcoin::{OutPoint, Transaction, Txid};
 use clap::{Parser, Subcommand};
-use pbit_btc::{mempool_envelopes, prepare_publish, recover_commit, Rpc, SubmitMode};
+use pbit_btc::publish::submit_pair;
+use pbit_btc::{
+    mempool_envelopes, prepare_publish_from, recover_commit, CannotFund, Coins, Rpc, SubmitError,
+    SubmitMode,
+};
+use pbit_circuit::VerifierContext;
 use pbit_core::address::{encode_address, HRP_REGTEST};
 use pbit_core::field::fr_to_le;
-use pbit_core::manifest::Manifest;
-use pbit_core::record::{encode_payload, Record};
+use pbit_core::record::{decode_payload, encode_payload, Record};
 use pbit_ledger::Ledger;
 use pbit_relayer::{
-    anchor_depth, carried_nullifiers, check_fee_note, check_feerate, check_record, is_pending,
-    mempool_carrier, new_mnemonic, parse_mnemonic, plan_envelopes, read_record_file,
-    unpaid_allowance, unpaid_cost, verifiers_from_vk_bytes, Checked, FeePolicy, RelayError,
-    RelayerKeys, UnpaidBudget, UnpaidSpend, DEFAULT_UNPAID_BUDGET, MIN_SHARED_ANCHOR_DEPTH,
+    anchor_depth, carried_nullifiers, check_fee_note, check_feerate, check_queue, check_record,
+    is_pending, mempool_carrier, new_mnemonic, parse_manifest, parse_mnemonic, plan_envelopes,
+    read_record_file, release, unpaid_allowance, unpaid_cost, Checked, FeePolicy, PendingState,
+    RelayError, RelayerKeys, Release, UnpaidBudget, UnpaidSpend, DEFAULT_UNPAID_BUDGET,
+    MIN_SHARED_ANCHOR_DEPTH,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::HashSet;
 use std::io::Write;
+use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::Arc;
 
 #[derive(Parser)]
 #[command(name = "pbit-relayer", about = "PrivateBIT v0 relayer (regtest only)")]
@@ -60,9 +71,6 @@ enum Cmd {
         /// SHA256 of the canonical manifest bytes (spec §9 pin); the file must match it exactly.
         #[arg(long)]
         manifest_sha256: String,
-        /// Compressed verifying keys, in manifest index order.
-        #[arg(long = "vk", required = true)]
-        vks: Vec<PathBuf>,
         /// Minimum internal fee (asset units) that output 2 must pay to the relayer.
         #[arg(long)]
         min_fee: u64,
@@ -84,11 +92,14 @@ enum Cmd {
     Address,
     /// Check one record (file: raw bytes or hex) and queue it.
     Submit { file: PathBuf },
-    /// Re-check the queue at the new tip and publish: one shared envelope with up to N records whose
+    /// Re-check the queue at the new tip and publish it in shared envelopes of up to N records whose
     /// anchor is at least 6 blocks deep; shallower records wait, or go alone with --shallow-alone.
+    /// Each envelope is funded from confirmed coins of the wallet; without enough of them the rest
+    /// stays queued.
     Publish {
+        /// Most records in one envelope. A standard transaction holds 84 TRANSFER or 83 MINT records.
         #[arg(long)]
-        max_batch: usize,
+        max_batch: NonZeroUsize,
         /// sat/vB; must be >= the manifest's min_carrier_feerate.
         #[arg(long, default_value_t = 2.0)]
         feerate: f64,
@@ -109,17 +120,18 @@ enum Cmd {
     Status,
 }
 
+/// Written in `config.json`. A directory without it belongs to the relayer of the 664-byte records.
+const STATE_FORMAT: &str = "pbit-relayer-state-v2";
+
 #[derive(Serialize, Deserialize)]
 struct Config {
+    format: String,
     rpc_url: String,
     cookie: PathBuf,
     wallet: String,
     min_fee: u64,
-    vk_count: usize,
     manifest_id: String,
-    #[serde(default)]
     accept_unpaid: bool,
-    #[serde(default)]
     unpaid_budget: UnpaidBudget,
 }
 
@@ -132,7 +144,7 @@ impl Config {
     }
 }
 
-/// A batch whose commit exists (or may exist) on the network.
+/// A batch whose commit is, or may be, on the network and that is not released yet.
 #[derive(Serialize, Deserialize, Clone)]
 struct Pending {
     commit_txid: String,
@@ -140,11 +152,9 @@ struct Pending {
     reveal_txid: String,
     /// LE hex of every nullifier in the batch
     nullifiers: Vec<String>,
-    /// smallest expiry_height of the batch
-    expiry_height: u32,
     /// the commit key is re-derived from the payload (spec DRAFT 0.9 §3.2), so no key index is stored
     payload_sha256: String,
-    /// raw transactions, to rebroadcast them if a reorg evicts them from the mempool
+    /// raw transactions, to send them again while the reveal is not in the mempool
     commit_hex: String,
     reveal_hex: String,
 }
@@ -155,7 +165,7 @@ struct Ctx {
     keys: RelayerKeys,
     rpc: Rpc,
     ledger: Ledger,
-    vks: Vec<Vec<u8>>,
+    verifier: Arc<VerifierContext>,
 }
 
 fn write_private(path: &Path, data: &[u8]) -> Result<()> {
@@ -183,6 +193,37 @@ fn load_keys(dir: &Path) -> Result<RelayerKeys> {
     Ok(RelayerKeys::from_mnemonic(&parse_mnemonic(&words)?))
 }
 
+fn load_config(dir: &Path) -> Result<Config> {
+    let json: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("config.json")).context("config.json")?)
+            .context("config.json")?;
+    if json["format"] != STATE_FORMAT {
+        bail!(
+            "{} was not made by this version of the relayer (format {}, expected {STATE_FORMAT:?}): \
+             its records and its manifest belong to another proof system. Create a new state \
+             directory with `pbit-relayer --state <new directory> init …`. Keep the old one: \
+             mnemonic.txt is the backup of its fees, and commits left in pending/ can only be \
+             cancelled by the version that made them",
+            dir.display(),
+            json["format"]
+        );
+    }
+    serde_json::from_value(json).context("config.json")
+}
+
+fn load_manifest_id(hex_id: &str) -> Result<[u8; 36]> {
+    hex::decode(hex_id.trim())?
+        .try_into()
+        .map_err(|_| anyhow!("manifest id must be 36 bytes"))
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .into_owned()
+}
+
 fn nf_hex(r: &Record) -> [String; 2] {
     [
         hex::encode(fr_to_le(&r.nf[0])),
@@ -192,34 +233,24 @@ fn nf_hex(r: &Record) -> [String; 2] {
 
 impl Ctx {
     /// Load the state and sync the ledger to the node's tip (refuses non-regtest nodes). If the saved
-    /// ledger state cannot be loaded (e.g. its format changed), rebuild it from the pinned manifest and
-    /// the saved VKs by syncing from the activation height (C REVIEW-of-A-code R-4).
+    /// ledger state cannot be loaded, rebuild it from the pinned manifest by syncing from the
+    /// activation height (C REVIEW-of-A-code R-4).
     fn open(dir: &Path) -> Result<Self> {
-        let cfg: Config = serde_json::from_slice(
-            &std::fs::read(dir.join("config.json")).context("config.json")?,
-        )?;
+        let cfg = load_config(dir)?;
         let keys = load_keys(dir)?;
         let rpc = Rpc::new(&cfg.rpc_url, &cfg.cookie)?;
         rpc.assert_regtest()?;
-        let vks = (0..cfg.vk_count)
-            .map(|i| std::fs::read(dir.join(format!("vk/{i}.bin"))))
-            .collect::<std::io::Result<Vec<_>>>()?;
-        let mut ledger = match Ledger::load(&dir.join("ledger.json")) {
+        let verifier = Arc::new(VerifierContext::new());
+        let mut ledger = match Ledger::load(&dir.join("ledger.json"), verifier.clone()) {
             Ok(l) => l,
             Err(e) => {
                 eprintln!("note: ledger state not loadable ({e}); rebuilding it from the chain");
-                let m = Manifest::from_canonical_json(
-                    std::fs::read_to_string(dir.join("manifest.json"))?.trim_end_matches('\n'),
-                )
-                .map_err(|e| anyhow!("manifest: {e}"))?;
-                let mid: [u8; 36] = hex::decode(&cfg.manifest_id)?
-                    .try_into()
-                    .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-                let vk_objs = vks
-                    .iter()
-                    .map(|b| pbit_circuit::vk_from_bytes(b))
-                    .collect::<Result<Vec<_>>>()?;
-                Ledger::try_new(m, mid, vk_objs)?
+                let text = std::fs::read_to_string(dir.join("manifest.json"))?;
+                Ledger::try_new(
+                    parse_manifest(&text, &verifier)?,
+                    load_manifest_id(&cfg.manifest_id)?,
+                    verifier.clone(),
+                )?
             }
         };
         let rep = ledger.sync(&rpc)?;
@@ -233,10 +264,14 @@ impl Ctx {
             keys,
             rpc,
             ledger,
-            vks,
+            verifier,
         };
-        ctx.prune_pending()?;
+        ctx.release_pending()?;
         Ok(ctx)
+    }
+
+    fn tip(&self) -> u32 {
+        self.ledger.tip().map_or(0, |t| t.0)
     }
 
     fn queue(&self) -> Result<Vec<(PathBuf, Vec<u8>)>> {
@@ -257,7 +292,7 @@ impl Ctx {
             .ok()
             .and_then(|s| s.trim().parse().ok())
             .unwrap_or(0);
-        std::fs::write(&p, (n + 1).to_string())?; // persisted before use: a crash never re-uses a key
+        std::fs::write(&p, (n + 1).to_string())?; // persisted before use: a crash never re-uses a number
         Ok(n)
     }
 
@@ -282,92 +317,146 @@ impl Ctx {
         Ok(())
     }
 
-    fn in_mempool(&self, txid: &str) -> bool {
-        self.rpc.call("getmempoolentry", json!([txid])).is_ok()
+    fn log_rejected(&self, entry: serde_json::Value) -> Result<()> {
+        append_line(&self.dir.join("rejected.jsonl"), &entry)
     }
 
-    /// Confirmations of our commit per the funding wallet (`gettransaction`): > 0 confirmed, 0 in the
-    /// mempool or evicted, < 0 conflicted.
-    fn commit_confirmations(&self, txid: &str) -> i64 {
-        self.rpc
+    fn in_mempool(&self, txid: &str) -> Result<bool> {
+        Ok(self
+            .rpc
+            .call_opt("getmempoolentry", json!([txid]))?
+            .is_some())
+    }
+
+    /// Confirmations of a transaction of the funding wallet; 0 if it is in no block of the active chain.
+    fn confirmations(&self, txid: &str) -> Result<u32> {
+        let tx = self
+            .rpc
             .wallet(&self.cfg.wallet)
-            .call("gettransaction", json!([txid]))
-            .ok()
-            .and_then(|v| v["confirmations"].as_i64())
-            .unwrap_or(0)
+            .call_opt("gettransaction", json!([txid]))?;
+        let n = tx.and_then(|v| v["confirmations"].as_i64()).unwrap_or(0);
+        Ok(u32::try_from(n).unwrap_or(0))
     }
 
-    /// Drop pending batches that are settled: confirmed (a nullifier is spent on the ledger chain);
-    /// commit confirmed and spent while the reveal is not in the mempool (reveal mined and rejected, or
-    /// cancelled); commit conflicted. Kept: reveal in the mempool, commit evicted by a reorg (re-sent
-    /// by `publish`), commit confirmed and unspent (`recover`, or re-send the reveal).
-    fn prune_pending(&self) -> Result<()> {
+    /// True if no block of the active chain leaves the output unspent.
+    fn spent_in_block(&self, txid: &str, vout: u32) -> Result<bool> {
+        Ok(self
+            .rpc
+            .call("gettxout", json!([txid, vout, false]))?
+            .is_null())
+    }
+
+    /// True if no block arrived after the ledger's sync.
+    fn at_node_tip(&self) -> Result<bool> {
+        let best = self.rpc.call("getbestblockhash", json!([]))?;
+        Ok(self.ledger.tip().map(|t| t.1.to_string()).as_deref() == best.as_str())
+    }
+
+    fn pending_state(&self, p: &Pending) -> Result<PendingState> {
+        let commit: Transaction = deserialize_hex(&p.commit_hex)?;
+        let reveal = Txid::from_str(&p.reveal_txid)?;
+        let mut funding_spent = false;
+        for coin in commit.input.iter().map(|i| i.previous_output) {
+            // a coin whose own transaction left the chain is missing, not spent
+            let parent = coin.txid.to_string();
+            funding_spent |=
+                self.confirmations(&parent)? > 0 && self.spent_in_block(&parent, coin.vout)?;
+        }
+        Ok(PendingState {
+            applied_confirmations: self
+                .ledger
+                .records_since(0)
+                .find(|r| r.txid == reveal)
+                .map_or(0, |r| self.tip() + 1 - r.height),
+            reveal_in_mempool: self.in_mempool(&p.reveal_txid)?,
+            commit_confirmations: self.confirmations(&p.commit_txid)?,
+            commit_output_spent: self.spent_in_block(&p.commit_txid, p.commit_vout)?,
+            funding_spent,
+        })
+    }
+
+    /// Drop the pending batches that [`release`] settles. Nothing is concluded from the node's answers
+    /// if a block arrived after the ledger's sync: a reveal mined there is not void, only not read yet.
+    fn release_pending(&self) -> Result<()> {
         for p in self.pending()? {
-            let spent_on_chain = p.nullifiers.iter().any(|h| {
-                hex::decode(h)
-                    .ok()
-                    .and_then(|b| <[u8; 32]>::try_from(b).ok())
-                    .and_then(|b| pbit_core::field::fr_from_le_canonical(&b).ok())
-                    .is_some_and(|nf| self.ledger.is_spent(&nf))
-            });
-            let conf = self.commit_confirmations(&p.commit_txid);
-            let settled = spent_on_chain
-                || conf < 0
-                || (conf > 0
-                    && !self.in_mempool(&p.reveal_txid)
-                    && self
-                        .rpc
-                        .call("gettxout", json!([p.commit_txid, p.commit_vout, false]))?
-                        .is_null());
-            if settled {
-                self.remove_pending(&p.commit_txid)?;
+            let Some(why) = release(self.pending_state(&p)?) else {
+                continue;
+            };
+            if why != Release::Applied {
+                if !self.at_node_tip()? {
+                    continue;
+                }
+                for h in &p.nullifiers {
+                    self.log_rejected(json!({"nullifier": h,
+                        "reason": format!("batch of commit {} released: {why:?}", p.commit_txid)}))?;
+                }
             }
+            self.remove_pending(&p.commit_txid)?;
         }
         Ok(())
     }
 
-    /// Re-send pending commits and reveals that are neither confirmed nor in the mempool. A reorg can
-    /// evict them: their anti-fee-sniping nLockTime (= tip at creation) is non-final at the old tip's
-    /// height. Not called by `recover`, which cancels instead.
-    fn rebroadcast_pending(&self) -> Result<Vec<String>> {
-        let mut sent = Vec::new();
-        let mut todo = self.pending()?;
-        // several passes: a commit may spend the change of another pending commit
-        for _ in 0..todo.len().max(1) {
-            let mut progress = false;
-            todo.retain(|p| {
-                if self.in_mempool(&p.reveal_txid) {
-                    return false;
-                }
-                let commit_known = self.in_mempool(&p.commit_txid)
-                    || self.commit_confirmations(&p.commit_txid) > 0;
-                if !commit_known
-                    && self
-                        .rpc
-                        .call("sendrawtransaction", json!([p.commit_hex]))
-                        .is_err()
-                {
-                    return true; // parent missing for now, or commit spent: retry, then prune_pending settles it
-                }
-                if self
-                    .rpc
-                    .call("sendrawtransaction", json!([p.reveal_hex]))
-                    .is_ok()
-                {
-                    sent.push(p.reveal_txid.clone());
-                    progress = true;
-                    return false;
-                }
-                true
-            });
-            if !progress {
-                break;
-            }
-        }
-        Ok(sent)
+    /// True if the ledger would still take a record of the batch: otherwise (all spent through other
+    /// carriers, or expired) its reveal would be paid for nothing.
+    fn worth_sending(&self, p: &Pending) -> Result<bool> {
+        let payload = std::fs::read(self.dir.join(format!("pending/{}.payload", p.commit_txid)))?;
+        let records = decode_payload(&payload).map_err(|e| anyhow!("pending payload: {e}"))?;
+        Ok(records
+            .iter()
+            .filter_map(|b| Record::decode(b).ok())
+            .any(|r| self.ledger.precheck(&r, self.tip() + 1).is_ok()))
     }
 
-    /// Nullifiers of batches whose reveal is still in the mempool (R-2).
+    /// Send again the pending batches whose reveal is neither in the mempool nor in a block: a reorg can
+    /// evict commit and reveal (their anti-fee-sniping nLockTime, the tip at creation, is non-final at a
+    /// lower height), and a reveal can have been refused or lost after its commit. Returns the reveals
+    /// sent and the batches that could not be sent, which stay pending. Not called by `recover`, which
+    /// cancels.
+    fn rebroadcast_pending(&self) -> Result<(Vec<String>, Vec<serde_json::Value>)> {
+        let mut todo = Vec::new();
+        let mut failed = Vec::new();
+        for p in self.pending()? {
+            let state = self.pending_state(&p)?;
+            if state.reveal_in_mempool || state.on_chain() {
+                continue;
+            }
+            if self.worth_sending(&p)? {
+                todo.push(p);
+            } else {
+                failed.push(json!({"commit": p.commit_txid,
+                    "reason": "at the next height the ledger would ignore every record of this batch: if that does not change, cancel its commit with `recover`"}));
+            }
+        }
+        let mut sent = Vec::new();
+        // several passes: after a reorg a commit may spend the change of another pending commit
+        loop {
+            let before = todo.len();
+            let mut refused = Vec::new();
+            for p in todo {
+                let commit: Transaction = deserialize_hex(&p.commit_hex)?;
+                let reveal: Transaction = deserialize_hex(&p.reveal_hex)?;
+                match submit_pair(
+                    &self.rpc,
+                    &commit,
+                    &reveal,
+                    SubmitMode::PackageThenSequential,
+                ) {
+                    Ok(_) => sent.push(p.reveal_txid),
+                    Err(e) => refused.push((p, e)),
+                }
+            }
+            if refused.is_empty() || refused.len() == before {
+                failed.extend(
+                    refused
+                        .iter()
+                        .map(|(p, e)| json!({"commit": p.commit_txid, "reason": e.to_string()})),
+                );
+                return Ok((sent, failed));
+            }
+            todo = refused.into_iter().map(|(p, _)| p).collect();
+        }
+    }
+
     /// Past publications with unpaid records (`unpaid.jsonl`).
     fn unpaid_spent(&self) -> Result<Vec<UnpaidSpend>> {
         let text = match std::fs::read_to_string(self.dir.join("unpaid.jsonl")) {
@@ -381,19 +470,137 @@ impl Ctx {
             .collect()
     }
 
+    /// Nullifiers of the pending batches whose reveal can still be mined, whether it is in the mempool or
+    /// not (R-2). Once the commit output is spent on the chain the ledger decides alone: a record that it
+    /// applied is spent, and the notes of one that it ignored can be paid with again at once.
     fn pending_nullifiers(&self) -> Result<HashSet<[u8; 32]>> {
-        let mut set = HashSet::new();
+        let mut blocked = HashSet::new();
         for p in self.pending()? {
-            if self.in_mempool(&p.reveal_txid) {
-                for h in &p.nullifiers {
-                    if let Ok(b) = <[u8; 32]>::try_from(hex::decode(h)?) {
-                        set.insert(b);
-                    }
-                }
+            if self.pending_state(&p)?.on_chain() && self.at_node_tip()? {
+                continue;
+            }
+            for h in &p.nullifiers {
+                let nf = <[u8; 32]>::try_from(hex::decode(h)?)
+                    .map_err(|_| anyhow!("pending batch: a nullifier is not 32 bytes"))?;
+                blocked.insert(nf);
             }
         }
-        Ok(set)
+        Ok(blocked)
     }
+
+    /// Fund, record and submit one envelope. On success its records leave the queue.
+    fn publish_envelope(
+        &self,
+        envelope: &[&(PathBuf, Checked)],
+        feerate: f64,
+        now: u64,
+    ) -> Result<Outcome> {
+        let records: Vec<&Checked> = envelope.iter().map(|(_, c)| c).collect();
+        let unpaid = records.iter().filter(|c| c.unpaid()).count() as u32;
+        let unpaid_sat = unpaid_cost(&records, feerate);
+        let payload = encode_payload(
+            &records
+                .iter()
+                .map(|c| c.bytes().to_vec())
+                .collect::<Vec<_>>(),
+        );
+        let key = self.keys.commit_key(&payload);
+        let prepared = match prepare_publish_from(
+            &self.rpc,
+            &self.cfg.wallet,
+            &key,
+            &payload,
+            feerate,
+            self.ledger.manifest().min_carrier_feerate as f64,
+            Coins::Confirmed,
+        ) {
+            Ok(p) => p,
+            Err(e) => match e.downcast_ref::<CannotFund>() {
+                Some(why) => {
+                    return Ok(Outcome::Unpublished(json!({"records": records.len(),
+                        "why": "no confirmed coin of the funding wallet pays for this envelope",
+                        "reason": why.message()})))
+                }
+                None => return Err(e),
+            },
+        };
+        let op = prepared.commit_outpoint();
+        let entry = Pending {
+            commit_txid: op.txid.to_string(),
+            commit_vout: op.vout,
+            reveal_txid: prepared.reveal.compute_txid().to_string(),
+            nullifiers: records.iter().flat_map(|c| nf_hex(c.record())).collect(),
+            payload_sha256: sha256::Hash::hash(&payload).to_string(),
+            commit_hex: serialize_hex(&prepared.commit),
+            reveal_hex: serialize_hex(&prepared.reveal),
+        };
+        // R-5: everything needed to cancel the commit is on disk before anything is broadcast
+        let pending = self.dir.join("pending");
+        std::fs::write(
+            pending.join(format!("{}.payload", entry.commit_txid)),
+            &payload,
+        )?;
+        std::fs::write(
+            pending.join(format!("{}.json", entry.commit_txid)),
+            serde_json::to_vec_pretty(&entry)?,
+        )?;
+        // charged before broadcasting: a crash after it can only overstate the spending
+        let charges = self.dir.join("unpaid.jsonl");
+        let charges_before = std::fs::metadata(&charges).map_or(0, |m| m.len());
+        if unpaid > 0 {
+            let spend = UnpaidSpend {
+                time: now,
+                height: self.tip(),
+                records: unpaid,
+                sat: unpaid_sat,
+            };
+            append_line(&charges, &serde_json::to_value(spend)?)?;
+        }
+        let p = match prepared.submit(&self.rpc, SubmitMode::PackageThenSequential) {
+            Ok(p) => p,
+            Err(e @ SubmitError::NothingBroadcast { .. }) => {
+                if unpaid > 0 {
+                    std::fs::OpenOptions::new()
+                        .write(true)
+                        .open(&charges)?
+                        .set_len(charges_before)?;
+                }
+                self.remove_pending(&entry.commit_txid)?;
+                return Ok(Outcome::Unpublished(json!({"records": records.len(),
+                    "why": "the node refuses this envelope now", "reason": e.to_string()})));
+            }
+            Err(e @ SubmitError::RevealMissing { .. }) => {
+                return Ok(Outcome::Unpublished(json!({"records": records.len(),
+                    "why": "the reveal was not accepted after the commit: the batch is pending and the next `publish` sends it again",
+                    "commit": op.to_string(), "reason": e.to_string()})));
+            }
+        };
+        append_line(
+            &self.dir.join("published.jsonl"),
+            &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
+            "commit_vout": p.commit_vout, "records": records.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat, "nullifiers": entry.nullifiers,
+            "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}),
+        )?;
+        for (path, _) in envelope {
+            std::fs::remove_file(path)?;
+        }
+        Ok(Outcome::Published {
+            records: records.len(),
+            report: json!({"records": records.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat,
+                "commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
+                "reveal_vsize": p.reveal_vsize, "fee_sat": p.reveal_fee_sat}),
+        })
+    }
+}
+
+/// Result of one planned envelope, with its line in the report of `publish`.
+enum Outcome {
+    Published {
+        records: usize,
+        report: serde_json::Value,
+    },
+    /// Its records are still in the queue.
+    Unpublished(serde_json::Value),
 }
 
 fn main() -> Result<()> {
@@ -407,7 +614,6 @@ fn main() -> Result<()> {
             manifest,
             manifest_id,
             manifest_sha256,
-            vks,
             min_fee,
             accept_unpaid,
             unpaid_max_per_block,
@@ -417,39 +623,27 @@ fn main() -> Result<()> {
             if dir.exists() {
                 bail!("{} already exists", dir.display());
             }
-            let rpc = Rpc::new(&rpc_url, &cookie)?;
-            rpc.assert_regtest()?;
-            let text = std::fs::read_to_string(&manifest)?;
+            let text = std::fs::read_to_string(&manifest)
+                .with_context(|| format!("manifest {}", manifest.display()))?;
             let canonical = text.trim_end_matches('\n');
             if sha256::Hash::hash(canonical.as_bytes()).to_string()
                 != manifest_sha256.trim().to_lowercase()
             {
                 bail!("manifest file does not match --manifest-sha256 (spec §9 pin)");
             }
-            let m =
-                Manifest::from_canonical_json(canonical).map_err(|e| anyhow!("manifest: {e}"))?;
-            let mid: [u8; 36] = hex::decode(manifest_id.trim())?
-                .try_into()
-                .map_err(|_| anyhow!("manifest id must be 36 bytes"))?;
-            let vk_bytes = vks
-                .iter()
-                .map(std::fs::read)
-                .collect::<std::io::Result<Vec<_>>>()?;
-            let vk_objs = vk_bytes
-                .iter()
-                .map(|b| pbit_circuit::vk_from_bytes(b))
-                .collect::<Result<Vec<_>>>()?;
-            let mut ledger = Ledger::try_new(m, mid, vk_objs)?;
+            let verifier = Arc::new(VerifierContext::new());
+            let m = parse_manifest(canonical, &verifier)?;
+            let mid = load_manifest_id(&manifest_id)?;
+            let mut ledger = Ledger::try_new(m, mid, verifier)?;
+            let rpc = Rpc::new(&rpc_url, &cookie)?;
+            rpc.assert_regtest()?;
             ledger.sync(&rpc)?;
-            for sub in ["queue", "vk", "pending"] {
+            for sub in ["queue", "pending"] {
                 std::fs::create_dir_all(dir.join(sub))?;
             }
             {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700))?;
-            }
-            for (i, b) in vk_bytes.iter().enumerate() {
-                std::fs::write(dir.join(format!("vk/{i}.bin")), b)?;
             }
             std::fs::write(dir.join("manifest.json"), canonical)?;
             let mnemonic = new_mnemonic();
@@ -459,11 +653,11 @@ fn main() -> Result<()> {
             )?;
             let birth = ledger.tip().map(|t| t.0).unwrap_or(0);
             let cfg = Config {
+                format: STATE_FORMAT.into(),
                 rpc_url,
                 cookie,
                 wallet,
                 min_fee,
-                vk_count: vk_bytes.len(),
                 manifest_id: hex::encode(mid),
                 accept_unpaid,
                 unpaid_budget: UnpaidBudget {
@@ -484,6 +678,7 @@ fn main() -> Result<()> {
             );
         }
         Cmd::Address => {
+            load_config(&dir)?;
             println!(
                 "{}",
                 encode_address(&load_keys(&dir)?.address(), HRP_REGTEST)
@@ -492,17 +687,21 @@ fn main() -> Result<()> {
         Cmd::Submit { file } => {
             let ctx = Ctx::open(&dir)?;
             let bytes = read_record_file(&std::fs::read(&file)?)?;
-            let verifiers = verifiers_from_vk_bytes(&ctx.vks)?;
-            let checked =
-                check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.policy(), &bytes)
-                    .map_err(|e| anyhow!("record refused: {e}"))?;
-            if is_pending(&checked.record, &ctx.pending_nullifiers()?) {
+            let checked = check_record(
+                &ctx.ledger,
+                &ctx.verifier,
+                &ctx.keys,
+                ctx.cfg.policy(),
+                &bytes,
+            )
+            .map_err(|e| anyhow!("record refused: {e}"))?;
+            if is_pending(checked.record(), &ctx.pending_nullifiers()?) {
                 bail!("record refused: {}", RelayError::AlreadyPublished);
             }
             let mut unpaid_queued = 0u32;
             for (_, q) in ctx.queue()? {
                 if let Ok(r) = Record::decode(&q) {
-                    if r.nf.iter().any(|n| checked.record.nf.contains(n)) {
+                    if r.nf.iter().any(|n| checked.record().nf.contains(n)) {
                         bail!("record refused: {}", RelayError::DuplicateNullifier);
                     }
                     if check_fee_note(&ctx.keys, &r, ctx.ledger.asset()).is_err() {
@@ -510,19 +709,18 @@ fn main() -> Result<()> {
                     }
                 }
             }
-            if checked.unpaid && unpaid_queued >= ctx.cfg.unpaid_budget.max_queued {
+            if checked.unpaid() && unpaid_queued >= ctx.cfg.unpaid_budget.max_queued {
                 bail!("record refused: {}", RelayError::UnpaidQueueFull);
             }
             let seq = ctx.next_counter("queue_seq")?;
             std::fs::write(ctx.dir.join(format!("queue/{seq:010}.rec")), &bytes)?;
-            let tip = ctx.ledger.tip().map(|t| t.0).unwrap_or(0);
-            let depth = anchor_depth(&checked, tip);
+            let depth = anchor_depth(&checked, ctx.tip());
             println!(
                 "{}",
-                json!({"queued": seq, "fee": checked.fee, "unpaid": checked.unpaid, "checked_at_height": checked.height,
-                "nf0": hex::encode(fr_to_le(&checked.record.nf[0])), "anchor_depth": depth,
+                json!({"queued": seq, "fee": checked.fee(), "unpaid": checked.unpaid(), "checked_at_height": checked.height(),
+                "nf0": hex::encode(fr_to_le(&checked.record().nf[0])), "anchor_depth": depth,
                 "batching": if depth >= MIN_SHARED_ANCHOR_DEPTH { "shared envelope" }
-                            else if checked.unpaid { "anchor shallower than 6 blocks: waits (unpaid records never travel alone)" }
+                            else if checked.unpaid() { "anchor shallower than 6 blocks: waits (unpaid records never travel alone)" }
                             else { "anchor shallower than 6 blocks: waits, or travels alone (--shallow-alone)" }})
             );
         }
@@ -532,131 +730,76 @@ fn main() -> Result<()> {
             shallow_alone,
         } => {
             let ctx = Ctx::open(&dir)?;
-            let min_feerate = ctx.ledger.manifest().min_carrier_feerate;
-            check_feerate(feerate, min_feerate)?;
-            let rebroadcast = ctx.rebroadcast_pending()?;
-            let verifiers = verifiers_from_vk_bytes(&ctx.vks)?;
-            let pending = ctx.pending_nullifiers()?;
-            // re-check every queued record at the new tip; drop the ones that no longer pass
-            let mut ok: Vec<(PathBuf, Checked)> = Vec::new();
-            for (path, bytes) in ctx.queue()? {
-                let verdict =
-                    check_record(&ctx.ledger, &verifiers, &ctx.keys, ctx.cfg.policy(), &bytes)
-                        .and_then(|c| {
-                            if is_pending(&c.record, &pending) {
-                                Err(RelayError::AlreadyPublished)
-                            } else {
-                                Ok(c)
-                            }
-                        });
-                match verdict {
-                    Ok(c) => ok.push((path, c)),
-                    Err(e) => {
-                        append_line(
-                            &ctx.dir.join("rejected.jsonl"),
-                            &json!({"file": path.file_name().map(|f| f.to_string_lossy().to_string()), "reason": e.to_string()}),
-                        )?;
-                        std::fs::remove_file(&path)?;
-                    }
-                }
+            check_feerate(feerate, ctx.ledger.manifest().min_carrier_feerate)?;
+            let (rebroadcast, rebroadcast_failed) = ctx.rebroadcast_pending()?;
+            // check every queued record again at the new tip; drop the ones that no longer pass
+            let (mut ok, refused) = check_queue(
+                &ctx.ledger,
+                &ctx.verifier,
+                &ctx.keys,
+                ctx.cfg.policy(),
+                ctx.queue()?,
+            );
+            for (path, e) in refused {
+                ctx.log_rejected(json!({"file": file_name(&path), "reason": e.to_string()}))?;
+                std::fs::remove_file(&path)?;
             }
+            // a record of a pending batch waits for the end of that batch: applied, its nullifiers are
+            // spent and the next check drops it; released or cancelled, it is planned again
+            let pending = ctx.pending_nullifiers()?;
+            let mut held = Vec::new();
+            ok.retain(|(path, c)| {
+                let hold = is_pending(c.record(), &pending);
+                if hold {
+                    held.push(file_name(path));
+                }
+                !hold
+            });
             // F URGENT 29: a record already spent by a carrier in the mempool stays queued but is
             // not planned; if that carrier is mined, the next re-check drops the record
             let carried = carried_nullifiers(
                 &mempool_envelopes(&ctx.rpc).context("mempool check failed, nothing published")?,
             );
             let mut in_mempool = Vec::new();
-            ok.retain(|(path, c)| match mempool_carrier(&c.record, &carried) {
+            ok.retain(|(path, c)| match mempool_carrier(c.record(), &carried) {
                 Some(txid) => {
-                    in_mempool.push(
-                        json!({"file": path.file_name().map(|f| f.to_string_lossy().to_string()),
-                        "carrier": txid.to_string()}),
-                    );
+                    in_mempool.push(json!({"file": file_name(path), "carrier": txid.to_string()}));
                     false
                 }
                 None => true,
             });
             let queue: Vec<Checked> = ok.iter().map(|(_, c)| c.clone()).collect();
-            let tip = ctx.ledger.tip().map(|t| t.0).unwrap_or(0);
+            let tip = ctx.tip();
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_secs();
             let allowance =
                 unpaid_allowance(&ctx.cfg.unpaid_budget, &ctx.unpaid_spent()?, tip, now);
-            let plan = plan_envelopes(&queue, max_batch, tip, shallow_alone, allowance, feerate);
-            let mut published = Vec::new();
-            for env in &plan {
-                let records: Vec<Vec<u8>> = env.iter().map(|&i| queue[i].bytes.clone()).collect();
-                let in_env: Vec<&Checked> = env.iter().map(|&i| &queue[i]).collect();
-                let unpaid = in_env.iter().filter(|c| c.unpaid).count() as u32;
-                let unpaid_sat = unpaid_cost(&in_env, feerate);
-                let payload = encode_payload(&records);
-                let key = ctx.keys.commit_key(&payload);
-                let prepared = prepare_publish(
-                    &ctx.rpc,
-                    &ctx.cfg.wallet,
-                    &key,
-                    &payload,
-                    feerate,
-                    min_feerate as f64,
-                )?;
-                let op = prepared.commit_outpoint();
-                let entry = Pending {
-                    commit_txid: op.txid.to_string(),
-                    commit_vout: op.vout,
-                    reveal_txid: prepared.reveal.compute_txid().to_string(),
-                    nullifiers: env.iter().flat_map(|&i| nf_hex(&queue[i].record)).collect(),
-                    expiry_height: env
-                        .iter()
-                        .map(|&i| queue[i].record.expiry_height)
-                        .min()
-                        .unwrap_or(u32::MAX),
-                    payload_sha256: sha256::Hash::hash(&payload).to_string(),
-                    commit_hex: bitcoin::consensus::encode::serialize_hex(&prepared.commit),
-                    reveal_hex: bitcoin::consensus::encode::serialize_hex(&prepared.reveal),
-                };
-                // R-5: everything needed to cancel the commit is on disk before anything is broadcast
-                std::fs::write(
-                    ctx.dir
-                        .join(format!("pending/{}.payload", entry.commit_txid)),
-                    &payload,
-                )?;
-                std::fs::write(
-                    ctx.dir.join(format!("pending/{}.json", entry.commit_txid)),
-                    serde_json::to_vec_pretty(&entry)?,
-                )?;
-                // charged before broadcasting: a crash after it can only overstate the spending
-                if unpaid > 0 {
-                    let spend = UnpaidSpend {
-                        time: now,
-                        height: tip,
-                        records: unpaid,
-                        sat: unpaid_sat,
-                    };
-                    append_line(&ctx.dir.join("unpaid.jsonl"), &serde_json::to_value(spend)?)?;
+            let plan = plan_envelopes(
+                &queue,
+                max_batch.get(),
+                tip,
+                shallow_alone,
+                allowance,
+                feerate,
+            );
+            let (mut published, mut envelopes, mut unpublished) = (0, Vec::new(), Vec::new());
+            for envelope in &plan {
+                let entries: Vec<&(PathBuf, Checked)> = envelope.iter().map(|&i| &ok[i]).collect();
+                match ctx.publish_envelope(&entries, feerate, now)? {
+                    Outcome::Published { records, report } => {
+                        published += records;
+                        envelopes.push(report);
+                    }
+                    Outcome::Unpublished(report) => unpublished.push(report),
                 }
-                let p = prepared.submit(&ctx.rpc, SubmitMode::PackageThenSequential)?;
-                append_line(
-                    &ctx.dir.join("published.jsonl"),
-                    &json!({"commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
-                    "commit_vout": p.commit_vout, "records": env.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat, "nullifiers": entry.nullifiers,
-                    "reveal_vsize": p.reveal_vsize, "reveal_fee_sat": p.reveal_fee_sat, "submitted_as": p.submitted_as}),
-                )?;
-                for &i in env {
-                    std::fs::remove_file(&ok[i].0)?;
-                }
-                published.push(
-                    json!({"records": env.len(), "unpaid": unpaid, "unpaid_sat": unpaid_sat,
-                    "commit": p.commit_txid.to_string(), "reveal": p.reveal_txid.to_string(),
-                    "reveal_vsize": p.reveal_vsize, "fee_sat": p.reveal_fee_sat}),
-                );
             }
-            let in_plan: usize = plan.iter().map(|e| e.len()).sum();
             println!(
                 "{}",
-                json!({"published": in_plan, "envelopes": published, "left_in_queue": queue.len() - in_plan + in_mempool.len(),
-                "in_mempool_carrier": in_mempool,
-                "unpaid_allowance": {"records": allowance.records, "sat": allowance.sat}, "rebroadcast": rebroadcast})
+                json!({"published": published, "envelopes": envelopes, "unpublished": unpublished,
+                "left_in_queue": ctx.queue()?.len(), "held_by_pending": held, "in_mempool_carrier": in_mempool,
+                "unpaid_allowance": {"records": allowance.records, "sat": allowance.sat},
+                "rebroadcast": rebroadcast, "rebroadcast_failed": rebroadcast_failed})
             );
         }
         Cmd::Recover { commit, feerate } => {
@@ -674,7 +817,7 @@ fn main() -> Result<()> {
                     entry.commit_vout
                 );
             }
-            if ctx.in_mempool(&entry.reveal_txid) {
+            if ctx.in_mempool(&entry.reveal_txid)? {
                 bail!(
                     "the reveal {} is in the mempool: nothing to recover",
                     entry.reveal_txid
@@ -694,9 +837,8 @@ fn main() -> Result<()> {
             let txid = recover_commit(&ctx.rpc, &ctx.cfg.wallet, &key, &payload, op, feerate)?;
             ctx.remove_pending(&entry.commit_txid)?;
             for h in &entry.nullifiers {
-                append_line(
-                    &ctx.dir.join("rejected.jsonl"),
-                    &json!({"nullifier": h, "reason": format!("commit {op} cancelled by {txid}")}),
+                ctx.log_rejected(
+                    json!({"nullifier": h, "reason": format!("commit {op} cancelled by {txid}")}),
                 )?;
             }
             println!(

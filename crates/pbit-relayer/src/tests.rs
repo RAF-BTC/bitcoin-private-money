@@ -1,17 +1,16 @@
 //! Unit tests. `FakeLedger` exists only here: it reproduces the precheck outputs that matter to the
-//! relayer (public inputs from M, spent nullifiers) so a REAL Groth16 proof can be produced and
+//! relayer (public inputs from M, spent nullifiers) so a REAL Halo 2 proof can be produced and
 //! verified without a chain. The binary uses `pbit_ledger::Ledger` (see `LedgerView for Ledger`).
 use super::*;
-use pbit_circuit::{
-    prove, setup_insecure_single_party, vk_id, InputWitness, OutputWitness, TransferWitness,
-};
+use pbit_circuit::{prove, vk_id, InputWitness, OutputWitness, ProverContext, TransferWitness};
 use pbit_core::encryption::{encrypt_outputs, NotePlaintext};
 use pbit_core::field::fr_from_u64;
+use pbit_core::manifest::{AssetInfo, VkEntry};
 use pbit_core::merkle::{MerklePath, Tree, DEPTH};
 use pbit_core::note::asset_from_manifest_id;
-use pbit_core::record::{Kind, EXPIRY_NONE};
+use pbit_core::record::{Kind, EXPIRY_NONE, PROOF_LEN, RECORD_VERSION};
 use pbit_core::MAGIC_REGTEST;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 const ANCHOR_HASH: [u8; 32] = [0xcd; 32];
 
@@ -49,9 +48,12 @@ fn sk(b: u8) -> SpendingKey {
 fn asset() -> Fr {
     asset_from_manifest_id(&[7u8; 36])
 }
-fn keys() -> &'static pbit_circuit::Keys {
-    static K: OnceLock<pbit_circuit::Keys> = OnceLock::new();
-    K.get_or_init(|| setup_insecure_single_party([0x2a; 32]))
+fn ctx() -> &'static Arc<ProverContext> {
+    static CTX: OnceLock<Arc<ProverContext>> = OnceLock::new();
+    CTX.get_or_init(|| Arc::new(ProverContext::new()))
+}
+fn verifier() -> &'static VerifierContext {
+    ctx().verifier()
 }
 fn relayer() -> RelayerKeys {
     RelayerKeys::from_seed64([9u8; 64])
@@ -111,7 +113,7 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
         &pts,
     );
     let mut rec = Record {
-        record_version: 0,
+        record_version: RECORD_VERSION,
         kind: Kind::Transfer,
         vk_index: 0,
         anchor_height: 100,
@@ -120,7 +122,7 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
         cm,
         epk,
         ct,
-        proof: [0u8; 192],
+        proof: [0u8; PROOF_LEN],
         v_pub_in: 0,
         v_pub_out: 0,
         issuer_sig: None,
@@ -132,7 +134,7 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
         asset: a,
         anchor_height: 100,
         anchor: tree.root(),
-        vk_id: vk_id(&keys().vk),
+        vk_id: vk_id(verifier()),
         spent: vec![],
     };
     let public = ledger.precheck(&rec, 121).unwrap();
@@ -163,7 +165,7 @@ fn transfer(fee: u64, fee_to: &Address) -> (FakeLedger, Vec<u8>) {
             rcm: rcm_from_rseed(&rseeds[j]),
         }),
     };
-    rec.proof = prove(&keys().pk, &public, &w).expect("witness satisfies R_transfer");
+    rec.proof = prove(ctx(), &public, &w).expect("witness satisfies R_transfer");
     (ledger, rec.encode())
 }
 
@@ -192,19 +194,15 @@ fn unpaid_copy(base: &Checked, k: u64) -> Checked {
 fn paid_record() -> (FakeLedger, Checked) {
     let r = relayer();
     let (l, b) = transfer(1, &r.address());
-    let c = check_record(&l, &verifiers(), &r, paid(1), &b).unwrap();
+    let c = check_record(&l, verifier(), &r, paid(1), &b).unwrap();
     (l, c)
-}
-
-fn verifiers() -> Vec<ProofCheck> {
-    verifiers_from_vk_bytes(&[pbit_circuit::vk_to_bytes(&keys().vk)]).unwrap()
 }
 
 #[test]
 fn valid_record_with_fee_to_relayer_is_accepted() {
     let r = relayer();
     let (l, bytes) = transfer(1, &r.address());
-    let c = check_record(&l, &verifiers(), &r, paid(1), &bytes).expect("accepted");
+    let c = check_record(&l, verifier(), &r, paid(1), &bytes).expect("accepted");
     assert_eq!(c.fee, 1);
     assert_eq!(c.height, 121);
 }
@@ -213,18 +211,17 @@ fn valid_record_with_fee_to_relayer_is_accepted() {
 fn tampered_proof_is_rejected_individually() {
     let r = relayer();
     let (l, mut bytes) = transfer(1, &r.address());
-    // flip one bit of the C point (last proof byte at offset 471 + 191): either undecodable or invalid
-    bytes[471 + 191] ^= 1;
-    let e = check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err();
-    assert!(
-        matches!(e, RelayError::BadProof | RelayError::Decode(_)),
-        "{e:?}"
-    );
+    // flip one bit of the last scalar: the record still decodes, the proof does not verify
+    let mut altered = Record::decode(&bytes).unwrap();
+    altered.proof[PROOF_LEN - 32] ^= 1;
+    bytes = altered.encode();
+    let e = check_record(&l, verifier(), &r, paid(1), &bytes).unwrap_err();
+    assert_eq!(e, RelayError::BadProof);
     // a valid proof for another record (bytes of M changed: memo) does not verify either
     let (l2, b2) = transfer(1, &r.address());
     let mut rec = Record::decode(&b2).unwrap();
     rec.memo = b"changed".to_vec();
-    let e = check_record(&l2, &verifiers(), &r, paid(1), &rec.encode()).unwrap_err();
+    let e = check_record(&l2, verifier(), &r, paid(1), &rec.encode()).unwrap_err();
     assert_eq!(e, RelayError::BadProof);
 }
 
@@ -235,16 +232,20 @@ fn ledger_rejection_and_unknown_vk() {
     let rec = Record::decode(&bytes).unwrap();
     l.spent.push(rec.nf[0]);
     assert_eq!(
-        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(1), &bytes).unwrap_err(),
         RelayError::Ledger(Reject::NullifierSpent)
     );
     l.spent.clear();
+    // the real ledger, whose precheck the binary uses, refuses a vk_index the manifest does not have
+    let real = Ledger::try_new(manifest(), [7u8; 36], ctx().clone()).unwrap();
+    let mut other_vk = rec.clone();
+    other_vk.vk_index = 1;
     assert_eq!(
-        check_record(&l, &[], &r, paid(1), &bytes).unwrap_err(),
-        RelayError::UnknownVk(0)
+        LedgerView::precheck(&real, &other_vk, 121).unwrap_err(),
+        Reject::UnknownVk
     );
     assert!(matches!(
-        check_record(&l, &verifiers(), &r, paid(1), &bytes[..600]).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(1), &bytes[..600]).unwrap_err(),
         RelayError::Decode(_)
     ));
 }
@@ -255,13 +256,13 @@ fn fee_note_checks() {
     // fee to someone else: output 2 does not decrypt with the relayer key
     let (l, bytes) = transfer(1, &sk(3).address());
     assert_eq!(
-        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(1), &bytes).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
     // fee below the relayer's minimum
     let (l, bytes) = transfer(1, &r.address());
     assert_eq!(
-        check_record(&l, &verifiers(), &r, paid(2), &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(2), &bytes).unwrap_err(),
         RelayError::FeeTooLow { got: 1, min: 2 }
     );
     // cm_2 not opening to the plaintext (direct check, proof not involved)
@@ -283,7 +284,7 @@ fn fee_note_checks() {
 fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     let r = relayer();
     let (l, b1) = transfer(1, &r.address());
-    let c1 = check_record(&l, &verifiers(), &r, paid(1), &b1).unwrap();
+    let c1 = check_record(&l, verifier(), &r, paid(1), &b1).unwrap();
     let tip = l.tip;
     assert_eq!(anchor_depth(&c1, tip), 21);
     let mut queue = vec![c1.clone(), c1.clone()]; // same nullifiers twice
@@ -296,7 +297,7 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
     );
     assert_eq!(
         plan_envelopes(&queue, 1, tip, false, UnpaidAllowance::NONE, 2.0),
-        vec![vec![0]]
+        vec![vec![0], vec![2]]
     );
     // R-1: anchors shallower than 6 blocks never share an envelope
     let mut shallow = c1.clone();
@@ -328,20 +329,218 @@ fn envelope_plan_disjoint_nullifiers_max_weight_and_anchor_depth() {
         vec![vec![0]],
         "same nullifiers once"
     );
-    // weight cap: 664-byte records, at most 595 fit under 400,000 WU (transport/README.md §5)
-    let big: Vec<Checked> = (0..600u64)
+}
+
+#[test]
+fn a_long_queue_fills_several_shared_envelopes() {
+    let (l, base) = paid_record();
+    let tip = l.tip;
+    assert_eq!(base.bytes.len(), 4_696);
+    let queue: Vec<Checked> = (0..200u64)
         .map(|i| {
-            let mut c = c1.clone();
+            let mut c = base.clone();
             c.record.nf = [fr_from_u64(10_000 + 2 * i), fr_from_u64(10_001 + 2 * i)];
             c
         })
         .collect();
-    let plan = plan_envelopes(&big, 1000, tip, false, UnpaidAllowance::NONE, 2.0);
-    assert_eq!(plan.len(), 1);
-    let refs: Vec<&[u8]> = plan[0].iter().map(|&i| big[i].bytes.as_slice()).collect();
-    assert!(reveal_weight_for(&refs) <= MAX_STANDARD_TX_WEIGHT);
-    println!("records in one standard envelope: {}", plan[0].len());
-    assert!(plan[0].len() >= 595);
+    let sizes = |queue: &[Checked], max_batch, unpaid| -> Vec<usize> {
+        let plan = plan_envelopes(queue, max_batch, tip, false, unpaid, 2.0);
+        // queue order is kept across envelopes
+        assert!(plan.concat().windows(2).all(|w| w[0] < w[1]), "{plan:?}");
+        plan.iter().map(Vec::len).collect()
+    };
+    // 84 TRANSFER records fill an envelope (transport/README.md §5.1)
+    assert_eq!(sizes(&queue, 1_000, UnpaidAllowance::NONE), [84, 84, 32]);
+    assert_eq!(sizes(&queue[..84], 1_000, UnpaidAllowance::NONE), [84]);
+    assert_eq!(sizes(&queue[..85], 84, UnpaidAllowance::NONE), [84, 1]);
+    assert_eq!(sizes(&queue[..85], 30, UnpaidAllowance::NONE), [30, 30, 25]);
+    // a MINT record is 72 bytes longer: 83 fill an envelope
+    let mints: Vec<Checked> = queue[..90]
+        .iter()
+        .map(|c| {
+            let mut c = c.clone();
+            c.bytes.extend([0u8; 72]);
+            c
+        })
+        .collect();
+    assert_eq!(sizes(&mints, 1_000, UnpaidAllowance::NONE), [83, 7]);
+    // unpaid records join the last envelope; one that opens an envelope is charged for its commit too
+    let mut mixed = queue[..83].to_vec();
+    mixed.extend((0..3).map(|k| unpaid_copy(&base, k)));
+    assert_eq!(sizes(&mixed, 1_000, ANY), [84, 2]);
+    let riding = unpaid_cost(&mixed[..84].iter().collect::<Vec<_>>(), 2.0);
+    let alone = unpaid_cost(&[&mixed[84]], 2.0);
+    let allow = |sat| UnpaidAllowance { records: 100, sat };
+    assert_eq!(sizes(&mixed, 1_000, allow(riding + alone)), [84, 1]);
+    assert_eq!(sizes(&mixed, 1_000, allow(riding + alone - 1)), [84]);
+    assert_eq!(sizes(&mixed, 1_000, allow(riding - 1)), [83]);
+}
+
+/// `proof` in place of the record's own.
+fn with_proof(record: &[u8], proof: [u8; PROOF_LEN]) -> Vec<u8> {
+    let mut r = Record::decode(record).unwrap();
+    r.proof = proof;
+    r.encode()
+}
+
+#[test]
+fn records_with_a_bad_proof_never_reach_a_plan() {
+    use bitcoin::secp256k1::rand::{rngs::StdRng, RngCore, SeedableRng};
+    let r = relayer();
+    let mut random = [0u8; PROOF_LEN];
+    StdRng::seed_from_u64(1).fill_bytes(&mut random);
+    // paid, and unpaid under the operator policy that waives the fee
+    for (fee_to, accept_unpaid) in [(r.address(), false), (sk(3).address(), true)] {
+        let policy = FeePolicy {
+            min_fee: 1,
+            accept_unpaid,
+        };
+        let (l, good) = transfer(1, &fee_to);
+        let mut altered = Record::decode(&good).unwrap().proof;
+        altered[PROOF_LEN / 2] ^= 1;
+        let queue = vec![
+            ("random", with_proof(&good, random)),
+            ("altered", with_proof(&good, altered)),
+            ("good", good),
+        ];
+        for (name, bytes) in &queue[..2] {
+            assert_eq!(
+                check_record(&l, verifier(), &r, policy, bytes).unwrap_err(),
+                RelayError::BadProof,
+                "{name} at submission"
+            );
+        }
+        // the same records read back from the queue directory
+        let (passed, refused) = check_queue(&l, verifier(), &r, policy, queue);
+        assert_eq!(
+            refused,
+            [
+                ("random", RelayError::BadProof),
+                ("altered", RelayError::BadProof)
+            ]
+        );
+        assert_eq!(passed.len(), 1);
+        assert_eq!(passed[0].0, "good");
+        assert_eq!(passed[0].1.unpaid(), accept_unpaid);
+        let checked: Vec<Checked> = passed.into_iter().map(|(_, c)| c).collect();
+        let plan = plan_envelopes(&checked, 84, l.tip, true, ANY, 2.0);
+        assert_eq!(plan, [[0]]);
+    }
+}
+
+#[test]
+fn a_pending_batch_is_released_only_when_its_reveal_is_settled() {
+    let none = PendingState::default();
+    // sent or not, absent from the mempool: another node may still bring it into a block
+    assert_eq!(release(none), None);
+    let in_mempool = PendingState {
+        reveal_in_mempool: true,
+        commit_confirmations: FINAL_CONFIRMATIONS,
+        commit_output_spent: true,
+        ..none
+    };
+    assert_eq!(release(in_mempool), None);
+    // the output of a commit that is in no block counts as spent for `gettxout`
+    let unconfirmed = PendingState {
+        commit_output_spent: true,
+        ..none
+    };
+    assert_eq!(release(unconfirmed), None);
+    // commit mined, reveal lost: `recover`, or send the reveal again
+    let commit_only = PendingState {
+        commit_confirmations: FINAL_CONFIRMATIONS,
+        funding_spent: true, // by the commit itself
+        ..none
+    };
+    assert_eq!(release(commit_only), None);
+    assert!(!commit_only.on_chain());
+    let void = PendingState {
+        commit_output_spent: true,
+        ..commit_only
+    };
+    assert_eq!(release(void), Some(Release::Void));
+    let applied = PendingState {
+        applied_confirmations: FINAL_CONFIRMATIONS,
+        ..void
+    };
+    assert_eq!(release(applied), Some(Release::Applied));
+    // one confirmation less: a reorg can still undo it, but there is nothing to send now
+    let young_void = PendingState {
+        commit_confirmations: FINAL_CONFIRMATIONS - 1,
+        ..void
+    };
+    let young_applied = PendingState {
+        applied_confirmations: FINAL_CONFIRMATIONS - 1,
+        ..void
+    };
+    for young in [young_void, young_applied] {
+        assert_eq!(release(young), None);
+        assert!(young.on_chain());
+    }
+    let conflicted = PendingState {
+        funding_spent: true,
+        ..unconfirmed
+    };
+    assert_eq!(release(conflicted), Some(Release::Conflicted));
+}
+
+fn manifest() -> Manifest {
+    let id = |b: &str| format!("{}i0", b.repeat(32));
+    Manifest {
+        activation_height: 1,
+        anchor_window: 2016,
+        asset: AssetInfo {
+            decimals: 0,
+            issuer_xonly: hex::encode(
+                SecretKey::from_slice(&[0x42; 32])
+                    .unwrap()
+                    .x_only_public_key(&Secp256k1::new())
+                    .0
+                    .serialize(),
+            ),
+            name: "PBIT-TEST".into(),
+            supply_cap: 1_000,
+        },
+        min_carrier_feerate: 1,
+        network: "regtest".into(),
+        poseidon_params_inscription: id("01"),
+        poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
+        protocol: "PBIT".into(),
+        source_inscription: id("04"),
+        source_sha256: "00".repeat(32),
+        spec_inscription: id("02"),
+        spec_sha256: "00".repeat(32),
+        version: 0,
+        vks: vec![VkEntry {
+            index: 0,
+            system: SYSTEM_V0.into(),
+            vk_inscription: id("03"),
+            vk_sha256: hex::encode(vk_id(verifier())),
+        }],
+    }
+}
+
+#[test]
+fn a_manifest_of_another_circuit_is_refused_with_its_reason() {
+    let m = manifest();
+    assert_eq!(parse_manifest(&m.canonical_json(), verifier()).unwrap(), m);
+    let refusal = |m: &Manifest| {
+        parse_manifest(&m.canonical_json(), verifier())
+            .unwrap_err()
+            .to_string()
+    };
+    let mut other = m.clone();
+    other.vks[0].vk_sha256 = "ab".repeat(32);
+    let e = refusal(&other);
+    assert!(
+        e.contains(&"ab".repeat(32)) && e.contains(&m.vks[0].vk_sha256),
+        "{e}"
+    );
+    // the manifests of the 664-byte records: another system, and fields this version does not have
+    let groth16 = "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1";
+    let old = format!(r#"{{"protocol":"PBIT","vks":[{{"index":0,"system":"{groth16}"}}]}}"#);
+    let e = parse_manifest(&old, verifier()).unwrap_err().to_string();
+    assert!(e.contains(groth16) && e.contains(SYSTEM_V0), "{e}");
 }
 
 #[test]
@@ -349,9 +548,11 @@ fn fee_note_is_checked_before_ledger_and_proof() {
     // R-3: a record not addressed to this relayer is refused on the fee note, before precheck/proof
     let r = relayer();
     let (mut l, bytes) = transfer(1, &sk(3).address());
-    l.spent.push(Record::decode(&bytes).unwrap().nf[0]);
+    let mut rec = Record::decode(&bytes).unwrap();
+    l.spent.push(rec.nf[0]);
+    rec.proof = [0u8; PROOF_LEN];
     assert_eq!(
-        check_record(&l, &[], &r, paid(1), &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(1), &rec.encode()).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
 }
@@ -366,25 +567,25 @@ fn unpaid_policy_off_and_on() {
     // fee note addressed to another relayer (the fallback case of spec §10)
     let (mut l, bytes) = transfer(1, &sk(3).address());
     assert_eq!(
-        check_record(&l, &verifiers(), &r, paid(1), &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, paid(1), &bytes).unwrap_err(),
         RelayError::FeeNoteUnreadable,
         "policy off (default)"
     );
     assert!(!FeePolicy::default().accept_unpaid);
-    let c = check_record(&l, &verifiers(), &r, unpaid, &bytes).expect("policy on");
+    let c = check_record(&l, verifier(), &r, unpaid, &bytes).expect("policy on");
     assert!(c.unpaid);
     assert_eq!(c.fee, 0);
     // the policy waives only the fee: ledger and proof checks still apply
     l.spent.push(c.record.nf[0]);
     assert_eq!(
-        check_record(&l, &verifiers(), &r, unpaid, &bytes).unwrap_err(),
+        check_record(&l, verifier(), &r, unpaid, &bytes).unwrap_err(),
         RelayError::Ledger(Reject::NullifierSpent)
     );
     l.spent.clear();
     let mut tampered = c.record.clone();
     tampered.memo = b"changed".to_vec();
     assert_eq!(
-        check_record(&l, &verifiers(), &r, unpaid, &tampered.encode()).unwrap_err(),
+        check_record(&l, verifier(), &r, unpaid, &tampered.encode()).unwrap_err(),
         RelayError::BadProof
     );
     // a fee note that does decrypt keeps the paid rules: below the minimum, or not opening cm_2
@@ -394,17 +595,17 @@ fn unpaid_policy_off_and_on() {
         accept_unpaid: true,
     };
     assert_eq!(
-        check_record(&l, &verifiers(), &r, policy, &own).unwrap_err(),
+        check_record(&l, verifier(), &r, policy, &own).unwrap_err(),
         RelayError::FeeTooLow { got: 1, min: 2 }
     );
     let mut wrong = Record::decode(&own).unwrap();
     wrong.cm[2] = wrong.cm[1];
     assert_eq!(
-        check_record(&l, &verifiers(), &r, unpaid, &wrong.encode()).unwrap_err(),
+        check_record(&l, verifier(), &r, unpaid, &wrong.encode()).unwrap_err(),
         RelayError::FeeNoteMismatch
     );
-    // paid records are published before unpaid ones
-    let paid_rec = check_record(&l, &verifiers(), &r, unpaid, &own).unwrap();
+    // paid records are published before unpaid ones, and an unpaid one never takes their place
+    let paid_rec = check_record(&l, verifier(), &r, unpaid, &own).unwrap();
     assert!(!paid_rec.unpaid);
     let mut c = c;
     c.record.nf = [fr_from_u64(4001), fr_from_u64(4002)];
@@ -415,7 +616,7 @@ fn unpaid_policy_off_and_on() {
     );
     assert_eq!(
         plan_envelopes(&queue, 1, l.tip, false, ANY, 2.0),
-        vec![vec![1]]
+        vec![vec![1], vec![0]]
     );
 }
 
@@ -492,8 +693,12 @@ fn unpaid_budget_per_day() {
     let riding2 = unpaid_cost(&[&paid_rec, &u0, &u1], 2.0);
     assert_eq!(unpaid_cost(&[&paid_rec], 2.0), 0);
     assert!(alone1 > fee_for(COMMIT_VSIZE_FOR_BUDGET, 2.0) && alone1 < alone2);
-    assert!(riding2 < alone1, "{riding2} {alone1}");
-    println!("unpaid cost at 2 sat/vB: alone {alone1}, two alone {alone2}, two next to a paid record {riding2}");
+    assert!(riding2 < alone2, "{riding2} {alone2}");
+    // the figures behind DEFAULT_UNPAID_BUDGET
+    let riding1 = unpaid_cost(&[&paid_rec, &u0], 2.0);
+    assert_eq!((alone1, riding1), (3_072, 2_362));
+    let cap = DEFAULT_UNPAID_BUDGET.max_sat_per_day;
+    assert_eq!((cap / alone1, cap / riding1), (6, 8));
     let allow = |sat| UnpaidAllowance { records: 100, sat };
     let queue = vec![u0.clone(), u1.clone()];
     assert!(plan_envelopes(&queue, 10, tip, false, allow(alone1 - 1), 2.0).is_empty());

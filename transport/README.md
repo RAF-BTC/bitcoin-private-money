@@ -1,11 +1,11 @@
 # transport/ — PBIT v0 on Bitcoin: envelope, raw-block reading, ord
 
-Owner: A. Date: 2026-12-17. Normative base: `spec/PBIT-v0.md` DRAFT 0.2 §7 and §8.2 (V-1).
-§5.1 and §8 were added on 2026-12-20 for DRAFT 0.12, where a TRANSFER record is 4,696 B and a MINT
-record 4,768 B. `pbit-btc` treats records as opaque bytes, so §1–§4 and §6 are unchanged.
-Code: `crates/pbit-btc`. Independent vectors: `transport/vectors/envelope_v0.json`, produced by
-`transport/gen_vectors.py` with the Python library `research/A-core/scripts/btclib.py`, which
-passes the BIP340 and BIP341 test vectors and shares no code with the Rust crate.
+Owner: A. Normative base: `spec/PBIT-v0.md` DRAFT 0.14 §7 and §8.2 (V-1). A TRANSFER record is
+4,696 B and a MINT record 4,768 B; `pbit-btc` treats records as opaque bytes.
+Code: `crates/pbit-btc` (§1–§6, §8, §9) and `crates/pbit-relayer` (§7).
+Independent vectors: `transport/vectors/envelope_v0.json`, produced by `transport/gen_vectors.py`
+with the Python library `research/A-core/scripts/btclib.py`, which passes the BIP340 and BIP341 test
+vectors and shares no code with the Rust crate.
 
 ## 1. Envelope (encoder)
 
@@ -100,8 +100,8 @@ The provisional reader in `crates/pbit-ledger/src/chain.rs` (B) agrees with all 
   push after `OP_IF` is `"ord"` (`src/inscriptions/envelope.rs:160-163`). A PBIT envelope
   produces no inscription: wave 1, case D3 in `research/A-core/logs/60_discriminant.json`. A
   reveal also creates no sat-bound object, and ord does not show it in its explorer.
-- **G5 artifacts are standard ord inscriptions** (spec §7.3): manifest, VK, Poseidon
-  parameters, spec and HTML verifier.
+- **G5 artifacts are standard ord inscriptions** (spec §7.3): manifest, pinned verifying-key text,
+  source archive, Poseidon parameters, spec and HTML verifier.
   - `manifest_id_bytes` = 36 B (txid in internal order ‖ u32 index).
   - For a single-inscription reveal the index is 0.
 - **Reading G5 artifacts without ord:** parse the ord envelope (tag `01` = content-type, empty
@@ -127,24 +127,7 @@ Before the change every reveal was 28 vB larger.
 In every case commit and reveal were accepted as a 1p1c package and mined in the same block at
 positions 1 and 2. The commit's size depends on the inputs the Core wallet picks.
 
-Model for a batch of K records of 664 B (the Groth16 record, before DRAFT 0.12), one envelope with
-the payload `varint(K) ‖ (varint(664) ‖ record)*` (btclib, the same model as wave 1, which matched
-the node on 36/36 transactions). The model's reveal pays to a P2TR output: today's reveal, with its
-OP_RETURN output, is 28 vB smaller (272 vB for one record, measured in §5.1):
-
-| K | Payload B | Reveal vB | vB per record |
-|---|---|---|---|
-| 1 | 668 | 300 | 300.0 |
-| 2 | 1,335 | 468 | 234.0 |
-| 8 | 5,337 | 1,474 | 184.2 |
-| 32 | 21,345 | 5,499 | 171.8 |
-| 128 | 85,377 | 21,600 | 168.8 |
-| 595 | 396,868 | 99,922 | 167.9 (maximum standard: 400,000 WU) |
-
-596 records exceed 400,000 WU and are non-standard. A reveal with more than ~5 records exceeds
-1000 vB and cannot be a TRUC child.
-
-### 5.1 Records of 4,696 B (DRAFT 0.12), measured
+### 5.1 Records of 4,696 B, measured
 
 Every figure below is a size reported by Core v32.1 (`getmempoolentry`, `getblock`) on a regtest
 node started with `-acceptnonstdtxn=0` and default mempool policy otherwise. One row per experiment:
@@ -160,7 +143,6 @@ nodes in a temporary directory, runs `crates/pbit-btc/tests/large_records.rs` an
 | reveal with 1 MINT record | 1,304 | 5,214 |
 | each further record in the same envelope | 1,181.53 | 4,726.13 |
 | fixed cost per carrier (commit + reveal without its record) | 258.47 | 1,030.87 |
-| control: reveal with 1 record of 664 B | 272 | 1,086 |
 
 One envelope with K TRANSFER records, payload `varint(K) ‖ (varint(4696) ‖ record)*`, commit and
 reveal submitted together with `submitpackage` at 1 sat/vB, mined and read back:
@@ -221,115 +203,131 @@ reveal submitted together with `submitpackage` at 1 sat/vB, mined and read back:
 
 ## 7. Relayer (`crates/pbit-relayer`)
 
-This section still describes the relayer for the 664-byte Groth16 record: the crate is ported in
-phase 2 of `decisions/04-halo2-migration.md`. Its sizes and fees (595 records per envelope, 1,044
-sat for an unpaid record) are those of that record; `research/A-core/REPORT-wave5-transport.md` §8
-lists what changes.
-
-**Library.** For each record, `check_record` runs, in order:
+**Checks.** For each record, `check_record` runs, cheapest first:
 1. `Record::decode`;
-2. `Ledger::precheck` at `tip + 1` (B's V0–V6, the same code as `apply_block`);
-3. `pbit_circuit::verify` on the record's proof **alone**;
-4. the fee note: `ct_2` must decrypt with the relayer's `ivk_enc`, its plaintext must open `cm_2` to
-   the relayer's `a_pk` in the deployment asset, and its value must be at least `min_fee`.
+2. the fee note: `ct_2` must decrypt with the relayer's `ivk_enc`, its plaintext must open `cm_2` to
+   the relayer's `a_pk` in the deployment asset, and its value must be at least `min_fee`;
+3. `Ledger::precheck` at `tip + 1` (V0–V6, the same code as `apply_block`);
+4. `pbit_circuit::verify` on the record's proof **alone** (6.5–6.9 ms).
 
-**Unpaid fallback (spec DRAFT 0.10 §10, F URGENT 19).** `FeePolicy { min_fee, accept_unpaid }`.
-With `accept_unpaid` (off by default; `init --accept-unpaid`, stored in `config.json`), a record
-whose `ct_2` does not decrypt with the relayer's key is accepted as unpaid work (`unpaid: true`,
-fee 0). This covers a user whose chosen relayer is silent. The record is unchanged, so its fee note still
-pays the relayer it is addressed to, once any relayer publishes it. Everything else still applies: a fee note
-that does decrypt must open `cm_2` and reach `min_fee`, and precheck and proof are unchanged.
-`plan_envelopes` puts paid records before unpaid ones, so unpaid work never pushes paid records out
-of an envelope.
+One proof that does not verify, even 4,224 random bytes, voids every record of its envelope (spec
+§8.2.3). So there is no way around step 4: `plan_envelopes` takes only `Checked` values, and only
+`check_record` makes them. `publish` runs all four checks again on every file of the queue, paid or
+unpaid; a file that fails is dropped and logged in `rejected.jsonl`.
 
-**Unpaid budget (spec DRAFT 0.11 §10, F URGENT 25).** Without a cap, `accept_unpaid` is unlimited
-free work. F's case: Alice paid herself three times, and the relayer spent 2,562 sat while she spent
-nothing. `UnpaidBudget` caps it. The values are set at `init` and stored in `config.json`:
+**Envelopes.** `plan_envelopes` puts paid records before unpaid ones, each in queue order, with
+disjoint nullifiers across the whole plan.
+- Records with an anchor at least 6 blocks deep share envelopes. An envelope is closed at the first
+  record that exceeds `--max-batch` or 400,000 WU (84 TRANSFER or 83 MINT records), and that record
+  opens the next one. One `publish` sends as many envelopes as the queue fills.
+- Shallower records wait, or with `--shallow-alone` each travels in an envelope of its own (spec §10,
+  R-1).
+- `check_feerate` refuses feerates under the manifest floor.
+
+**Funding.** Every envelope is funded with `Coins::Confirmed`: two large envelopes linked by
+unconfirmed change do not fit in one cluster (§8). The funding wallet therefore needs one confirmed
+coin per envelope and block; a full envelope costs about 199,000 sat at 2 sat/vB. When the coins run
+out, `publish` sends what it can, leaves the other records queued and lists the envelopes it could not
+fund under `unpublished`.
+
+**Unpaid fallback (spec §10, F URGENT 19).** `FeePolicy { min_fee, accept_unpaid }`. With
+`accept_unpaid` (off by default; `init --accept-unpaid`), a record whose `ct_2` does not decrypt with
+the relayer's key is accepted as unpaid work (`unpaid: true`, fee 0). This covers a user whose chosen
+relayer is silent. The record is unchanged, so its fee note still pays the relayer it is addressed to.
+Everything else still applies: a fee note that does decrypt must open `cm_2` and reach `min_fee`, and
+precheck and proof are unchanged.
+
+**Unpaid budget (spec §10, F URGENT 25).** `UnpaidBudget` caps that work. The values are set at
+`init` and stored in `config.json`:
 
 | Limit | Flag | Default |
 |---|---|---|
 | unpaid records published per block (counted at the tip height of each `publish`) | `--unpaid-max-per-block` | 1 |
-| sats charged to unpaid records in any 24 hours | `--unpaid-max-sat-per-day` | 5,000 |
+| sats charged to unpaid records in any 24 hours | `--unpaid-max-sat-per-day` | 20,000 |
 | unpaid records waiting in the queue (each is verified again at every `publish`) | `--unpaid-max-queued` | 10 |
 
-- An unpaid record is charged the reveal fee it adds to the paid records' reveal. With no paid
-  record in the envelope, it is charged the whole reveal fee plus a 250 vB commit (two P2WPKH
-  inputs, the commit output and a P2TR change output, rounded up).
-- Measured at 2 sat/vB (unit test): one TRANSFER alone 1,044 sat; two alone 1,380 sat; two next to a
-  paid record 670 sat. With the default cap, that is about 5 to 15 unpaid records a day.
+- An unpaid record is charged the reveal fee it adds to the paid records' reveal. In an envelope
+  without paid records, it is charged the whole reveal fee plus a 250 vB commit (two P2WPKH inputs,
+  the commit output and a P2TR change output, rounded up).
+- At 2 sat/vB (unit test `unpaid_budget_per_day`): one TRANSFER in an envelope without paid records
+  3,072 sat, one next to a paid record 2,362 sat. The default cap allows 6 to 8 unpaid records a day.
 - Each publication with unpaid records is logged in `unpaid.jsonl` **before** broadcast, so a crash
-  can only overstate the spending.
-- Unpaid records never travel alone, even with `--shallow-alone`: they wait until their anchor is
-  at least 6 blocks deep.
+  can only overstate the spending. The charge is taken back when nothing was broadcast.
+- Unpaid records wait until their anchor is at least 6 blocks deep, even with `--shallow-alone`.
 - `submit` refuses an unpaid record when `max_queued` unpaid records are already waiting
   (`UnpaidQueueFull`).
 
-`check_record` runs the cheapest check first (fee note, then precheck, then proof; C review R-3).
-`plan_envelopes` keeps queue order (paid records first), disjoint nullifiers and a reveal of at most 400,000 WU (595
-TRANSFER records). Records with an anchor at least 6 blocks deep share one envelope (at most N).
-Shallower records wait, or with `--shallow-alone` each travels in an envelope of its own (spec 0.8
-§10, R-1). `check_feerate` refuses feerates under the manifest floor.
-
-**Binary.** State lives in a directory: config, seed (0600), ledger state, VKs, queue, published and
-rejected logs. Commands:
-- `init` creates the state and syncs the ledger;
+**Binary.** The state directory holds the config, the mnemonic (0600), the manifest, the ledger state,
+the queue, the pending batches and the logs. The verifying key is derived from the circuit at every
+start and must match the manifest: there is no key file. Commands:
+- `init` checks the manifest against `--manifest-sha256` (spec §9 pin), its proof system and its
+  verifying key, creates the state and syncs the ledger;
 - `address` prints the PBIT address to which users pay the fee;
 - `submit <file>` accepts raw bytes or hex, runs the four checks and refuses a nullifier that is
-  already queued;
+  already queued or in a pending batch;
 - `publish --max-batch N --feerate F [--shallow-alone]` does, in order:
-  - re-sends pending commits and reveals that a reorg evicted from the mempool. Their
-    anti-fee-sniping nLockTime is non-final at the old tip's height, so Core drops them;
-  - re-checks the whole queue at the new tip;
-  - refuses records whose nullifiers are in a reveal of its own still in the mempool (R-2);
-  - leaves out of the plan, but keeps queued, records whose nullifier is already spent by
-    someone else's carrier in the mempool (F URGENT 29). `pbit_btc::mempool_envelopes` reads
-    those carriers with the block rule. If the carrier is mined, the next re-check drops the
-    record; if the carrier disappears, the record is published. If the mempool cannot be read,
-    nothing is published;
+  - sends again the pending batches whose reveal is neither in the mempool nor in a block, commit and
+    reveal together
+    with `submit_pair`. A reorg can evict them: their anti-fee-sniping nLockTime is non-final at a
+    lower height;
+  - checks the whole queue again at the new tip;
+  - holds the records of a pending batch (`held_by_pending`);
+  - holds the records whose nullifier is already spent by someone else's carrier in the mempool
+    (`in_mempool_carrier`, F URGENT 29). `pbit_btc::mempool_envelopes` reads those carriers with the
+    block rule. If the carrier is mined, the next check drops the record; if it disappears, the record
+    is published. If the mempool cannot be read, nothing is published;
   - for each planned envelope, writes `pending/<commit>.json` and `.payload` (commit outpoint,
     payload SHA-256, nullifiers, raw commit and reveal) **before** broadcasting (R-5);
 - `recover --commit txid:vout` cancels a pending commit whose reveal is lost. It spends the commit
   through the key path; when the remainder would be dust, the cancellation has a single
-  OP_RETURN output and the whole commit value goes to fees. The envelope is never published;
-- `status`;
-- an unreadable `ledger.json` (for example an older state format) is rebuilt from the pinned
-  manifest and the saved VKs by syncing from the activation height (R-4).
+  OP_RETURN output and the whole commit value goes to fees. The envelope is never published. Records
+  of that batch that are still queued are planned again;
+- `status`.
+
+An unreadable `ledger.json` is rebuilt from the pinned manifest by syncing from the activation height
+(R-4). A state directory made for the 664-byte records is refused with an instruction.
+
+**Failed submissions.** `submit_pair` says by type what the network may hold:
+- `SubmitError::NothingBroadcast`: the node would refuse the reveal, or refused the commit. The
+  relayer removes the pending entry, takes back the unpaid charge and leaves the records queued.
+- `SubmitError::RevealMissing`: the commit went out without its reveal, or a send got no answer. The
+  entry stays, its records are held, and the next `publish` sends the same pair again.
+
+**Pending batches.** The nullifiers of a batch stay blocked while its reveal can still be mined. Being
+absent from the mempool is not enough: a second reveal with the same records would be paid and void.
+They are free as soon as a block spends the commit output: from there the ledger decides, and a payment
+that a reorg made void can be made again at once.
+
+The files of the batch are kept longer, because after a reorg they are what sends the pair again or
+cancels its commit. They are deleted (`release`) when one of these holds:
+- *Applied*: the ledger applied a record of the reveal, with 6 confirmations.
+- *Void*: the commit has 6 confirmations, its output is spent in a block, the reveal is not in the
+  mempool and the ledger applied nothing.
+- *Conflicted*: the commit is in no block and a block spent one of its coins in another transaction.
+- `recover` cancelled the commit.
+
+*Void* and *Conflicted* are decided only while the ledger is at the node's tip, and are logged in
+`rejected.jsonl`.
 
 **Tests.**
-- 14 unit tests with a real Groth16 proof, including `unpaid_policy_off_and_on`,
-  `unpaid_budget_per_block`, `unpaid_budget_per_day`, `unpaid_records_never_travel_alone` and
-  `records_spent_by_a_mempool_carrier_are_found`.
-- End-to-end `unpaid_budget_per_block_per_day_and_never_alone` (CLI relayer, real ledger). With
-  limits of 1 per block, 2,500 sat per day and 4 queued:
-  - a fifth unpaid record is refused;
-  - the shallow unpaid record waits even with `--shallow-alone`;
-  - one unpaid record is published per block;
-  - the third is held by the daily cap;
-  - the two published records are applied;
-  - when Alice publishes the third record herself, the relayer reports it under
-    `in_mempool_carrier`, does not publish it, and drops it after the block. The `FakeLedger` used for them lives only in
-  `src/tests.rs` and stands in for `precheck` there.
-- 1 end-to-end test, `shallow_anchor_reorg_pending_and_recover`, passed 3 runs out of 3:
-  - a deep record H and a shallow record M are published in separate envelopes;
-  - M's anchor is reorganised;
-  - H is applied and M is void on its own;
-  - the second submission of H is refused;
-  - a commit whose reveal is lost after a node restart without mempool is cancelled with no
-    envelope on-chain;
-  - the ledger state is rebuilt.
-- 1 further end-to-end test on regtest with the real `Ledger` and the CLI binary:
-  - MINT 100 self-published;
-  - TRANSFER 37/62/1 with the fee note to the CLI relayer; a second relayer refuses it, and
-    accepts it as unpaid work with `accept_unpaid` (real precheck and proof);
-  - `publish --feerate 0.5` refused;
-  - duplicate submission and malformed record refused;
-  - a carrier under the floor mined and ignored;
-  - the relayed batch applied;
-  - relayer digest equal to the test ledger's digest.
-- Logs in `research/A-core/logs/wave2/relayer_*.log`, `research/A-core/logs/wave3/` and
-  `research/A-core/logs/wave4/`.
-- Default node paths derive from `CARGO_MANIFEST_DIR`, so the regtest tests run from any working
-  directory. The wallet binary `pbit` must be built in the same target directory.
+- 18 unit tests with real Halo 2 proofs, among them `records_with_a_bad_proof_never_reach_a_plan` and
+  `a_long_queue_fills_several_shared_envelopes`. The `FakeLedger` in `src/tests.rs` stands in for
+  `precheck` there. 2 command-line tests without a node (`tests/cli.rs`).
+- 5 end-to-end tests on regtest with the real `Ledger` and the CLI binary (`tests/regtest_e2e.rs`,
+  ignored by default; node and wallet in its header):
+  - `mint_then_relayed_transfer_with_fee_floor`: a carrier under the floor is mined and ignored, the
+    relayed record is applied, and `pbit` restored from the relayer's words spends its fee. It needs
+    the wallet binary `pbit` in the same target directory;
+  - `shallow_anchor_reorg_pending_and_recover`: a reorg of a shallow anchor voids only its own
+    envelope; a commit whose reveal is lost is cancelled; the ledger state is rebuilt;
+  - `unpaid_budget_per_block_per_day_and_never_alone`: 1 record per block, 7,500 sat per day and 4
+    queued; a record that its owner publishes first is not published again;
+  - `a_queue_over_84_records_needs_one_confirmed_coin_per_envelope`: 90 records go out in one
+    `publish` as 84 + 6 and are all applied, next to two queue files with a bad proof that are
+    dropped; a reorg removes both envelopes, the node loses its mempool, and the relayer sends them
+    again; with one confirmed coin, the second of two envelopes waits a block;
+  - `failed_submissions_never_lead_to_a_second_reveal`: refused, half-sent and unanswered submissions
+    through a proxy, and the release of a conflicted batch.
 
 **Backup.** The relayer seed is a 12-word BIP-39 mnemonic (spec §3.1). It is shown once by
 `init`, together with the birth height, and kept in `mnemonic.txt` (mode 0600, directory 0700).
@@ -339,9 +337,6 @@ address. Commit keys depend only on the seed and the payload (spec DRAFT 0.9 §3
 relayer never reuses a key on a different payload. `recover` re-derives the key from
 `pending/<txid>.payload` after checking its SHA-256. The same payload published twice gets the same
 commit address; R-2 and `pending/` stop the relayer from doing that.
-
-`init` also requires `--manifest-sha256` and refuses a manifest file that does not match it
-(spec §9 pin).
 
 ## 8. Mempool limits for commit and reveal (Core v32.1, measured)
 
@@ -371,9 +366,22 @@ its commits were confirmed.
   was broadcast"). The same pair is accepted as a package after the next block.
 - **Funding.** A commit that spends the unconfirmed change of an earlier pair joins that pair's
   cluster. Whoever publishes more than one large envelope between two blocks needs one confirmed
-  coin per envelope. A single-record publisher is limited by the wallet instead: 13 publications
+  coin per envelope: `prepare_publish_from` with `Coins::Confirmed` uses no other coins and fails with
+  `CannotFund` when there are none. A single-record publisher is limited by the wallet instead: 13 publications
   from one coin between two blocks.
 - **No fee bump.** The reveal has no spendable output and its fee is the commit value, so it can be
   neither bumped by a child nor replaced without a new commit. At the largest size each 1 sat/vB
   is about 100,000 sat.
 
+## 9. RPC connection
+
+bitcoind closes a connection after 30 s without requests. `Rpc` keeps one connection open, so a call
+after a pause can find it dead ("Connection reset by peer"). The call is repeated once on a new
+connection only when that cannot run it twice:
+- the client had not started to send the body of the request, which holds for a connection that died
+  while idle, whatever the method;
+- or the method is read-only.
+
+A send that may have reached the node is not repeated: a reveal mined in the meantime would come back
+as "missing inputs". The error then says that the node may have executed the request, and `submit_pair`
+reports `RevealMissing`.

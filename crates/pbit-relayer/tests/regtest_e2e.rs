@@ -1,4 +1,4 @@
-//! End-to-end on an isolated regtest node, real Groth16 proofs, real `pbit_ledger::Ledger`:
+//! End-to-end on an isolated regtest node, real Halo 2 proofs, real `pbit_ledger::Ledger`:
 //! MINT 100 → Alice (self-published); TRANSFER Alice → Bob 37 / Alice 62 / relayer fee 1, handed to
 //! the relayer; the same record first carried at 0.5 sat/vB (mined, ignored by V-1); then published
 //! by the relayer at 2 sat/vB (applied). Ignored by default:
@@ -14,25 +14,31 @@ use pbit_btc::publish::{
     submit_pair, wallet_script, SubmitMode,
 };
 use pbit_btc::{publish_with, CommitInfo, Rpc};
-use pbit_circuit::{
-    prove, setup_insecure_single_party, vk_id, vk_to_bytes, InputWitness, OutputWitness,
-    TransferWitness,
-};
+use pbit_circuit::{prove, vk_id, InputWitness, OutputWitness, ProverContext, TransferWitness};
 use pbit_core::address::decode_address;
 use pbit_core::encryption::{encrypt_outputs, NotePlaintext};
 use pbit_core::field::fr_from_u64;
-use pbit_core::manifest::{AssetInfo, Manifest, VkEntry};
+use pbit_core::manifest::{AssetInfo, Manifest, VkEntry, SYSTEM_V0};
 use pbit_core::merkle::{MerklePath, DEPTH};
 use pbit_core::note::{rcm_from_rseed, rho_out, Address, Note, SpendingKey};
-use pbit_core::record::{encode_payload, Kind, Record, EXPIRY_NONE};
+use pbit_core::record::{encode_payload, Kind, Record, EXPIRY_NONE, PROOF_LEN, RECORD_VERSION};
 use pbit_core::MAGIC_REGTEST;
 use pbit_ledger::{Ledger, Reject};
 use pbit_relayer::{
-    check_feerate, check_record, verifiers_from_vk_bytes, FeePolicy, RelayError, RelayerKeys,
+    check_feerate, check_record, FeePolicy, RelayError, RelayerKeys, FINAL_CONFIRMATIONS,
 };
-use serde_json::json;
+use serde_json::{json, Value};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::{Arc, Mutex, OnceLock};
+
+/// One proving context for the whole test binary; the test ledgers verify with it.
+fn ctx() -> Arc<ProverContext> {
+    static CTX: OnceLock<Arc<ProverContext>> = OnceLock::new();
+    CTX.get_or_init(|| Arc::new(ProverContext::new())).clone()
+}
 
 /// `rel` under the repository root, independent of the working directory.
 fn repo_path(rel: &str) -> PathBuf {
@@ -113,8 +119,8 @@ struct Out {
     rseed: [u8; 32],
 }
 
-/// Regtest manifest for `keys`, active from `activation_height`.
-fn test_manifest(keys: &pbit_circuit::Keys, activation_height: u32) -> Manifest {
+/// Regtest manifest for this build's circuit, active from `activation_height`.
+fn test_manifest(activation_height: u32) -> Manifest {
     Manifest {
         activation_height,
         anchor_window: 2016,
@@ -129,15 +135,16 @@ fn test_manifest(keys: &pbit_circuit::Keys, activation_height: u32) -> Manifest 
         poseidon_params_inscription: format!("{}i0", "01".repeat(32)),
         poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
         protocol: "PBIT".into(),
+        source_inscription: format!("{}i0", "04".repeat(32)),
+        source_sha256: "00".repeat(32),
         spec_inscription: format!("{}i0", "02".repeat(32)),
         spec_sha256: "00".repeat(32),
         version: 0,
         vks: vec![VkEntry {
             index: 0,
-            system: "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1".into(),
-            vk_sha256: hex::encode(vk_id(&keys.vk)),
+            system: SYSTEM_V0.into(),
+            vk_sha256: hex::encode(vk_id(ctx().verifier())),
             vk_inscription: format!("{}i0", "03".repeat(32)),
-            pk_sha256: hex::encode(pbit_circuit::pk_sha256(&keys.pk)),
         }],
     }
 }
@@ -146,7 +153,6 @@ fn test_manifest(keys: &pbit_circuit::Keys, activation_height: u32) -> Manifest 
 #[allow(clippy::too_many_arguments)]
 fn make(
     l: &Ledger,
-    keys: &pbit_circuit::Keys,
     sk: &SpendingKey,
     kind: Kind,
     v_pub_in: u64,
@@ -179,7 +185,7 @@ fn make(
         &pts,
     );
     let mut r = Record {
-        record_version: 0,
+        record_version: RECORD_VERSION,
         kind,
         vk_index: 0,
         anchor_height: anchor,
@@ -188,7 +194,7 @@ fn make(
         cm: std::array::from_fn(|j| notes[j].cm()),
         epk,
         ct,
-        proof: [0; 192],
+        proof: [0; PROOF_LEN],
         v_pub_in,
         v_pub_out: 0,
         issuer_sig: if kind == Kind::Mint {
@@ -203,7 +209,11 @@ fn make(
     let public = r.public_inputs(
         root,
         asset,
-        r.ext_hash(&MAGIC_REGTEST, &vk_id(&keys.vk), &hash.to_byte_array()),
+        r.ext_hash(
+            &MAGIC_REGTEST,
+            &vk_id(ctx().verifier()),
+            &hash.to_byte_array(),
+        ),
     );
     let w = TransferWitness {
         ask: sk.ask,
@@ -221,7 +231,7 @@ fn make(
             rcm: rcm_from_rseed(&outs[j].rseed),
         }),
     };
-    r.proof = prove(&keys.pk, &public, &w).expect("valid witness");
+    r.proof = prove(&ctx(), &public, &w).expect("valid witness");
     if kind == Kind::Mint {
         let sig = Secp256k1::new()
             .sign_schnorr_no_aux_rand(&Message::from_digest(r.mint_sighash()), &issuer());
@@ -234,11 +244,9 @@ fn make(
 #[ignore]
 fn mint_then_relayed_transfer_with_fee_floor() {
     let r = rpc();
-    let keys = setup_insecure_single_party([0x2a; 32]);
-    let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
-    let m = test_manifest(&keys, tip0 + 1);
-    let mut l = Ledger::try_new(m.clone(), [7u8; 36], vec![keys.vk.clone()]).unwrap();
+    let m = test_manifest(tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [7u8; 36], ctx()).unwrap();
     l.sync(&r).unwrap();
     assert_eq!(l.tip().unwrap().0, tip0);
 
@@ -259,7 +267,6 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     // 1. MINT 100 to Alice, self-published with an Alice commit key
     let (mint, mint_notes) = make(
         &l,
-        &keys,
         &alice,
         Kind::Mint,
         100,
@@ -312,7 +319,6 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
-    std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
     let cookie = cookie();
     let url = rpc_url();
     let msha = {
@@ -334,8 +340,6 @@ fn mint_then_relayed_transfer_with_fee_floor() {
             &"07".repeat(36),
             "--manifest-sha256",
             sha,
-            "--vk",
-            dir.join("vk0.bin").to_str().unwrap(),
             "--min-fee",
             "1",
         ]
@@ -388,7 +392,6 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     ];
     let (t, t_notes) = make(
         &l,
-        &keys,
         &alice,
         Kind::Transfer,
         0,
@@ -412,14 +415,15 @@ fn mint_then_relayed_transfer_with_fee_floor() {
             },
         ],
     );
-    let verifiers = verifiers_from_vk_bytes(std::slice::from_ref(&vk_bytes)).unwrap();
+    let prover = ctx();
+    let verifier = prover.verifier();
     // a relayer with another key cannot read the fee note of this record
     let policy = FeePolicy {
         min_fee: 1,
         accept_unpaid: false,
     };
     assert_eq!(
-        check_record(&l, &verifiers, &relayer, policy, &t.encode()).unwrap_err(),
+        check_record(&l, verifier, &relayer, policy, &t.encode()).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
     // with the unpaid fallback on (spec §10) it accepts the record as unpaid work, after the real
@@ -428,8 +432,8 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         min_fee: 1,
         accept_unpaid: true,
     };
-    let c = check_record(&l, &verifiers, &relayer, fallback, &t.encode()).unwrap();
-    assert!(c.unpaid && c.fee == 0);
+    let c = check_record(&l, verifier, &relayer, fallback, &t.encode()).unwrap();
+    assert!(c.unpaid() && c.fee() == 0);
     // the same payment with the fee paid to Carol is refused too (real ledger path)
     let spend2 = [
         (mint_notes[0].clone(), Some(l.tree().path(pos).unwrap())),
@@ -437,7 +441,6 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     ];
     let (t2, _) = make(
         &l,
-        &keys,
         &alice,
         Kind::Transfer,
         0,
@@ -462,7 +465,7 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         ],
     );
     assert_eq!(
-        check_record(&l, &verifiers, &relayer, policy, &t2.encode()).unwrap_err(),
+        check_record(&l, verifier, &relayer, policy, &t2.encode()).unwrap_err(),
         RelayError::FeeNoteUnreadable
     );
 
@@ -541,7 +544,7 @@ fn mint_then_relayed_transfer_with_fee_floor() {
     assert!(e.contains("DuplicateNullifier"), "{e}");
     let e = cli(
         &state,
-        &["submit", dir.join("vk0.bin").to_str().unwrap()],
+        &["submit", dir.join("manifest.json").to_str().unwrap()],
         true,
     );
     assert!(e.contains("record refused"), "{e}");
@@ -604,9 +607,8 @@ fn mint_then_relayed_transfer_with_fee_floor() {
         pbit.exists(),
         "build the wallet first, with the same target directory: cargo build -p pbit-wallet"
     );
-    pbit_circuit::pk_save(&keys.pk, &dir.join("pk.bin")).unwrap();
     std::fs::write(dir.join("deployment.json"), json!({"network": "regtest", "manifest_path": "manifest.json", "manifest_id": "07".repeat(36),
-        "manifest_sha256": msha, "vk_path": "vk0.bin", "pk_path": "pk.bin", "rpc_url": url, "cookie_file": cookie, "core_wallet": wallet(), "feerate_sat_vb": 2.0}).to_string()).unwrap();
+        "manifest_sha256": msha, "rpc_url": url, "cookie_file": cookie, "core_wallet": wallet(), "feerate_sat_vb": 2.0}).to_string()).unwrap();
     for _ in 0..6 {
         mine(&r); // spendable needs the anchor depth of spec §10 (6 confirmations in DRAFT 0.8)
     }
@@ -666,6 +668,20 @@ fn path_at(l: &Ledger, pos: u64, h: u32) -> MerklePath {
     t.path(pos).unwrap()
 }
 
+/// A new wallet with `coins` confirmed coins of 5 BTC.
+fn funded_wallet(r: &Rpc, name: &str, coins: usize) -> String {
+    let name = format!("{name}_{}", std::process::id());
+    r.call("createwallet", json!([name])).unwrap();
+    for _ in 0..coins {
+        let to = r.wallet(&name).call("getnewaddress", json!([])).unwrap();
+        r.wallet(&wallet())
+            .call("sendtoaddress", json!([to, 5.0]))
+            .unwrap();
+    }
+    mine(r);
+    name
+}
+
 /// Restart our regtest node without its saved mempool (simulates a reveal lost after the commit).
 fn restart_node_without_mempool() -> Rpc {
     let datadir = std::env::var("PBIT_DATADIR")
@@ -710,26 +726,18 @@ fn restart_node_without_mempool() -> Rpc {
 #[ignore]
 fn shallow_anchor_reorg_pending_and_recover() {
     let mut r = rpc();
-    // a wallet funded by an ordinary (non-coinbase) output, confirmed before the scenario: a 1-block
-    // reorg would otherwise drop from the mempool the transactions that spend just-matured coinbases
-    let tw = format!("a_e2e_{}", std::process::id());
-    r.call("createwallet", json!([tw])).unwrap();
-    let to = r.wallet(&tw).call("getnewaddress", json!([])).unwrap();
-    r.wallet(&wallet())
-        .call("sendtoaddress", json!([to, 5.0]))
-        .unwrap();
-    mine(&r);
-    let keys = setup_insecure_single_party([0x2b; 32]);
-    let vk_bytes = vk_to_bytes(&keys.vk);
+    // a wallet funded by ordinary (non-coinbase) outputs, confirmed before the scenario: a 1-block
+    // reorg would otherwise drop from the mempool the transactions that spend just-matured coinbases.
+    // Several coins, because the relayer funds each envelope from a confirmed one
+    let tw = funded_wallet(&r, "a_e2e", 4);
     let tip0 = r.block_count().unwrap();
-    let m = test_manifest(&keys, tip0 + 1);
-    let mut l = Ledger::try_new(m.clone(), [8u8; 36], vec![keys.vk.clone()]).unwrap();
+    let m = test_manifest(tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [8u8; 36], ctx()).unwrap();
     l.sync(&r).unwrap();
     let dir = scratch_dir("A-core-relayer-e2e2");
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
-    std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
     let cookie = cookie();
     let url = rpc_url();
     let msha = {
@@ -752,8 +760,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
             &"08".repeat(36),
             "--manifest-sha256",
             &msha,
-            "--vk",
-            dir.join("vk0.bin").to_str().unwrap(),
             "--min-fee",
             "1",
         ],
@@ -792,7 +798,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
     // MINT A (Alice) and 6 more blocks: deep anchor hA
     let (mint_a, notes_a) = make(
         &l,
-        &keys,
         &alice,
         Kind::Mint,
         100,
@@ -828,7 +833,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
     l.sync(&r).unwrap();
     let (mint_b, notes_b) = make(
         &l,
-        &keys,
         &alice,
         Kind::Mint,
         100,
@@ -864,7 +868,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
     // H: Alice → Bob, anchored at hA (deep); M: Bob → Alice, anchored at hB (1 confirmation)
     let (h_rec, _) = make(
         &l,
-        &keys,
         &alice,
         Kind::Transfer,
         0,
@@ -893,7 +896,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
     );
     let (m_rec, _) = make(
         &l,
-        &keys,
         &bob,
         Kind::Transfer,
         0,
@@ -1004,7 +1006,6 @@ fn shallow_anchor_reorg_pending_and_recover() {
     // R-5: new record M2 (Bob, anchored at x); its commit confirms, its reveal is lost
     let (m2, _) = make(
         &l,
-        &keys,
         &bob,
         Kind::Transfer,
         0,
@@ -1060,7 +1061,10 @@ fn shallow_anchor_reorg_pending_and_recover() {
     let _ = r.call("loadwallet", json!([tw]));
     let st: serde_json::Value =
         serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
-    assert_eq!(st["pending_batches"], 1);
+    assert_eq!(
+        st["pending_batches"], 3,
+        "M2, and H and M until they are final"
+    );
     let rec: serde_json::Value = serde_json::from_str(
         cli(
             &state,
@@ -1092,7 +1096,7 @@ fn shallow_anchor_reorg_pending_and_recover() {
     );
     let st: serde_json::Value =
         serde_json::from_str(cli(&state, &["status"], false).trim()).unwrap();
-    assert_eq!(st["pending_batches"], 0);
+    assert_eq!(st["pending_batches"], 2, "M2 is gone: {st}");
     assert_eq!(
         st["digest"].as_str().unwrap(),
         hex::encode(l.state_digest())
@@ -1122,22 +1126,19 @@ fn shallow_anchor_reorg_pending_and_recover() {
 #[ignore]
 fn unpaid_budget_per_block_per_day_and_never_alone() {
     let r = rpc();
-    let keys = setup_insecure_single_party([0x2c; 32]);
-    let vk_bytes = vk_to_bytes(&keys.vk);
     let tip0 = r.block_count().unwrap();
-    let m = test_manifest(&keys, tip0 + 1);
-    let mut l = Ledger::try_new(m.clone(), [9u8; 36], vec![keys.vk.clone()]).unwrap();
+    let m = test_manifest(tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [9u8; 36], ctx()).unwrap();
     l.sync(&r).unwrap();
     let dir = scratch_dir("A-core-relayer-e2e3");
     std::fs::create_dir_all(&dir).unwrap();
     let state = dir.join("state");
     std::fs::write(dir.join("manifest.json"), m.canonical_json()).unwrap();
-    std::fs::write(dir.join("vk0.bin"), &vk_bytes).unwrap();
     let msha = {
         use bitcoin::hashes::{sha256, Hash as _};
         sha256::Hash::hash(m.canonical_json().as_bytes()).to_string()
     };
-    let day_cap = 2_500u64;
+    let day_cap = 7_500u64;
     let init = cli(
         &state,
         &[
@@ -1154,8 +1155,6 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
             &"09".repeat(36),
             "--manifest-sha256",
             &msha,
-            "--vk",
-            dir.join("vk0.bin").to_str().unwrap(),
             "--min-fee",
             "1",
             "--accept-unpaid",
@@ -1168,7 +1167,7 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
         ],
         false,
     );
-    assert!(init.contains("\"max_sat_per_day\":2500"), "{init}");
+    assert!(init.contains("\"max_sat_per_day\":7500"), "{init}");
     let alice = SpendingKey::from_seed64(&[6; 64]);
     let bob = SpendingKey::from_seed64(&[7; 64]);
     let carol = SpendingKey::from_seed64(&[8; 64]);
@@ -1184,7 +1183,6 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
     let mint = |l: &mut Ledger, k: u64, seed: u8| {
         let (rec, notes) = make(
             l,
-            &keys,
             &alice,
             Kind::Mint,
             90,
@@ -1223,7 +1221,6 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
     let transfer = |note: &Note, pos: u64, anchor: u32, k: u64| {
         make(
             &l,
-            &keys,
             &alice,
             Kind::Transfer,
             0,
@@ -1355,4 +1352,520 @@ fn unpaid_budget_per_block_per_day_and_never_alone() {
         "nothing paid for U3"
     );
     println!("unpaid budget on regtest: {cost} sat per unpaid record alone; 2 published in 2 blocks, the third held by the daily cap of {day_cap} sat; shallow unpaid record waited");
+}
+
+/// State directory of a new CLI relayer in `dir`, for the deployment `(m, [id; 36])`.
+fn init_relayer(
+    dir: &Path,
+    m: &Manifest,
+    id: u8,
+    url: &str,
+    wallet: &str,
+    extra: &[&str],
+) -> PathBuf {
+    use bitcoin::hashes::sha256;
+    std::fs::create_dir_all(dir).unwrap();
+    let text = m.canonical_json();
+    let manifest = dir.join("manifest.json");
+    std::fs::write(&manifest, &text).unwrap();
+    let (state, cookie) = (dir.join("state"), cookie());
+    let (id, sha) = (
+        hex::encode([id; 36]),
+        sha256::Hash::hash(text.as_bytes()).to_string(),
+    );
+    let mut args = vec![
+        "init",
+        "--rpc-url",
+        url,
+        "--cookie",
+        &cookie,
+        "--wallet",
+        wallet,
+        "--manifest",
+        manifest.to_str().unwrap(),
+        "--manifest-id",
+        &id,
+        "--manifest-sha256",
+        &sha,
+        "--min-fee",
+        "1",
+    ];
+    args.extend(extra);
+    cli(&state, &args, false);
+    state
+}
+
+fn payer() -> SpendingKey {
+    SpendingKey::from_seed64(&[11; 64])
+}
+/// A zero-value note for an unused input; `k` gives its nullifier.
+fn payer_dummy(l: &Ledger, k: u64) -> Note {
+    Note {
+        owner: payer().fvk().a_pk(),
+        v: 0,
+        asset: l.asset(),
+        rho: fr_from_u64(20_000 + k),
+        rcm: fr_from_u64(30_000 + k),
+    }
+}
+
+/// `3 * mints` notes of one unit for `payer`, with their leaf positions, minted in one envelope and
+/// buried under 5 more blocks. Returns the height of their block too.
+fn mint_units(r: &Rpc, l: &mut Ledger, mints: u64) -> (Vec<(Note, u64)>, u32) {
+    let tip = l.tip().unwrap().0;
+    let mut notes = Vec::new();
+    let mut records = Vec::new();
+    for k in 0..mints {
+        let dummies = [2 * k, 2 * k + 1].map(|n| (payer_dummy(l, 10_000 + n), None));
+        let units = std::array::from_fn(|j| Out {
+            to: payer().address(),
+            v: 1,
+            rseed: [110 + j as u8; 32],
+        });
+        let (rec, minted) = make(l, &payer(), Kind::Mint, 3, tip, dummies, units);
+        records.push(rec.encode());
+        notes.extend(minted);
+    }
+    let payload = encode_payload(&records);
+    let key = pbit_core::note::commit_key_for_payload(&[11; 64], &payload);
+    let mode = SubmitMode::PackageThenSequential;
+    publish_with(r, &wallet(), &key, &payload, 2.0, 1.0, mode).unwrap();
+    for _ in 0..6 {
+        mine(r);
+    }
+    l.sync(r).unwrap();
+    let positions: Vec<u64> = l.records_since(tip).flat_map(|a| a.cm_positions).collect();
+    assert_eq!(positions.len(), notes.len(), "every MINT applied");
+    (notes.into_iter().zip(positions).collect(), tip + 1)
+}
+
+/// `payer` spends one of its units entirely on the fee note of `fee_to`; `k` is unique per record.
+fn unit_transfer(l: &Ledger, unit: &(Note, u64), anchor: u32, k: u64, fee_to: &Address) -> Record {
+    let to = [payer().address(), payer().address(), fee_to.clone()];
+    let inputs = [
+        (unit.0.clone(), Some(path_at(l, unit.1, anchor))),
+        (payer_dummy(l, k), None),
+    ];
+    let outs = std::array::from_fn(|j| Out {
+        to: to[j].clone(),
+        v: u64::from(j == 2),
+        rseed: [120 + j as u8; 32],
+    });
+    make(l, &payer(), Kind::Transfer, 0, anchor, inputs, outs).0
+}
+
+fn publish(state: &Path, max_batch: &str) -> Value {
+    serde_json::from_str(cli(state, &["publish", "--max-batch", max_batch], false).trim()).unwrap()
+}
+fn status(state: &Path) -> Value {
+    serde_json::from_str(cli(state, &["status"], false).trim()).unwrap()
+}
+
+/// More records than one envelope holds: one `publish` sends 84 + 6 in two envelopes, each funded from
+/// its own confirmed coin, and the ledger applies all 90. Two queue files with a bad proof, one of them
+/// random bytes, are dropped and void nothing. A reorg takes both envelopes out of the chain and the
+/// node loses its mempool: the relayer sends them again. Then two envelopes with one confirmed coin:
+/// one goes out, the other waits for the next block.
+#[test]
+#[ignore]
+fn a_queue_over_84_records_needs_one_confirmed_coin_per_envelope() {
+    let mut r = rpc();
+    let tw = funded_wallet(&r, "a_e2e4", 2);
+    let tip0 = r.block_count().unwrap();
+    let m = test_manifest(tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [10u8; 36], ctx()).unwrap();
+    l.sync(&r).unwrap();
+    let started = std::time::Instant::now();
+    let (units, anchor) = mint_units(&r, &mut l, 32);
+    let dir = scratch_dir("A-core-relayer-e2e4");
+    let state = init_relayer(&dir, &m, 10, &rpc_url(), &tw, &[]);
+    let fee_to = decode_address(cli(&state, &["address"], false).trim()).unwrap();
+    let mut records: Vec<Record> = units
+        .iter()
+        .zip(0..)
+        .map(|(unit, k)| unit_transfer(&l, unit, anchor, k, &fee_to))
+        .collect();
+    println!(
+        "32 MINT and 96 TRANSFER records proved in {:.1?}",
+        started.elapsed()
+    );
+
+    // two records through `submit`; the others as the files that `submit` leaves in the queue
+    for (k, rec) in records[..2].iter().enumerate() {
+        let f = dir.join(format!("{k}.hex"));
+        std::fs::write(&f, hex::encode(rec.encode())).unwrap();
+        cli(&state, &["submit", f.to_str().unwrap()], false);
+    }
+    let enqueue = |seq: usize, rec: &Record| {
+        std::fs::write(state.join(format!("queue/{seq:010}.rec")), rec.encode()).unwrap();
+    };
+    for (k, rec) in records[..90].iter().enumerate().skip(2) {
+        enqueue(1_000 + k, rec);
+    }
+    let mut random = records.pop().unwrap();
+    {
+        use bitcoin::secp256k1::rand::{thread_rng, RngCore};
+        thread_rng().fill_bytes(&mut random.proof);
+    }
+    let mut altered = records.pop().unwrap();
+    altered.proof[PROOF_LEN / 2] ^= 1;
+    enqueue(500, &random);
+    enqueue(501, &altered);
+
+    let out = publish(&state, "84");
+    let sizes: Vec<_> = out["envelopes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| e["records"].as_u64().unwrap())
+        .collect();
+    assert_eq!(sizes, [84, 6], "{out}");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(90), &json!(0))
+    );
+    let rejected = std::fs::read_to_string(state.join("rejected.jsonl")).unwrap();
+    assert_eq!(rejected.lines().count(), 2, "{rejected}");
+    assert!(
+        rejected.lines().all(|x| x.contains("BadProof")),
+        "{rejected}"
+    );
+    mine(&r);
+    let rep = l.sync(&r).unwrap();
+    let last = rep.blocks.last().unwrap();
+    assert_eq!((last.accepted.len(), last.rejected.len()), (90, 0));
+    let carriers: std::collections::HashSet<_> = last.accepted.iter().map(|id| id.txid).collect();
+    assert_eq!(carriers.len(), 2);
+    let st = status(&state);
+    assert_eq!(
+        st["pending_batches"], 2,
+        "one confirmation is not final: {st}"
+    );
+    assert_eq!(st["digest"], hex::encode(l.state_digest()));
+    let out = publish(&state, "84");
+    assert_eq!(
+        (&out["rebroadcast"], &out["rebroadcast_failed"]),
+        (&json!([]), &json!([])),
+        "nothing to send while the envelopes are in a block"
+    );
+
+    let tip = r.call("getbestblockhash", json!([])).unwrap();
+    r.call("invalidateblock", json!([tip])).unwrap();
+    r = restart_node_without_mempool();
+    let _ = r.call("loadwallet", json!([tw]));
+    let to = r
+        .wallet(&wallet())
+        .call("getnewaddress", json!([]))
+        .unwrap();
+    r.call("generateblock", json!([to, []])).unwrap();
+    let out = publish(&state, "84");
+    assert_eq!(out["rebroadcast"].as_array().unwrap().len(), 2, "{out}");
+    mine(&r);
+    let rep = l.sync(&r).unwrap();
+    assert_eq!(rep.blocks.last().unwrap().accepted.len(), 90);
+    for left in [2, 2, 2, 2, 0] {
+        mine(&r);
+        assert_eq!(status(&state)["pending_batches"], left);
+    }
+
+    // two envelopes, one confirmed coin that may be spent
+    let w = r.wallet(&tw);
+    let coins = w.call("listunspent", json!([1])).unwrap();
+    let locked: Vec<Value> = coins.as_array().unwrap()[1..]
+        .iter()
+        .map(|c| json!({"txid": c["txid"], "vout": c["vout"]}))
+        .collect();
+    assert_eq!(locked.len(), 1, "one change coin per published envelope");
+    w.call("lockunspent", json!([false, locked])).unwrap();
+    for (k, rec) in records.iter().enumerate().skip(90) {
+        enqueue(2_000 + k, rec);
+    }
+    let out = publish(&state, "2");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(2), &json!(2)),
+        "{out}"
+    );
+    let waiting = &out["unpublished"][0];
+    assert_eq!(waiting["records"], 2, "{out}");
+    assert!(
+        waiting["why"]
+            .as_str()
+            .unwrap()
+            .contains("no confirmed coin"),
+        "{out}"
+    );
+    assert_eq!(status(&state)["pending_batches"], 1);
+    mine(&r);
+    let out = publish(&state, "2");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(2), &json!(0)),
+        "{out}"
+    );
+    mine(&r);
+    l.sync(&r).unwrap();
+    assert!(records.iter().all(|rec| l.is_spent(&rec.nf[0])));
+    assert!(!l.is_spent(&random.nf[0]) && !l.is_spent(&altered.nf[0]));
+    println!("90 records applied from 2 envelopes of one publish; with one confirmed coin the second envelope waited a block");
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// What the proxy does with the submission of a pair.
+#[derive(Clone, Copy, PartialEq)]
+enum Fault {
+    None,
+    /// `testmempoolaccept` says that the reveal would be refused
+    RevealWouldBeRefused,
+    /// the commit reaches the node, the reveal is refused
+    RevealRefused,
+    /// no transaction reaches the node, and the relayer gets no answer
+    NoAnswer,
+}
+
+/// An HTTP proxy in front of the node that injects one `Fault` at a time.
+struct Proxy {
+    url: String,
+    fault: Arc<Mutex<Fault>>,
+}
+
+impl Proxy {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let fault = Arc::new(Mutex::new(Fault::None));
+        let shared = fault.clone();
+        std::thread::spawn(move || {
+            for client in listener.incoming() {
+                let (client, shared) = (client.unwrap(), shared.clone());
+                std::thread::spawn(move || {
+                    let mut from_client = BufReader::new(client.try_clone().unwrap());
+                    while let Some((raw, body)) = read_http(&mut from_client) {
+                        let fault = *shared.lock().unwrap();
+                        let answer = match injected(fault, &serde_json::from_slice(&body).unwrap())
+                        {
+                            Injected::Forward => forward(&raw),
+                            Injected::Answer(v) => {
+                                let v = v.to_string();
+                                format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{v}", v.len())
+                                    .into_bytes()
+                            }
+                            Injected::Close => return,
+                        };
+                        (&client).write_all(&answer).unwrap();
+                    }
+                });
+            }
+        });
+        Self { url, fault }
+    }
+
+    fn set(&self, fault: Fault) {
+        *self.fault.lock().unwrap() = fault;
+    }
+}
+
+enum Injected {
+    Forward,
+    Answer(Value),
+    Close,
+}
+
+fn injected(fault: Fault, request: &Value) -> Injected {
+    let refusal = json!({"result": null, "error": {"code": -26, "message": "injected refusal"}});
+    match (fault, request["method"].as_str().unwrap()) {
+        (Fault::RevealWouldBeRefused, "testmempoolaccept") => Injected::Answer(
+            json!({"result": [{}, {"package-error": "too-large-cluster"}], "error": null}),
+        ),
+        (Fault::RevealRefused, "submitpackage") => Injected::Answer(refusal),
+        (Fault::RevealRefused, "sendrawtransaction") => {
+            let tx: bitcoin::Transaction =
+                bitcoin::consensus::encode::deserialize_hex(request["params"][0].as_str().unwrap())
+                    .unwrap();
+            if tx.output[0].script_pubkey.is_op_return() {
+                Injected::Answer(refusal)
+            } else {
+                Injected::Forward
+            }
+        }
+        (Fault::NoAnswer, "submitpackage" | "sendrawtransaction") => Injected::Close,
+        _ => Injected::Forward,
+    }
+}
+
+/// One HTTP message with a `Content-Length` body: all its bytes, and the body.
+fn read_http(from: &mut BufReader<TcpStream>) -> Option<(Vec<u8>, Vec<u8>)> {
+    let (mut raw, mut length) = (Vec::new(), 0);
+    loop {
+        let start = raw.len();
+        if from.read_until(b'\n', &mut raw).ok()? == 0 {
+            return None;
+        }
+        let line = String::from_utf8_lossy(&raw[start..]).to_ascii_lowercase();
+        if let Some(n) = line.strip_prefix("content-length:") {
+            length = n.trim().parse().unwrap();
+        }
+        if line == "\r\n" {
+            break;
+        }
+    }
+    let mut body = vec![0; length];
+    from.read_exact(&mut body).ok()?;
+    raw.extend(&body);
+    Some((raw, body))
+}
+
+fn forward(raw: &[u8]) -> Vec<u8> {
+    let mut node = TcpStream::connect(rpc_url().trim_start_matches("http://")).unwrap();
+    node.write_all(raw).unwrap();
+    read_http(&mut BufReader::new(node)).unwrap().0
+}
+
+/// The three ways a submission fails, for unpaid records:
+/// - the node would refuse the reveal: nothing is broadcast, pending or charged;
+/// - the commit goes out and the reveal does not: the batch stays pending, its record is not planned
+///   again, and the next `publish` sends the same reveal;
+/// - nobody knows: the batch stays pending although the node has none of it, until a block spends the
+///   commit's coin in another transaction. Only then is the record planned again.
+#[test]
+#[ignore]
+fn failed_submissions_never_lead_to_a_second_reveal() {
+    let r = rpc();
+    let tw = funded_wallet(&r, "a_e2e5", 2);
+    let tip0 = r.block_count().unwrap();
+    let m = test_manifest(tip0 + 1);
+    let mut l = Ledger::try_new(m.clone(), [12u8; 36], ctx()).unwrap();
+    l.sync(&r).unwrap();
+    let (units, anchor) = mint_units(&r, &mut l, 1);
+    let proxy = Proxy::start();
+    let dir = scratch_dir("A-core-relayer-e2e5");
+    let state = init_relayer(&dir, &m, 12, &proxy.url, &tw, &["--accept-unpaid"]);
+    let carol = SpendingKey::from_seed64(&[8; 64]).address();
+    let submit = |k: usize, rec: &Record, fail: bool| {
+        let f = dir.join(format!("{k}.hex"));
+        std::fs::write(&f, hex::encode(rec.encode())).unwrap();
+        cli(&state, &["submit", f.to_str().unwrap()], fail)
+    };
+    let charges = || {
+        std::fs::read_to_string(state.join("unpaid.jsonl"))
+            .unwrap_or_default()
+            .lines()
+            .count()
+    };
+    let mempool = || {
+        r.call("getrawmempool", json!([]))
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(mempool(), 0);
+    let first = unit_transfer(&l, &units[0], anchor, 0, &carol);
+    let second = unit_transfer(&l, &units[1], anchor, 1, &carol);
+    submit(0, &first, false);
+    submit(1, &second, false);
+
+    proxy.set(Fault::RevealWouldBeRefused);
+    let out = publish(&state, "1");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(0), &json!(2)),
+        "{out}"
+    );
+    let reason = out["unpublished"][0]["reason"].as_str().unwrap();
+    assert!(reason.contains("nothing was broadcast"), "{out}");
+    assert_eq!((mempool(), charges()), (0, 0));
+    assert_eq!(status(&state)["pending_batches"], 0);
+
+    proxy.set(Fault::RevealRefused);
+    let out = publish(&state, "1");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(0), &json!(2)),
+        "{out}"
+    );
+    let commit = out["unpublished"][0]["commit"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert_eq!((mempool(), charges()), (1, 1), "the commit alone");
+    // the first record is held; the per-block budget is spent, so the second one waits
+    let out = publish(&state, "1");
+    assert_eq!(out["published"], 0, "{out}");
+    assert_eq!(out["held_by_pending"], json!(["0000000000.rec"]), "{out}");
+    assert!(
+        commit.starts_with(out["rebroadcast_failed"][0]["commit"].as_str().unwrap()),
+        "{out}"
+    );
+    assert_eq!((mempool(), charges()), (1, 1));
+    assert!(submit(0, &first, true).contains("AlreadyPublished"));
+    proxy.set(Fault::None);
+    let out = publish(&state, "1");
+    assert_eq!(out["rebroadcast"].as_array().unwrap().len(), 1, "{out}");
+    assert_eq!((mempool(), charges()), (2, 1));
+    mine(&r);
+    l.sync(&r).unwrap();
+    assert!(l.is_spent(&first.nf[0]) && !l.is_spent(&second.nf[0]));
+
+    proxy.set(Fault::NoAnswer);
+    let out = publish(&state, "1");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(0), &json!(1)),
+        "{out}"
+    );
+    assert_eq!((mempool(), charges()), (0, 2), "the node has nothing of it");
+    let entry: Value = {
+        let commit = out["unpublished"][0]["commit"].as_str().unwrap();
+        let file = format!("pending/{}.json", commit.split(':').next().unwrap());
+        serde_json::from_slice(&std::fs::read(state.join(file)).unwrap()).unwrap()
+    };
+    let tx: bitcoin::Transaction =
+        bitcoin::consensus::encode::deserialize_hex(entry["commit_hex"].as_str().unwrap()).unwrap();
+    // the operator spends the coin of that commit in another transaction
+    let w = r.wallet(&tw);
+    let to = w.call("getnewaddress", json!([])).unwrap();
+    let coins: Vec<Value> = tx
+        .input
+        .iter()
+        .map(
+            |i| json!({"txid": i.previous_output.txid.to_string(), "vout": i.previous_output.vout}),
+        )
+        .collect();
+    w.call(
+        "sendall",
+        json!([[to], null, "unset", 2, {"inputs": coins}]),
+    )
+    .unwrap();
+    assert_eq!(
+        status(&state)["pending_batches"],
+        2,
+        "the first batch is not final, the second is not released by an unconfirmed conflict"
+    );
+    let out = publish(&state, "1");
+    assert_eq!(out["held_by_pending"].as_array().unwrap().len(), 1, "{out}");
+    mine(&r);
+    assert_eq!(status(&state)["pending_batches"], 1, "the first batch");
+    let rejected = std::fs::read_to_string(state.join("rejected.jsonl")).unwrap();
+    assert!(rejected.contains("Conflicted"), "{rejected}");
+    proxy.set(Fault::None);
+    let out = publish(&state, "1");
+    assert_eq!(
+        (&out["published"], &out["left_in_queue"]),
+        (&json!(1), &json!(0)),
+        "{out}"
+    );
+    mine(&r);
+    let rep = l.sync(&r).unwrap();
+    assert!(l.is_spent(&second.nf[0]));
+    assert!(
+        rep.blocks.iter().all(|b| b.rejected.is_empty()),
+        "no void reveal was paid: {rep:?}"
+    );
+    for _ in 1..FINAL_CONFIRMATIONS {
+        mine(&r);
+    }
+    assert_eq!(status(&state)["pending_batches"], 0);
+    println!("refused, half-sent and lost submissions: one reveal per record");
+    std::fs::remove_dir_all(&dir).ok();
 }

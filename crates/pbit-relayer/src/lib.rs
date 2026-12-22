@@ -3,19 +3,22 @@
 //! A user hands record bytes to the relayer. Before queueing (and again before publishing) the
 //! relayer checks each record **individually**:
 //! 1. strict decoding (`Record::decode`, V1/V2);
-//! 2. `Ledger::precheck` at the next height: V0–V6 on the same code path as `apply_block`;
-//! 3. `pbit_circuit::verify` of this record's proof alone (§8.2: the ledger verifies a carrier's
-//!    records as one all-or-nothing batch, so one bad proof would void the whole batch);
-//! 4. the fee note: output 2 must decrypt with the relayer's `ivk_enc` and open `cm_2` to the
+//! 2. the fee note: output 2 must decrypt with the relayer's `ivk_enc` and open `cm_2` to the
 //!    relayer's own address for at least the advertised fee, in the deployment asset. With the
-//!    operator policy `accept_unpaid` (off by default, spec DRAFT 0.10 §10) a record whose fee note
-//!    does not decrypt is accepted as unpaid work, and is published after the paid ones, within the
-//!    operator's `UnpaidBudget` (spec DRAFT 0.11 §10), and never alone in its own envelope.
+//!    operator policy `accept_unpaid` (off by default, spec §10) a record whose fee note does not
+//!    decrypt is accepted as unpaid work, and is published after the paid ones, within the
+//!    operator's `UnpaidBudget`, and only when its anchor is deep enough for a shared envelope;
+//! 3. `Ledger::precheck` at the next height: V0–V6 on the same code path as `apply_block`;
+//! 4. `pbit_circuit::verify` of this record's proof alone. One proof that does not verify, even
+//!    random bytes, voids every record of its envelope (§8.2.3), so nothing skips this step: only
+//!    `check_record` makes a `Checked`, and only a `Checked` can be planned.
 //!
-//! The relayer then publishes up to N records in ONE envelope (`varint(n) ‖ varbytes(record)*`),
-//! with nullifiers disjoint inside the batch, under the 400,000 WU standard limit and at a feerate
-//! not below the manifest's `min_carrier_feerate` (V-1). Records whose anchor is shallower than
-//! `MIN_SHARED_ANCHOR_DEPTH` never share an envelope (spec 0.8 §10).
+//! The relayer then publishes envelopes of up to N records (`varint(n) ‖ varbytes(record)*`), with
+//! nullifiers disjoint across the plan, under the 400,000 WU standard limit (84 TRANSFER or 83 MINT
+//! records) and at a feerate not below the manifest's `min_carrier_feerate` (V-1). Records whose
+//! anchor is shallower than `MIN_SHARED_ANCHOR_DEPTH` never share an envelope (spec §10).
+//!
+//! Do not call `check_record` from inside a rayon job: the verifier waits on a rayon pool of its own.
 
 use anyhow::{anyhow, bail, Result};
 use bitcoin::secp256k1::{Secp256k1, SecretKey};
@@ -23,8 +26,10 @@ use bitcoin::Txid;
 use pbit_btc::publish::{
     fee_for, reveal_output_script, reveal_vsize, CommitInfo, MAX_STANDARD_TX_WEIGHT, P2TR_DUST_SAT,
 };
+use pbit_circuit::VerifierContext;
 use pbit_core::encryption::{shared_secret, try_decrypt};
 use pbit_core::field::fr_to_le;
+use pbit_core::manifest::{Manifest, SYSTEM_V0};
 use pbit_core::note::{
     commit_key_for_payload, rcm_from_rseed, rho_out, Address, Note, SpendingKey,
 };
@@ -56,20 +61,23 @@ impl LedgerView for Ledger {
     }
 }
 
-/// One proof verifier per manifest VK index: `(public inputs, proof) -> bool`.
-pub type ProofCheck = Box<dyn Fn(&[Fr; 10], &[u8; 192]) -> bool>;
-
-/// Verifiers from compressed VK bytes (manifest order).
-pub fn verifiers_from_vk_bytes(vks: &[Vec<u8>]) -> Result<Vec<ProofCheck>> {
-    vks.iter()
-        .map(|b| {
-            let vk = pbit_circuit::vk_from_bytes(b)?;
-            Ok(
-                Box::new(move |p: &[Fr; 10], pr: &[u8; 192]| pbit_circuit::verify(&vk, p, pr))
-                    as ProofCheck,
-            )
-        })
-        .collect()
+/// Parse the canonical manifest of a deployment that this build can serve: its proof system and its
+/// verifying key are the ones of this relayer's circuit (spec §8.5.4, §9).
+pub fn parse_manifest(canonical: &str, verifier: &VerifierContext) -> Result<Manifest> {
+    // read before the strict parser, which refuses a manifest of another system for its shape
+    let json: serde_json::Value =
+        serde_json::from_str(canonical).map_err(|e| anyhow!("manifest: not JSON ({e})"))?;
+    let system = json["vks"][0]["system"].as_str().unwrap_or("");
+    if system != SYSTEM_V0 {
+        bail!("the manifest asks for the proof system {system:?}; this relayer implements only {SYSTEM_V0:?}");
+    }
+    let m = Manifest::from_canonical_json(canonical).map_err(|e| anyhow!("manifest: {e}"))?;
+    let own = hex::encode(pbit_circuit::vk_id(verifier));
+    let pinned = &m.vks[0].vk_sha256;
+    if *pinned != own {
+        bail!("the manifest pins the verifying key {pinned}, but this relayer's circuit gives {own}: they come from different circuits");
+    }
+    Ok(m)
 }
 
 /// The relayer's PBIT identity: fee notes are paid to `address()`; commit keys are derived per batch.
@@ -132,7 +140,6 @@ pub enum RelayError {
     /// the relayer's ledger has no block yet
     NoTip,
     Ledger(Reject),
-    UnknownVk(u8),
     BadProof,
     /// output 2 does not decrypt with the relayer's key (not addressed to this relayer)
     FeeNoteUnreadable,
@@ -145,7 +152,7 @@ pub enum RelayError {
     },
     /// a nullifier of this record is already queued in another record
     DuplicateNullifier,
-    /// a nullifier of this record is in a reveal of this relayer that is still in the mempool
+    /// a nullifier of this record is in a batch of this relayer that is still pending
     AlreadyPublished,
     /// unpaid record refused: `UnpaidBudget::max_queued` unpaid records are already waiting
     UnpaidQueueFull,
@@ -157,16 +164,35 @@ impl std::fmt::Display for RelayError {
     }
 }
 
-/// A record that passed every individual check at `height`.
+/// A record that passed every individual check, its proof included. Only [`check_record`] makes one.
 #[derive(Clone, Debug)]
 pub struct Checked {
-    pub bytes: Vec<u8>,
-    pub record: Record,
-    pub public: [Fr; 10],
-    pub fee: u64,
-    /// accepted under `FeePolicy::accept_unpaid`: the fee note is not addressed to this relayer
-    pub unpaid: bool,
-    pub height: u32,
+    bytes: Vec<u8>,
+    record: Record,
+    fee: u64,
+    unpaid: bool,
+    height: u32,
+}
+
+impl Checked {
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+    pub fn record(&self) -> &Record {
+        &self.record
+    }
+    /// Value of the fee note; 0 for an unpaid record.
+    pub fn fee(&self) -> u64 {
+        self.fee
+    }
+    /// Accepted under `FeePolicy::accept_unpaid`: the fee note is not addressed to this relayer.
+    pub fn unpaid(&self) -> bool {
+        self.unpaid
+    }
+    /// Block height the record was checked for.
+    pub fn height(&self) -> u32 {
+        self.height
+    }
 }
 
 /// Operator fee policy.
@@ -191,12 +217,12 @@ pub struct UnpaidBudget {
     pub max_queued: u32,
 }
 
-/// One unpaid record per block, 5,000 sat per day, 10 queued. At 2 sat/vB an unpaid TRANSFER costs
-/// about 1,050 sat in an envelope of its own and about 340 sat next to paid records, so the daily
-/// cap allows roughly 5 to 15 unpaid records.
+/// One unpaid record per block, 20,000 sat per day, 10 queued. At 2 sat/vB an unpaid TRANSFER costs
+/// 3,072 sat in an envelope without paid records (reveal of 1,286 vB, commit counted as 250 vB) and
+/// about 2,362 sat next to paid records (1,181 vB), so the daily cap allows 6 to 8 of them.
 pub const DEFAULT_UNPAID_BUDGET: UnpaidBudget = UnpaidBudget {
     max_per_block: 1,
-    max_sat_per_day: 5_000,
+    max_sat_per_day: 20_000,
     max_queued: 10,
 };
 
@@ -301,10 +327,10 @@ pub fn check_fee_note(keys: &RelayerKeys, record: &Record, asset: Fr) -> Result<
 }
 
 /// The four individual checks of the module docs, at height `tip + 1`, cheapest first
-/// (C REVIEW-of-A-code R-3): decode, fee note (~50 µs), precheck, proof (~1.4 ms).
+/// (C REVIEW-of-A-code R-3): decode, fee note (~50 µs), precheck, proof (6.5–6.9 ms, spec §8.2).
 pub fn check_record<L: LedgerView>(
     ledger: &L,
-    verifiers: &[ProofCheck],
+    verifier: &VerifierContext,
     keys: &RelayerKeys,
     policy: FeePolicy,
     bytes: &[u8],
@@ -325,20 +351,37 @@ pub fn check_record<L: LedgerView>(
     let public = ledger
         .precheck(&record, height)
         .map_err(RelayError::Ledger)?;
-    let verify = verifiers
-        .get(record.vk_index as usize)
-        .ok_or(RelayError::UnknownVk(record.vk_index))?;
-    if !verify(&public, &record.proof) {
+    if !pbit_circuit::verify(verifier, &public, &record.proof) {
         return Err(RelayError::BadProof);
     }
     Ok(Checked {
         bytes: bytes.to_vec(),
         record,
-        public,
         fee,
         unpaid,
         height,
     })
+}
+
+/// Entries of a queue that passed [`check_record`], and those that did not.
+pub type CheckedQueue<T> = (Vec<(T, Checked)>, Vec<(T, RelayError)>);
+
+/// [`check_record`] on every record read back from the queue; `T` identifies the entry.
+pub fn check_queue<T, L: LedgerView>(
+    ledger: &L,
+    verifier: &VerifierContext,
+    keys: &RelayerKeys,
+    policy: FeePolicy,
+    queue: Vec<(T, Vec<u8>)>,
+) -> CheckedQueue<T> {
+    let (mut passed, mut refused) = (Vec::new(), Vec::new());
+    for (entry, bytes) in queue {
+        match check_record(ledger, verifier, keys, policy, &bytes) {
+            Ok(c) => passed.push((entry, c)),
+            Err(e) => refused.push((entry, e)),
+        }
+    }
+    (passed, refused)
 }
 
 /// Minimum depth (confirmations of the anchor block, tip = 1) for a record to share an envelope with
@@ -351,15 +394,14 @@ pub fn anchor_depth(c: &Checked, tip: u32) -> u32 {
     (tip + 1).saturating_sub(c.record.anchor_height)
 }
 
-/// Envelopes to publish, paid records first and then unpaid ones, each in queue order, as lists of
-/// queue indices:
-/// - first, one shared envelope with up to `max_batch` records whose anchor is at least
-///   `MIN_SHARED_ANCHOR_DEPTH` deep, nullifiers disjoint, reveal within `MAX_STANDARD_TX_WEIGHT`.
-///   Unpaid records join it only while `unpaid` allows their number and their `unpaid_cost` at
-///   `feerate`;
-/// - then, only if `shallow_alone`, each shallower paid record in an envelope of its own. Other
-///   shallow records wait in the queue until they are deep enough; unpaid records never travel
-///   alone (spec DRAFT 0.11 §10).
+/// Envelopes to publish, as lists of queue indices. No nullifier appears twice in the plan.
+/// - First the shared envelopes, with the records whose anchor is at least `MIN_SHARED_ANCHOR_DEPTH`
+///   deep: paid ones, then unpaid ones, each in queue order. An envelope is closed at the first
+///   record that would exceed `max_batch` (at least 1) or `MAX_STANDARD_TX_WEIGHT`, and that record
+///   opens the next one. Unpaid records are added while `unpaid` allows their number and the sum of
+///   their `unpaid_cost` at `feerate`.
+/// - Then, only if `shallow_alone`, each shallower paid record in an envelope of its own. Other
+///   shallow records wait in the queue until they are deep enough (spec §10).
 pub fn plan_envelopes(
     queue: &[Checked],
     max_batch: usize,
@@ -368,49 +410,120 @@ pub fn plan_envelopes(
     unpaid: UnpaidAllowance,
     feerate: f64,
 ) -> Vec<Vec<usize>> {
+    let records =
+        |envelope: &[usize]| -> Vec<&Checked> { envelope.iter().map(|&i| &queue[i]).collect() };
+    let fits = |envelope: &[usize]| {
+        let bytes: Vec<&[u8]> = envelope.iter().map(|&i| queue[i].bytes()).collect();
+        reveal_weight_for(&bytes) <= MAX_STANDARD_TX_WEIGHT
+    };
     let mut seen: HashSet<[u8; 32]> = HashSet::new();
-    let mut shared: Vec<usize> = Vec::new();
+    let mut shared: Vec<Vec<usize>> = Vec::new();
     let mut alone: Vec<Vec<usize>> = Vec::new();
     let mut unpaid_in = 0u32;
+    // charged to the unpaid records of the envelopes before the last one, and of the last one
+    let (mut closed_sat, mut last_sat) = (0u64, 0u64);
     let mut order: Vec<usize> = (0..queue.len()).collect();
     order.sort_by_key(|&i| queue[i].unpaid);
     for i in order {
         let c = &queue[i];
-        let nfs = [fr_to_le(&c.record.nf[0]), fr_to_le(&c.record.nf[1])];
+        let nfs = c.record.nf.map(|n| fr_to_le(&n));
         if nfs.iter().any(|n| seen.contains(n)) {
             continue;
         }
-        if anchor_depth(c, tip) >= MIN_SHARED_ANCHOR_DEPTH {
-            if shared.len() >= max_batch || (c.unpaid && unpaid_in >= unpaid.records) {
-                continue;
+        if anchor_depth(c, tip) < MIN_SHARED_ANCHOR_DEPTH {
+            if shallow_alone && !c.unpaid {
+                alone.push(vec![i]);
+                seen.extend(nfs);
             }
-            let mut trial: Vec<&Checked> = shared.iter().map(|&j| &queue[j]).collect();
-            trial.push(c);
-            let bytes: Vec<&[u8]> = trial.iter().map(|t| t.bytes.as_slice()).collect();
-            if reveal_weight_for(&bytes) > MAX_STANDARD_TX_WEIGHT
-                || (c.unpaid && unpaid_cost(&trial, feerate) > unpaid.sat)
-            {
-                continue;
-            }
-            unpaid_in += u32::from(c.unpaid);
-            shared.push(i);
-        } else if shallow_alone && !c.unpaid {
-            alone.push(vec![i]);
-        } else {
             continue;
         }
+        if c.unpaid && unpaid_in >= unpaid.records {
+            break;
+        }
+        let joined = shared
+            .last()
+            .filter(|e| e.len() < max_batch)
+            .map(|e| [e.as_slice(), &[i]].concat())
+            .filter(|e| fits(e));
+        let joins = joined.is_some();
+        let envelope = joined.unwrap_or_else(|| vec![i]);
+        if c.unpaid {
+            let before = closed_sat + if joins { 0 } else { last_sat };
+            let sat = unpaid_cost(&records(&envelope), feerate);
+            if before + sat > unpaid.sat {
+                break;
+            }
+            (closed_sat, last_sat) = (before, sat);
+            unpaid_in += 1;
+        }
+        if joins {
+            shared.pop();
+        }
+        shared.push(envelope);
         seen.extend(nfs);
     }
-    let mut out = Vec::new();
-    if !shared.is_empty() {
-        out.push(shared);
-    }
-    out.extend(alone);
-    out
+    shared.extend(alone);
+    shared
 }
 
-/// True if a nullifier of `record` is in `pending` (published by this relayer, reveal still in the
-/// mempool): such a record must not be published again (C REVIEW-of-A-code R-2).
+/// Confirmations after which a pending batch is forgotten. Until then a reorg can take the reveal out
+/// of the chain, and the saved entry is what sends it again or cancels its commit.
+pub const FINAL_CONFIRMATIONS: u32 = 6;
+
+/// What the node and the ledger know about a pending batch: a (commit, reveal) pair that was, or may
+/// have been, broadcast and is not final.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PendingState {
+    /// confirmations of the reveal, if the ledger applied a record that it carries; 0 otherwise
+    pub applied_confirmations: u32,
+    pub reveal_in_mempool: bool,
+    /// confirmations of the commit; 0 if it is in no block
+    pub commit_confirmations: u32,
+    /// the commit output is spent in a block
+    pub commit_output_spent: bool,
+    /// a coin that the commit spends is spent in a block
+    pub funding_spent: bool,
+}
+
+impl PendingState {
+    /// The commit output is spent on the chain, by the reveal or by a cancellation: there is nothing to
+    /// send again unless a reorg undoes it.
+    pub fn on_chain(&self) -> bool {
+        self.applied_confirmations > 0
+            || (self.commit_confirmations > 0 && self.commit_output_spent)
+    }
+}
+
+/// Why a pending batch is released.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Release {
+    /// the reveal is in a block and the ledger applied it
+    Applied,
+    /// the commit output was spent in a block and the ledger applied nothing: the reveal was mined and
+    /// ignored, or the commit was cancelled
+    Void,
+    /// a block spent the commit's coins in another transaction: commit and reveal can never be mined
+    Conflicted,
+}
+
+/// Whether the saved entry of a pending batch can be deleted: its reveal is final or can no longer be
+/// mined. Being absent from the node's mempool is not enough: another node or a later re-send can still
+/// bring the reveal into a block, and a second reveal with the same records would be paid and void.
+pub fn release(s: PendingState) -> Option<Release> {
+    if s.applied_confirmations > 0 {
+        (s.applied_confirmations >= FINAL_CONFIRMATIONS).then_some(Release::Applied)
+    } else if s.reveal_in_mempool {
+        None
+    } else if s.commit_confirmations > 0 {
+        (s.commit_output_spent && s.commit_confirmations >= FINAL_CONFIRMATIONS)
+            .then_some(Release::Void)
+    } else {
+        s.funding_spent.then_some(Release::Conflicted)
+    }
+}
+
+/// True if a nullifier of `record` is in `pending`, the nullifiers of the batches of this relayer that
+/// are not released: such a record must not be published again (C REVIEW-of-A-code R-2).
 pub fn is_pending(record: &Record, pending: &HashSet<[u8; 32]>) -> bool {
     record.nf.iter().any(|n| pending.contains(&fr_to_le(n)))
 }
@@ -440,7 +553,8 @@ pub fn mempool_carrier(record: &Record, carried: &HashMap<[u8; 32], Txid>) -> Op
         .find_map(|n| carried.get(&fr_to_le(n)).copied())
 }
 
-/// Exact reveal weight (1 commit input, 1 OP_RETURN output) for a batch payload; key-independent.
+/// Reveal weight (1 commit input, 1 OP_RETURN output) for a batch payload, as the exact vsize × 4;
+/// key-independent.
 pub fn reveal_weight_for(records: &[&[u8]]) -> u64 {
     let payload = encode_payload(&records.iter().map(|r| r.to_vec()).collect::<Vec<_>>());
     let secp = Secp256k1::new();
