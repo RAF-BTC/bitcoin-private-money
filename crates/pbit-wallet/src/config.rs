@@ -4,15 +4,21 @@
 //! ```json
 //! {"network":"regtest","manifest_path":"manifest.json","manifest_id":"<72 hex: txid internal order || u32 le index>",
 //!  "manifest_sha256":"<64 hex: SHA256 of the canonical manifest bytes>",
-//!  "vk_path":"vk.bin","pk_path":"pk.bin","rpc_url":"http://127.0.0.1:18503",
-//!  "cookie_file":".../regtest/.cookie","core_wallet":"alice","feerate_sat_vb":1.0}
+//!  "rpc_url":"http://127.0.0.1:18503","cookie_file":".../regtest/.cookie","core_wallet":"alice",
+//!  "feerate_sat_vb":1.0}
 //! ```
-//! Relative paths are resolved against the directory of the deployment file.
+//! Relative paths are resolved against the directory of the deployment file. No key file is named: the
+//! wallet derives its keys from the circuit and compares them with the manifest.
 use anyhow::{anyhow, bail, Context, Result};
 use bitcoin::hashes::{sha256, Hash};
 use pbit_core::manifest::Manifest;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
+
+/// The manifest is authentic but was not made for this version of the wallet.
+pub const VERSION_MISMATCH: &str =
+    "This wallet version does not match the deployment. Use the wallet version \
+     the deployment was made for, or ask for a current deployment file.";
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Deployment {
@@ -21,8 +27,6 @@ pub struct Deployment {
     pub manifest_id: String,
     /// SHA256 of the canonical manifest bytes, lowercase hex (spec §9 pin).
     pub manifest_sha256: String,
-    pub vk_path: PathBuf,
-    pub pk_path: PathBuf,
     pub rpc_url: String,
     pub cookie_file: PathBuf,
     /// Bitcoin Core wallet used only for self-publishing.
@@ -48,26 +52,24 @@ impl Deployment {
             );
         }
         let base = path.parent().unwrap_or(Path::new("."));
-        for p in [
-            &mut d.manifest_path,
-            &mut d.vk_path,
-            &mut d.pk_path,
-            &mut d.cookie_file,
-        ] {
+        for p in [&mut d.manifest_path, &mut d.cookie_file] {
             if p.is_relative() {
                 *p = base.join(&*p);
             }
         }
         d.manifest_id_bytes()?;
-        let pin = hex::decode(&d.manifest_sha256)
-            .ok()
-            .filter(|b| b.len() == 32);
-        if pin.is_none() || d.manifest_sha256 != d.manifest_sha256.to_lowercase() {
-            bail!(
-                "manifest_sha256 must be 64 lowercase hex characters (the SHA256 of the manifest)."
-            );
-        }
+        d.manifest_pin()?;
         Ok(d)
+    }
+
+    pub fn manifest_pin(&self) -> Result<[u8; 32]> {
+        hex::decode(&self.manifest_sha256)
+            .ok()
+            .filter(|_| self.manifest_sha256 == self.manifest_sha256.to_lowercase())
+            .and_then(|b| b.try_into().ok())
+            .context(
+                "manifest_sha256 must be 64 lowercase hex characters (the SHA256 of the manifest).",
+            )
     }
 
     /// 36 bytes: inscription txid (internal byte order) || u32 little-endian index (spec §9).
@@ -84,10 +86,10 @@ impl Deployment {
             .with_context(|| format!("cannot read manifest {}", self.manifest_path.display()))?;
         let canonical = text.strip_suffix('\n').unwrap_or(&text);
         if sha256::Hash::hash(canonical.as_bytes()).to_string() != self.manifest_sha256 {
-            bail!("The manifest file {} does not match the deployment's manifest_sha256 (spec §9 pin). Nothing was done.", self.manifest_path.display());
+            bail!("The manifest file {} does not match the deployment's manifest_sha256. Nothing was done. Get the manifest again from whoever gave you the deployment file.", self.manifest_path.display());
         }
         let m = Manifest::from_canonical_json(canonical)
-            .map_err(|e| anyhow!("manifest is not canonical PBIT v0 JSON ({e})"))?;
+            .map_err(|e| anyhow!("{VERSION_MISMATCH} Nothing was done. Details: {e}"))?;
         if m.network != "regtest" || m.protocol != "PBIT" || m.version != 0 {
             bail!("Manifest is not a PBIT v0 regtest manifest.");
         }
@@ -104,15 +106,15 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("pbit-config-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ok = format!(
-            r#"{{"network":"regtest","manifest_path":"m.json","manifest_id":"{}","manifest_sha256":"{}","vk_path":"vk.bin","pk_path":"/abs/pk.bin",
-               "rpc_url":"http://127.0.0.1:18503","cookie_file":"c","core_wallet":"w"}}"#,
+            r#"{{"network":"regtest","manifest_path":"m.json","manifest_id":"{}","manifest_sha256":"{}",
+               "rpc_url":"http://127.0.0.1:18503","cookie_file":"/abs/c","core_wallet":"w"}}"#,
             "ab".repeat(36),
             "cd".repeat(32)
         );
         std::fs::write(dir.join("d.json"), &ok).unwrap();
         let d = Deployment::load(&dir.join("d.json")).unwrap();
         assert_eq!(d.manifest_path, dir.join("m.json"));
-        assert_eq!(d.pk_path, PathBuf::from("/abs/pk.bin"));
+        assert_eq!(d.cookie_file, PathBuf::from("/abs/c"));
         assert_eq!(d.feerate_sat_vb, 1.0);
         std::fs::write(dir.join("bad.json"), ok.replace("regtest", "mainnet")).unwrap();
         assert!(Deployment::load(&dir.join("bad.json")).is_err());
@@ -140,7 +142,7 @@ mod tests {
     /// and so is a non-canonical one, even when the pin is its own hash.
     #[test]
     fn manifest_must_match_the_sha256_pin_and_be_canonical() {
-        use pbit_core::manifest::{AssetInfo, VkEntry};
+        use pbit_core::manifest::{AssetInfo, VkEntry, SYSTEM_V0};
         let dir = std::env::temp_dir().join(format!("pbit-config-pin-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let manifest = |issuer: &str, cap: u64| {
@@ -158,15 +160,16 @@ mod tests {
                 poseidon_params_inscription: format!("{}i0", "66".repeat(32)),
                 poseidon_params_sha256: "22".repeat(32),
                 protocol: "PBIT".into(),
+                source_inscription: format!("{}i0", "99".repeat(32)),
+                source_sha256: "55".repeat(32),
                 spec_inscription: format!("{}i0", "77".repeat(32)),
                 spec_sha256: "33".repeat(32),
                 version: 0,
                 vks: vec![VkEntry {
                     index: 0,
-                    system: "groth16".into(),
+                    system: SYSTEM_V0.into(),
                     vk_sha256: "44".repeat(32),
                     vk_inscription: format!("{}i0", "88".repeat(32)),
-                    pk_sha256: "55".repeat(32),
                 }],
             }
             .canonical_json()
@@ -177,8 +180,6 @@ mod tests {
             manifest_path: dir.join("m.json"),
             manifest_id: "ab".repeat(36),
             manifest_sha256,
-            vk_path: dir.join("vk"),
-            pk_path: dir.join("pk"),
             rpc_url: String::new(),
             cookie_file: dir.join("c"),
             core_wallet: String::new(),
@@ -210,6 +211,16 @@ mod tests {
         std::fs::write(dir.join("m.json"), &pretty).unwrap();
         let e = deployment(pin(&pretty)).manifest().unwrap_err().to_string();
         assert!(e.contains("not canonical"), "{e}");
+        // an authentic manifest of another proof system, or without the source archive
+        for other in [
+            good.replace(SYSTEM_V0, "groth16-bls12-381/arkworks-0.6/R_transfer-v0.1"),
+            good.replace(&format!(r#""source_sha256":"{}","#, "55".repeat(32)), ""),
+        ] {
+            assert_ne!(other, good);
+            std::fs::write(dir.join("m.json"), &other).unwrap();
+            let e = deployment(pin(&other)).manifest().unwrap_err().to_string();
+            assert!(e.starts_with(VERSION_MISMATCH), "{e}");
+        }
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

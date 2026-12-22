@@ -4,14 +4,16 @@
 //! in-memory chain. `connect` builds the real implementations over the frozen interfaces of
 //! decisions/02-wave2-plan.md:
 //!   `Chain`     -> pbit-ledger `Ledger` fed by pbit-btc `Rpc` + `fetch_block`, state in `ledger.json`
-//!   `Prover`    -> pbit-circuit `prove` with the deployment's proving key; VK checked against the manifest
-//!   `Publisher` -> pbit-btc `prepare_publish` / `recover_commit` and the node's mempool and wallet RPCs
-use crate::config::Deployment;
-use crate::store::{Home, SignedTx};
+//!   `Prover`    -> pbit-circuit, with keys derived from the circuit; the ledger checks them against the
+//!                  manifest
+//!   `Publisher` -> pbit-btc `prepare_publish` / `submit_pair` / `recover_commit` and the node's mempool
+//!                  and wallet RPCs
+use crate::config::{Deployment, VERSION_MISMATCH};
+use crate::store::{Home, Publication, SignedTx};
 use anyhow::{anyhow, bail, Context, Result};
 use bitcoin::secp256k1::SecretKey;
 use pbit_core::merkle::MerklePath;
-use pbit_core::record::Record;
+use pbit_core::record::{Record, PROOF_LEN};
 use pbit_core::Fr;
 
 /// One record accepted by the ledger, in ledger order.
@@ -66,10 +68,9 @@ pub struct TransferWitness {
 
 pub trait Prover {
     fn vk_id(&self) -> [u8; 32];
-    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]>;
-    /// Checks `proof` against the VK pinned in the manifest, never against the VK inside the proving
-    /// key (spec §10 Δ11).
-    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool;
+    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; PROOF_LEN]>;
+    /// Checks `proof` against the verifying key pinned in the manifest (spec §10, "Own proofs").
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> bool;
 }
 
 /// A self-publication signed but not yet broadcast.
@@ -92,6 +93,16 @@ pub enum CommitStatus {
     Conflicted { confirmations: u32 },
 }
 
+/// What became of a commit and reveal handed to the node together.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Submitted {
+    Both,
+    /// Neither is on the node: nothing was spent. With the node's reason.
+    Nothing(String),
+    /// The commit went out, the reveal did not. With the node's reason.
+    CommitOnly(String),
+}
+
 pub trait Publisher {
     /// Self-publish, step 1: fund a commit from the user's own Bitcoin Core wallet and sign commit and
     /// reveal of `payload`, without broadcasting, so the caller can save both first.
@@ -106,6 +117,9 @@ pub trait Publisher {
         payload: &[u8],
         feerate_sat_vb: f64,
     ) -> Result<Prepared>;
+    /// Hand commit and reveal of `p` to the node, which is asked first whether it would take the reveal
+    /// (spec §7.2). An error means that the node stopped answering and the outcome is unknown.
+    fn submit(&self, p: &Publication) -> Result<Submitted>;
     /// Send `txs` in order. A transaction the node already has (mempool or chain) counts as sent.
     /// Returns how many the node did not have.
     fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize>;
@@ -139,10 +153,13 @@ pub struct Backends {
 // ------------------------------------------------------------------ real implementations
 
 use bitcoin::hashes::Hash;
+use pbit_btc::{SubmitError, SubmitMode};
+use pbit_circuit::ProverContext;
 use pbit_ledger::chain::{BlockData, CarrierTx, ChainSource};
 use pbit_ledger::{Ledger, SyncReport};
 use std::path::PathBuf;
 use std::str::FromStr;
+use std::sync::Arc;
 
 /// Active-chain blocks from bitcoind through pbit-btc, in the ledger's input type.
 struct BtcSource {
@@ -259,51 +276,17 @@ impl Chain for LedgerChain {
     }
 }
 
-pub(crate) struct Groth16Prover {
-    pk_path: PathBuf,
-    vk_id: [u8; 32],
-    /// Manifest pin of the proving-key file bytes (spec §8.5.10, Δ10).
-    pk_sha256: [u8; 32],
-    /// The VK pinned in the manifest: compressed bytes for the PK check, prepared for verification.
-    vk_bytes: Vec<u8>,
-    pvk: pbit_circuit::PreparedVk,
-}
+pub(crate) struct Halo2Prover(pub(crate) Arc<ProverContext>);
 
-impl Groth16Prover {
-    /// `vk_bytes` must be the VK whose SHA256 is the manifest's `vk_sha256`.
-    pub(crate) fn new(pk_path: PathBuf, vk_bytes: &[u8], pk_sha256: [u8; 32]) -> Result<Self> {
-        let vk = pbit_circuit::vk_from_bytes(vk_bytes)?;
-        Ok(Groth16Prover {
-            pk_path,
-            vk_id: pbit_circuit::vk_id(&vk),
-            pk_sha256,
-            vk_bytes: vk_bytes.to_vec(),
-            pvk: pbit_circuit::prepare_vk(&vk),
-        })
-    }
-}
-
-impl Prover for Groth16Prover {
+impl Prover for Halo2Prover {
     fn vk_id(&self) -> [u8; 32] {
-        self.vk_id
+        pbit_circuit::vk_id(self.0.verifier())
     }
-    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; 192]> {
-        println!("Loading and checking the proving key (a few seconds)...");
-        let pinned = pbit_circuit::vk_from_bytes(&self.vk_bytes)?;
-        // the pin on the file bytes, then the consistency of the key with the pinned VK (F URGENT 24)
-        let pk = pbit_circuit::pk_load_verified(&self.pk_path, &self.pk_sha256, &pinned)
-            .with_context(|| {
-                format!(
-                    "The proving key {} was refused: it does not match the manifest (file pin pk_sha256, or \
-                     consistency with the pinned verifying key). Get it again from another source; nothing was built",
-                    self.pk_path.display()
-                )
-            })?;
-        let cw = to_circuit_witness(w);
-        pbit_circuit::prove(&pk, public, &cw)
+    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> Result<[u8; PROOF_LEN]> {
+        pbit_circuit::prove(&self.0, public, &to_circuit_witness(w))
     }
-    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
-        pbit_circuit::verify_prepared(&self.pvk, public, proof)
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> bool {
+        pbit_circuit::verify(self.0.verifier(), public, proof)
     }
 }
 
@@ -419,6 +402,30 @@ impl Publisher for BtcPublisher {
             commit_vout: p.commit_vout,
             reveal: signed(&p.reveal),
         })
+    }
+
+    fn submit(&self, p: &Publication) -> Result<Submitted> {
+        let tx = |t: &SignedTx| -> Result<bitcoin::Transaction> {
+            bitcoin::consensus::encode::deserialize_hex(&t.hex)
+                .context("damaged transaction in wallet.json")
+        };
+        let sent = pbit_btc::publish::submit_pair(
+            &self.rpc,
+            &tx(&p.commit)?,
+            &tx(&p.reveal)?,
+            SubmitMode::PackageThenSequential,
+        );
+        let reason = match sent {
+            Ok(_) => return Ok(Submitted::Both),
+            Err(SubmitError::NothingBroadcast { reason }) => return Ok(Submitted::Nothing(reason)),
+            Err(SubmitError::RevealMissing { reason }) => reason,
+        };
+        // the commit may be out or may only have had no answer: the node knows
+        match self.commit_status(&p.commit, p.commit_vout, &[&p.reveal.txid]) {
+            Ok(CommitStatus::Spent { .. }) => Ok(Submitted::Both),
+            Ok(CommitStatus::Unspent) => Ok(Submitted::CommitOnly(reason)),
+            _ => bail!(reason),
+        }
     }
 
     fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize> {
@@ -581,51 +588,57 @@ impl Publisher for BtcPublisher {
     }
 }
 
-/// Connect to the node of `deployment` (regtest only) and open the wallet's ledger state.
+/// Said when `ledger.json` cannot be reused: written by an older version, for another deployment, or
+/// damaged.
+const REBUILD_NOTE: &str =
+    "Note: the saved copy of the chain does not fit this wallet version or deployment, so it is read again \
+     from the Bitcoin node. Your backup words and waiting payments are not touched.";
+
+/// The saved ledger if it fits `deployment`, else an empty one that the next sync fills from the chain.
+/// In that case `cache.json` goes too, because its balance came from the refused ledger. The second value
+/// tells whether a saved ledger was refused.
+fn open_ledger(
+    deployment: &Deployment,
+    home: &Home,
+    keys: Arc<ProverContext>,
+) -> Result<(Ledger, bool)> {
+    let manifest = deployment.manifest()?.canonical_json();
+    let pin = deployment.manifest_pin()?;
+    let manifest_id = deployment.manifest_id_bytes()?;
+    let fresh = Ledger::try_new_pinned(&manifest, &pin, manifest_id, keys.clone())
+        .map_err(|e| anyhow!("{VERSION_MISMATCH} Nothing was done. Details: {e}"))?;
+    let path = home.ledger_path();
+    if !path.exists() {
+        return Ok((fresh, false));
+    }
+    match Ledger::load_pinned(&path, &pin, keys) {
+        Ok(saved) if saved.asset() == fresh.asset() => Ok((saved, false)),
+        _ => {
+            home.remove_cache()?;
+            Ok((fresh, true))
+        }
+    }
+}
+
+/// Connect to the node of `deployment` (regtest only) and open the wallet's ledger state. Derives the
+/// proof keys (under a second), so call it once per command, on an ordinary thread.
 pub fn connect(deployment: &Deployment, home: &Home) -> Result<Backends> {
     let rpc = pbit_btc::Rpc::new(&deployment.rpc_url, &deployment.cookie_file)
         .with_context(|| format!("cannot reach the Bitcoin node at {}", deployment.rpc_url))?;
     rpc.assert_regtest()?;
-    let manifest = deployment.manifest()?;
-    let manifest_id = deployment.manifest_id_bytes()?;
-    let vk_bytes = std::fs::read(&deployment.vk_path).with_context(|| {
-        format!(
-            "cannot read the verifying key {}",
-            deployment.vk_path.display()
-        )
-    })?;
-    let vk = pbit_circuit::vk_from_bytes(&vk_bytes)?;
-    let vk_id = pbit_circuit::vk_id(&vk);
-    let pinned = manifest
-        .vks
-        .first()
-        .context("the manifest lists no verifying key")?;
-    if hex::encode(vk_id) != pinned.vk_sha256 {
-        bail!(
-            "The verifying key file does not match the manifest (vk_sha256). Check the deployment."
-        );
+    let min_carrier_feerate = deployment.manifest()?.min_carrier_feerate;
+    let keys = Arc::new(ProverContext::new());
+    let (ledger, refused) = open_ledger(deployment, home, keys.clone())?;
+    if refused {
+        eprintln!("{REBUILD_NOTE}");
     }
-    let pk_sha256 = manifest
-        .pk_sha256(0)
-        .map_err(|e| anyhow!("manifest pk_sha256: {e}"))?;
-    let min_carrier_feerate = manifest.min_carrier_feerate;
-    let asset = pbit_core::note::asset_from_manifest_id(&manifest_id);
-    let path = home.ledger_path();
-    let ledger = match Ledger::load(&path) {
-        Ok(l) if l.asset() == asset && l.manifest() == &manifest => l,
-        _ => Ledger::try_new(manifest, manifest_id, vec![vk])?,
-    };
     Ok(Backends {
         chain: Box::new(LedgerChain {
             ledger,
             src: BtcSource { rpc: rpc.clone() },
-            path,
+            path: home.ledger_path(),
         }),
-        prover: Box::new(Groth16Prover::new(
-            deployment.pk_path.clone(),
-            &vk_bytes,
-            pk_sha256,
-        )?),
+        prover: Box::new(Halo2Prover(keys)),
         publisher: Box::new(BtcPublisher {
             rpc,
             core_wallet: deployment.core_wallet.clone(),
@@ -667,81 +680,129 @@ mod tests {
         assert!(e.contains("below height 114"), "{e}");
     }
 
-    /// Spec §8.5.10 (Δ10): the pin covers the file bytes. A wrong pin, or one changed byte in the
-    /// file, is refused before the key is deserialized; a subverted key with a matching pin is refused
-    /// by the consistency check against the pinned VK, before any proof.
-    #[test]
-    fn proving_key_pin_is_checked_before_proving() {
-        let keys = crate::scenario_tests::circuit_keys();
-        let path =
-            std::env::temp_dir().join(format!("pbit-pk-pin-test-{}.bin", std::process::id()));
-        pbit_circuit::pk_save(&keys.pk, &path).unwrap();
-        let w = TransferWitness {
-            ask: Fr::from(0u64),
-            nsk: Fr::from(0u64),
-            asset: Fr::from(0u64),
-            inputs: std::array::from_fn(|_| InputWitness {
-                v: 0,
-                rho: Fr::from(0u64),
-                rcm: Fr::from(0u64),
-                path: MerklePath {
-                    siblings: [Fr::from(0u64); pbit_core::merkle::DEPTH],
-                    bits: [false; pbit_core::merkle::DEPTH],
-                },
-            }),
-            outputs: std::array::from_fn(|_| OutputWitness {
-                owner: Fr::from(0u64),
-                v: 0,
-                rcm: Fr::from(0u64),
-            }),
-        };
-        let public = [Fr::from(0u64); 10];
-        let vk_bytes = pbit_circuit::vk_to_bytes(&keys.vk);
-        let prover = |pk_path: &std::path::Path, pin| {
-            Groth16Prover::new(pk_path.to_path_buf(), &vk_bytes, pin).unwrap()
-        };
-        let wrong = prover(&path, [0xab; 32]);
-        let e = format!("{:#}", wrong.prove(&public, &w).unwrap_err());
-        assert!(
-            e.contains("was refused") && e.contains("does not match the pin"),
-            "{e}"
-        );
-        let pin = pbit_circuit::pk_sha256(&keys.pk);
-        let file_hash = bitcoin::hashes::sha256::Hash::hash(&std::fs::read(&path).unwrap());
-        assert_eq!(
-            file_hash.to_byte_array(),
-            pin,
-            "pk_save writes the pinned bytes"
-        );
-        let mut bytes = std::fs::read(&path).unwrap();
-        let last = bytes.len() - 1;
-        bytes[last] ^= 1;
-        let tampered = path.with_extension("tampered");
-        std::fs::write(&tampered, &bytes).unwrap();
-        let altered = prover(&tampered, pin);
-        let e = format!("{:#}", altered.prove(&public, &w).unwrap_err());
-        assert!(e.contains("does not match the pin"), "{e}");
-        std::fs::remove_file(&tampered).ok();
-        // F URGENT 24 at load time: a subverted key that matches its own pin and embeds the pinned VK
-        let evil = path.with_extension("evil");
-        crate::scenario_tests::save_subverted_pk(&evil);
-        let evil_pin = bitcoin::hashes::sha256::Hash::hash(&std::fs::read(&evil).unwrap());
-        let e = format!(
-            "{:#}",
-            prover(&evil, evil_pin.to_byte_array())
-                .prove(&public, &w)
-                .unwrap_err()
-        );
-        assert!(
-            e.contains("was refused") && e.contains("delta_g1 is the identity"),
-            "{e}"
-        );
-        std::fs::remove_file(&evil).ok();
-        // with the right pin the check passes; the (meaningless) witness then fails inside the prover, not at the pin
-        let right = prover(&path, pin);
-        if let Err(e) = right.prove(&public, &w) {
-            assert!(!e.to_string().contains("pk_sha256"), "{e}");
+    use crate::scenario_tests::prover_keys;
+    use crate::store::{Cache, WalletFile, WALLET_FORMAT};
+    use pbit_core::manifest::{AssetInfo, Manifest, VkEntry, SYSTEM_V0};
+
+    /// A deployment in `dir` whose manifest pins the verifying key `vk_sha256`.
+    fn deployment(dir: &std::path::Path, vk_sha256: String) -> Deployment {
+        let id = |b: &str| format!("{}i0", b.repeat(32));
+        let issuer = SecretKey::from_slice(&[3u8; 32]).unwrap();
+        let secp = bitcoin::secp256k1::Secp256k1::new();
+        let manifest = Manifest {
+            activation_height: 115,
+            anchor_window: 2016,
+            asset: AssetInfo {
+                decimals: 0,
+                issuer_xonly: issuer.x_only_public_key(&secp).0.to_string(),
+                name: "PBIT-TEST".into(),
+                supply_cap: 21_000_000,
+            },
+            min_carrier_feerate: 1,
+            network: "regtest".into(),
+            poseidon_params_inscription: id("22"),
+            poseidon_params_sha256: hex::encode(pbit_ledger::poseidon_params_sha256()),
+            protocol: "PBIT".into(),
+            source_inscription: id("33"),
+            source_sha256: "44".repeat(32),
+            spec_inscription: id("55"),
+            spec_sha256: "66".repeat(32),
+            version: 0,
+            vks: vec![VkEntry {
+                index: 0,
+                system: SYSTEM_V0.into(),
+                vk_inscription: id("77"),
+                vk_sha256,
+            }],
         }
-        std::fs::remove_file(&path).ok();
+        .canonical_json();
+        std::fs::write(dir.join("manifest.json"), &manifest).unwrap();
+        Deployment {
+            network: "regtest".into(),
+            manifest_path: dir.join("manifest.json"),
+            manifest_id: "ab".repeat(36),
+            manifest_sha256: bitcoin::hashes::sha256::Hash::hash(manifest.as_bytes()).to_string(),
+            rpc_url: String::new(),
+            cookie_file: PathBuf::new(),
+            core_wallet: String::new(),
+            feerate_sat_vb: 1.0,
+        }
+    }
+
+    /// A wallet directory with one waiting payment and the balance of an earlier sync.
+    fn home(name: &str) -> Home {
+        let dir =
+            std::env::temp_dir().join(format!("pbit-backend-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let h = Home::new(dir);
+        h.create(&WalletFile {
+            format: WALLET_FORMAT.into(),
+            network: "regtest".into(),
+            mnemonic: "backup words".into(),
+            birth_height: 7,
+            deployment: None,
+            next_record_id: 1,
+            outbox: vec![crate::outbox::tests::record(1, 344)],
+        })
+        .unwrap();
+        h.save_cache(&Cache {
+            synced_height: Some(99),
+            ..Cache::default()
+        })
+        .unwrap();
+        h
+    }
+
+    /// A saved ledger that cannot be reused (Groth16 format, damaged, other deployment) is replaced by an
+    /// empty one that the next sync fills, and the balance read from it goes too. `wallet.json`, with the
+    /// backup words and the outbox, keeps every byte. A ledger that fits is kept.
+    #[test]
+    fn an_unusable_ledger_is_rebuilt_and_the_wallet_file_is_not_touched() {
+        let h = home("rebuild");
+        let keys = prover_keys();
+        let d = deployment(h.dir(), hex::encode(pbit_circuit::vk_id(keys.verifier())));
+        let wallet = std::fs::read(h.wallet_path()).unwrap();
+        let has_cache = || h.cache_path().exists();
+
+        let (fresh, refused) = open_ledger(&d, &h, keys.clone()).unwrap();
+        assert!(!refused && has_cache(), "no saved ledger, nothing refused");
+        fresh.save(&h.ledger_path()).unwrap();
+        assert!(!open_ledger(&d, &h, keys.clone()).unwrap().1 && has_cache());
+
+        let v2 = std::fs::read_to_string(h.ledger_path()).unwrap();
+        let v1 = v2.replace("pbit-ledger-state-v2", "pbit-ledger-state-v1");
+        assert_ne!(v1, v2);
+        let other = Deployment {
+            manifest_id: "cd".repeat(36),
+            ..d.clone()
+        };
+        for (saved, d) in [(v1.as_str(), &d), ("{", &d), (v2.as_str(), &other)] {
+            std::fs::write(h.ledger_path(), saved).unwrap();
+            h.save_cache(&Cache::default()).unwrap();
+            let (ledger, refused) = open_ledger(d, &h, keys.clone()).unwrap();
+            assert!(refused && ledger.tip().is_none() && !has_cache(), "{saved}");
+            assert_eq!(std::fs::read(h.wallet_path()).unwrap(), wallet);
+        }
+        std::fs::remove_dir_all(h.dir()).unwrap();
+    }
+
+    /// Spec §9: a manifest that pins another verifying key stops the wallet, with a message that says what
+    /// to do, and changes no file.
+    #[test]
+    fn a_deployment_for_another_circuit_is_refused() {
+        let h = home("mismatch");
+        let d = deployment(h.dir(), "88".repeat(32));
+        std::fs::write(h.ledger_path(), "{").unwrap();
+        let e = open_ledger(&d, &h, prover_keys())
+            .err()
+            .expect("another verifying key")
+            .to_string();
+        assert!(
+            e.starts_with(VERSION_MISMATCH) && e.contains("vk_sha256"),
+            "{e}"
+        );
+        assert_eq!(std::fs::read(h.ledger_path()).unwrap(), b"{");
+        assert!(h.cache_path().exists());
+        std::fs::remove_dir_all(h.dir()).unwrap();
     }
 }

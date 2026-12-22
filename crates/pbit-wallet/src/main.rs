@@ -38,7 +38,7 @@ struct Cli {
 enum Cmd {
     /// Create a new wallet and show its 12 backup words.
     Init {
-        /// Deployment file (manifest, keys, node connection).
+        /// Deployment file (manifest and node connection).
         #[arg(long)]
         deployment: Option<PathBuf>,
         /// Block height to start scanning from. Default: the node's current height.
@@ -713,16 +713,18 @@ fn cmd_cancel(ctx: &Ctx, id: u32, feerate: Option<f64>) -> Result<()> {
     let tx = outbox::cancel(&mut w, &seed, b.publisher.as_ref(), id, feerate, &mut |w| {
         ctx.home.save_wallet(w)
     })?;
-    let expiry = w
+    let (expiry, obsolete) = w
         .outbox
         .iter()
         .find(|o| o.id == id)
-        .map_or(0, |o| o.expiry_height);
+        .map_or((0, false), |o| (o.expiry_height, outbox::obsolete(o)));
     println!(
         "Cancellation of payment #{id} sent (transaction {}). The cancellation itself publishes nothing.",
         tx.txid
     );
-    println!("{}", outbox::cancel_limit(expiry));
+    if !obsolete {
+        println!("{}", outbox::cancel_limit(expiry));
+    }
     Ok(())
 }
 
@@ -730,6 +732,12 @@ fn cmd_export(ctx: &Ctx, id: Option<u32>, out: &PathBuf) -> Result<()> {
     let mut w = ctx.home.load_wallet()?;
     let tip = ctx.home.load_cache()?.synced_height;
     let o = pick(&mut w, id)?;
+    if outbox::obsolete(o) {
+        bail!(
+            "{} No file was written. Run `pbit sync` to clear it, then make the payment again.",
+            outbox::obsolete_text(o.id)
+        );
+    }
     let bytes = hex::decode(&o.record_hex)?;
     std::fs::write(out, &bytes).with_context(|| format!("cannot write {}", out.display()))?;
     if o.status == "ready" {

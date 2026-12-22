@@ -10,7 +10,7 @@ use pbit_core::encryption::{encrypt_outputs, NotePlaintext};
 use pbit_core::field::{fr_from_le_bytes_mod_order, fr_from_le_canonical};
 use pbit_core::merkle::{MerklePath, DEPTH};
 use pbit_core::note::{rcm_from_rseed, rho_out, Address, Note};
-use pbit_core::record::{Kind, Record, PROOF_LEN};
+use pbit_core::record::{Kind, Record, PROOF_LEN, RECORD_VERSION};
 use pbit_core::{Fr, MAGIC_REGTEST};
 use rand::RngCore;
 
@@ -71,7 +71,9 @@ fn fr_hex(s: &str) -> Result<Fr> {
     Ok(fr_from_le_canonical(&b)?)
 }
 
-/// A zero-value input: not in the tree, fresh random nullifier (relation-draft §6, "Dummy").
+/// A zero-value input: not in the tree. Its nullifier enters the ledger's set like any other, so `rho`
+/// and `rcm` are fresh randomness for every record, never derived from the seed or a counter: a restored
+/// wallet would repeat them and its record would be refused (spec §5 Δ14).
 fn dummy_input(keys: &SpendKeys, asset: Fr) -> (InputWitness, Fr) {
     let note = Note {
         owner: keys.a_pk,
@@ -96,6 +98,9 @@ fn dummy_input(keys: &SpendKeys, asset: Fr) -> (InputWitness, Fr) {
     )
 }
 
+const INCOMPLETE_CHAIN_DATA: &str =
+    "The saved copy of the chain is incomplete. Delete ledger.json in the wallet directory and run `pbit sync`.";
+
 fn real_input(
     chain: &dyn Chain,
     keys: &SpendKeys,
@@ -118,7 +123,7 @@ fn real_input(
     }
     let path = chain
         .path_at(n.position, anchor_height)
-        .with_context(|| format!("no Merkle path for note at position {}", n.position))?;
+        .context(INCOMPLETE_CHAIN_DATA)?;
     Ok((
         InputWitness {
             v: n.v,
@@ -145,9 +150,8 @@ pub fn check_public_amount(req: &Request) -> Result<()> {
     }
 }
 
-pub const PK_INCONSISTENT: &str = "The proving key is not consistent with the manifest: the proof it made does not \
-     verify against the manifest's verifying key. The payment was discarded; nothing was stored, exported or \
-     published. Get the proving key from another source and check the deployment.";
+pub const INVALID_PROOF: &str = "The wallet made a proof that does not pass its own check. The payment was \
+     discarded; nothing was stored, exported or published. Try again; if it happens again, install the wallet again.";
 
 /// Build and prove one record. `notes` are the spendable notes (see `scan::spendable`).
 pub fn build(
@@ -168,9 +172,7 @@ pub fn build(
             params.activation_height.saturating_sub(1)
         )
     })?;
-    let anchor = chain
-        .anchor(anchor_height)
-        .context("Anchor block not found in the ledger.")?;
+    let anchor = chain.anchor(anchor_height).context(INCOMPLETE_CHAIN_DATA)?;
     let asset = params.asset;
     let self_addr = Address {
         a_pk: keys.a_pk,
@@ -285,7 +287,7 @@ pub fn build(
     );
 
     let mut record = Record {
-        record_version: 0,
+        record_version: RECORD_VERSION,
         kind,
         vk_index: params.vk_index,
         anchor_height,
@@ -321,10 +323,9 @@ pub fn build(
         outputs,
     };
     record.proof = prover.prove(&public, &witness)?;
-    // Spec §10 Δ11 (F URGENT 24): a subverted proving key can make invalid proofs that fingerprint
-    // the wallet; such a record never leaves this function.
+    // Spec §10, "Own proofs": a guard against a faulty build; such a record never leaves this function.
     if !prover.verify(&public, &record.proof) {
-        bail!("{PK_INCONSISTENT}");
+        bail!("{INVALID_PROOF}");
     }
     if let Request::Mint { issuer_key, .. } = req {
         let secp = Secp256k1::new();

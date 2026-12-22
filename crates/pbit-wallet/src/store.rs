@@ -4,7 +4,8 @@
 //!   and the raw Bitcoin transactions of self-publications whose commit is not yet spent.
 //! - `cache.json`   disposable: everything learned by scanning. Deleting it and running `pbit sync`
 //!   rebuilds it from the seed and the blocks (spec §10 "Restore").
-//! - `ledger.json`  disposable: the in-process ledger state (owned by pbit-ledger's save/load).
+//! - `ledger.json`  disposable: the in-process ledger state (owned by pbit-ledger's save/load). A file
+//!   this version cannot use is replaced by reading the chain again.
 //!
 //! Files are written atomically (temp file + rename) with mode 0600: `wallet.json` holds the seed words
 //! in clear. Encryption at rest is not implemented (regtest test wallet).
@@ -81,6 +82,15 @@ impl Home {
     pub fn save_cache(&self, c: &Cache) -> Result<()> {
         write_json(&self.cache_path(), c)
     }
+    pub fn remove_cache(&self) -> Result<()> {
+        let p = self.cache_path();
+        match fs::remove_file(&p) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                Err(e).with_context(|| format!("cannot remove {}", p.display()))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Persistent part of the wallet.
@@ -91,7 +101,7 @@ pub struct WalletFile {
     /// BIP-39 words. Secret.
     pub mnemonic: String,
     pub birth_height: u32,
-    /// Path of the deployment file (manifest, keys, node). See `config.rs`.
+    /// Path of the deployment file (manifest and node). See `config.rs`.
     pub deployment: Option<PathBuf>,
     pub next_record_id: u32,
     /// Records this wallet built that are not yet final on chain, and self-publications whose commit

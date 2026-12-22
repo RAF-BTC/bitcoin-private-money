@@ -1,40 +1,31 @@
-//! Three isolated wallets on a simulated chain, with REAL Groth16 proofs (pbit-circuit, insecure
-//! single-party setup) and the real record codec / ext_hash (pbit-core record.rs).
+//! Three isolated wallets on a simulated chain, with REAL Halo 2 proofs (pbit-circuit) and the real
+//! record codec / ext_hash (pbit-core record.rs).
 //!
 //! `SimChain` replaces bitcoind + pbit-ledger: it applies the checks of spec §8.2 that matter to the
 //! wallet (canonical re-encoding, anchor window, expiry, fresh distinct nullifiers, MINT signature,
-//! ext_hash recomputed from M, Groth16 verify) and keeps tree, nullifiers and roots per block.
+//! ext_hash recomputed from M, Halo 2 verify) and keeps tree, nullifiers and roots per block.
 //! It does NOT test transport, the carrier-transaction rules (V-1, batching) or reorgs: those belong
 //! to pbit-btc / pbit-ledger and to the regtest integration.
-use crate::backend::{
-    to_circuit_witness, Anchor, Chain, ChainRecord, Groth16Prover, Prover, TransferWitness,
-};
+use crate::backend::{Anchor, Chain, ChainRecord, Halo2Prover, Prover, TransferWitness};
 use crate::{keys, plan, scan, transfer};
 use bitcoin::secp256k1::{schnorr, Message, Secp256k1, SecretKey, XOnlyPublicKey};
+use pbit_circuit::ProverContext;
 use pbit_core::field::fr_to_le;
 use pbit_core::merkle::{MerklePath, Tree};
 use pbit_core::note::{asset_from_manifest_id, Address};
-use pbit_core::record::{Kind, Record};
+use pbit_core::record::{Kind, Record, PROOF_LEN};
 use pbit_core::{Fr, MAGIC_REGTEST};
 use std::collections::HashSet;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
-pub(crate) fn circuit_keys() -> &'static pbit_circuit::Keys {
-    static K: OnceLock<pbit_circuit::Keys> = OnceLock::new();
-    K.get_or_init(|| pbit_circuit::setup_insecure_single_party([7u8; 32]))
+/// One context for the whole test binary, as the wallet builds one per command.
+pub(crate) fn prover_keys() -> Arc<ProverContext> {
+    static K: OnceLock<Arc<ProverContext>> = OnceLock::new();
+    K.get_or_init(|| Arc::new(ProverContext::new())).clone()
 }
 
-struct SimProver;
-impl Prover for SimProver {
-    fn vk_id(&self) -> [u8; 32] {
-        pbit_circuit::vk_id(&circuit_keys().vk)
-    }
-    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> anyhow::Result<[u8; 192]> {
-        pbit_circuit::prove(&circuit_keys().pk, public, &to_circuit_witness(w))
-    }
-    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
-        pbit_circuit::verify(&circuit_keys().vk, public, proof)
-    }
+fn prover() -> Halo2Prover {
+    Halo2Prover(prover_keys())
 }
 
 struct SimChain {
@@ -137,14 +128,14 @@ impl SimChain {
                 .map_err(|_| "issuer signature invalid")?;
         }
         let (root, bh) = self.blocks[r.anchor_height as usize];
-        let ext = r.ext_hash(&MAGIC_REGTEST, &SimProver.vk_id(), &bh);
+        let ext = r.ext_hash(&MAGIC_REGTEST, &prover().vk_id(), &bh);
         let asset_pub = if r.kind == Kind::Transfer {
             Fr::from(0u64)
         } else {
             self.asset
         };
         let public = r.public_inputs(root, asset_pub, ext);
-        if !pbit_circuit::verify(&circuit_keys().vk, &public, &r.proof) {
+        if !prover().verify(&public, &r.proof) {
             return Err("proof invalid".into());
         }
         Ok(())
@@ -239,7 +230,7 @@ fn build(c: &SimChain, from: &W, req: transfer::Request) -> anyhow::Result<Recor
     let cache = scan::rescan(&from.view, c, from.birth);
     let anchor = plan::choose_anchor(c.tip_height(), c.activation).unwrap_or(0);
     let notes = scan::spendable(&cache, anchor, &[]);
-    Ok(transfer::build(c, &SimProver, &from.spend, &params_for(c), &notes, req)?.record)
+    Ok(transfer::build(c, &prover(), &from.spend, &params_for(c), &notes, req)?.record)
 }
 
 /// Publish one record and wait until its notes are inside a 6-deep anchor (spec 0.8 §10).
@@ -266,6 +257,7 @@ fn alice_bob_carla_63_25_12_and_restore() {
         },
     )
     .unwrap();
+    assert_eq!(mint.encode().len(), 4768, "spec §6.2");
     confirm(&mut c, mint);
     assert_eq!(balance(&alice, &c), 100);
 
@@ -279,6 +271,7 @@ fn alice_bob_carla_63_25_12_and_restore() {
         },
     )
     .unwrap();
+    assert_eq!(a_to_b.encode().len(), 4696, "spec §6.2");
     // Bob opens only output 0, Carla nothing, Alice outputs 1 (63) and 2 (zero-value)
     assert_eq!(
         scan::own_outputs(&bob.view, &a_to_b)
@@ -534,10 +527,10 @@ impl Prover for NoProver {
     fn vk_id(&self) -> [u8; 32] {
         [0; 32]
     }
-    fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; 192]> {
+    fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; PROOF_LEN]> {
         panic!("no proof may be built")
     }
-    fn verify(&self, _: &[Fr; 10], _: &[u8; 192]) -> bool {
+    fn verify(&self, _: &[Fr; 10], _: &[u8; PROOF_LEN]) -> bool {
         panic!("no proof may be built")
     }
 }
@@ -591,10 +584,10 @@ impl Prover for FixedProofProver {
     fn vk_id(&self) -> [u8; 32] {
         [0; 32]
     }
-    fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; 192]> {
-        Ok([0; 192])
+    fn prove(&self, _: &[Fr; 10], _: &TransferWitness) -> anyhow::Result<[u8; PROOF_LEN]> {
+        Ok([0; PROOF_LEN])
     }
-    fn verify(&self, _: &[Fr; 10], _: &[u8; 192]) -> bool {
+    fn verify(&self, _: &[Fr; 10], _: &[u8; PROOF_LEN]) -> bool {
         true
     }
 }
@@ -641,102 +634,107 @@ fn every_record_gets_a_fresh_ephemeral_key() {
     }
 }
 
-/// F URGENT 24 (REVIEW-wave3 §4.1): the honest PK with `delta_g1 = 0` and
-/// `a_query = [-alpha, 0, .., alpha at one wire, ..]`, so the proof element A is that wire times alpha,
-/// with no randomness. Its VK is untouched: the file passes its own pin and the `vk_id` check.
-pub(crate) fn save_subverted_pk(path: &std::path::Path) {
-    let k = circuit_keys();
-    let mut evil = k.pk.clone();
-    evil.delta_g1 = Default::default();
-    for q in evil.a_query.iter_mut() {
-        *q = Default::default();
-    }
-    evil.a_query[0] = -k.vk.alpha_g1;
-    evil.a_query[11] = k.vk.alpha_g1;
-    pbit_circuit::pk_save(&evil, path).unwrap();
+/// Spec §5 Δ14: dummy nullifiers enter the ledger's set, so they must differ between records even when
+/// the seed and the chain state are the same, as after a restore from the backup words.
+#[test]
+fn dummy_inputs_never_repeat_a_nullifier() {
+    let issuer = SecretKey::from_slice(&[10u8; 32]).unwrap();
+    let mut c = SimChain::new(&issuer, asset());
+    c.mine_empty(3);
+    let first = wallet(61, 0);
+    let mint = |w: &W| {
+        let req = transfer::Request::Mint {
+            to: addr(w),
+            amount: 9,
+            issuer_key: &issuer,
+        };
+        transfer::build(&c, &FixedProofProver, &w.spend, &params_for(&c), &[], req)
+            .unwrap()
+            .record
+    };
+    // a MINT has two dummy inputs
+    let restored = wallet(61, 0);
+    assert_eq!(restored.seed, first.seed);
+    let mints = [mint(&first), mint(&restored)];
+    let nfs: HashSet<[u8; 32]> = mints
+        .iter()
+        .flat_map(|r| r.nf.map(|n| fr_to_le(&n)))
+        .collect();
+    assert_eq!(nfs.len(), 4, "a dummy nullifier repeats between two MINTs");
+
+    let real = build(
+        &c,
+        &first,
+        transfer::Request::Mint {
+            to: addr(&first),
+            amount: 9,
+            issuer_key: &issuer,
+        },
+    )
+    .unwrap();
+    confirm(&mut c, real);
+    // a TRANSFER of one note has one real input and one dummy
+    let pay = |w: &W| {
+        let cache = scan::rescan(&w.view, &c, 0);
+        let anchor = plan::choose_anchor(c.tip_height(), c.activation).unwrap();
+        let notes = scan::spendable(&cache, anchor, &[]);
+        let req = transfer::Request::Transfer {
+            to: addr(w),
+            amount: 4,
+            relayer: None,
+        };
+        transfer::build(
+            &c,
+            &FixedProofProver,
+            &w.spend,
+            &params_for(&c),
+            &notes,
+            req,
+        )
+        .unwrap()
+        .record
+    };
+    let (a, b) = (pay(&first), pay(&restored));
+    assert_eq!(a.nf[0], b.nf[0], "same real note, same nullifier");
+    assert_ne!(a.nf[1], b.nf[1], "the dummy nullifier repeats");
 }
 
-/// Makes an honest proof and spoils one byte: stands for any key that passes the load-time check but
-/// still makes invalid proofs (spec §8.5.10 `pk_check` does not establish subversion zero knowledge).
+/// Makes an honest proof and spoils one byte: stands for a faulty build of the prover.
 struct SpoilingProver;
 impl Prover for SpoilingProver {
     fn vk_id(&self) -> [u8; 32] {
-        SimProver.vk_id()
+        prover().vk_id()
     }
-    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> anyhow::Result<[u8; 192]> {
-        let mut proof = SimProver.prove(public, w)?;
+    fn prove(&self, public: &[Fr; 10], w: &TransferWitness) -> anyhow::Result<[u8; PROOF_LEN]> {
+        let mut proof = prover().prove(public, w)?;
         proof[100] ^= 1;
         Ok(proof)
     }
-    fn verify(&self, public: &[Fr; 10], proof: &[u8; 192]) -> bool {
-        SimProver.verify(public, proof)
+    fn verify(&self, public: &[Fr; 10], proof: &[u8; PROOF_LEN]) -> bool {
+        prover().verify(public, proof)
     }
 }
 
-/// Spec §10 Δ11, F URGENT 24. A subverted proving key pinned by the manifest passes the pin but is
-/// refused at load time by D's consistency check against the pinned VK, so no proof is made. A key
-/// that slips through still cannot get a record out: every proof is verified against the pinned VK.
-/// The real prover over the honest file builds a record the chain accepts.
+/// Spec §10, "Own proofs": a record whose proof does not verify never leaves the builder; the same
+/// request with the real prover gives a record the chain accepts.
 #[test]
-fn a_subverted_proving_key_never_yields_a_record() {
-    use bitcoin::hashes::{sha256, Hash};
+fn an_invalid_proof_never_yields_a_record() {
     let issuer = SecretKey::from_slice(&[9u8; 32]).unwrap();
     let mut c = SimChain::new(&issuer, asset());
     c.mine_empty(3);
     let alice = wallet(51, 0);
-    let vk_bytes = pbit_circuit::vk_to_bytes(&circuit_keys().vk);
-    let dir = std::env::temp_dir();
-    let (evil, honest) = (
-        dir.join(format!("pbit-pk-evil-{}.bin", std::process::id())),
-        dir.join(format!("pbit-pk-honest-{}.bin", std::process::id())),
-    );
-    save_subverted_pk(&evil);
-    pbit_circuit::pk_save(&circuit_keys().pk, &honest).unwrap();
-    let prover = |p: &std::path::Path| {
-        let pin = sha256::Hash::hash(&std::fs::read(p).unwrap()).to_byte_array();
-        Groth16Prover::new(p.to_path_buf(), &vk_bytes, pin).unwrap()
+    let mint = |p: &dyn Prover| {
+        let req = transfer::Request::Mint {
+            to: addr(&alice),
+            amount: 5,
+            issuer_key: &issuer,
+        };
+        transfer::build(&c, p, &alice.spend, &params_for(&c), &[], req)
     };
-    let mint = || transfer::Request::Mint {
-        to: addr(&alice),
-        amount: 5,
-        issuer_key: &issuer,
-    };
-    let e = transfer::build(
-        &c,
-        &prover(&evil),
-        &alice.spend,
-        &params_for(&c),
-        &[],
-        mint(),
-    )
-    .err()
-    .expect("a record from a subverted key");
-    let e = format!("{e:#}");
-    assert!(
-        e.contains("was refused") && e.contains("delta_g1 is the identity"),
-        "{e}"
-    );
-    let e = transfer::build(
-        &c,
-        &SpoilingProver,
-        &alice.spend,
-        &params_for(&c),
-        &[],
-        mint(),
-    )
-    .err()
-    .expect("a record with an invalid proof");
-    assert_eq!(e.to_string(), transfer::PK_INCONSISTENT);
-    let ok = transfer::build(
-        &c,
-        &prover(&honest),
-        &alice.spend,
-        &params_for(&c),
-        &[],
-        mint(),
-    )
-    .unwrap();
-    assert_eq!(c.mine(vec![ok.record]), vec![Ok(())]);
-    std::fs::remove_file(&evil).ok();
-    std::fs::remove_file(&honest).ok();
+    let e = mint(&SpoilingProver)
+        .err()
+        .expect("a record with an invalid proof");
+    assert_eq!(e.to_string(), transfer::INVALID_PROOF);
+    let ok = mint(&prover()).unwrap().record;
+    assert_eq!(c.mine(vec![ok]), vec![Ok(())]);
 }

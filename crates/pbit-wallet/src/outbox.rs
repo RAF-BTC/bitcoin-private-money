@@ -3,19 +3,21 @@
 //!
 //! - The commit key is `commit_key(P)`, derived from the envelope payload: no counter, so a restored
 //!   wallet never reuses a key and two reveals never show the same internal key.
-//! - Commit and reveal are signed, written to `wallet.json`, and only then broadcast.
+//! - Commit and reveal are signed, written to `wallet.json`, and only then broadcast. If the node refuses
+//!   the pair before anything is sent, the entry goes back to waiting, as if never published.
 //! - An entry stays until its notes are free (record final or expired) **and** the commit output is
 //!   spent by a transaction with `FINAL_CONFIRMATIONS`, even after expiry.
 //! - Every `sync` sends again what the node no longer has: after a one-block reorg Core drops
 //!   transactions whose anti-fee-sniping nLockTime is no longer final.
 //! - `pbit cancel` sweeps an unrevealed commit through the key path, without publishing the envelope.
-use crate::backend::{ChainRecord, CommitStatus, Publisher};
+//! - A record of an older version (`obsolete`) is treated as expired, whatever its expiry height.
+use crate::backend::{ChainRecord, CommitStatus, Publisher, Submitted};
 use crate::privacy;
 use crate::store::{Outgoing, Publication, SignedTx, WalletFile};
-use anyhow::{bail, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
 use pbit_core::field::fr_to_le;
 use pbit_core::note::commit_key_for_payload;
-use pbit_core::record::encode_payload;
+use pbit_core::record::{encode_payload, RECORD_VERSION};
 
 /// Confirmations after which a record of ours, or the spend of our commit, is final.
 pub const FINAL_CONFIRMATIONS: u32 = 6;
@@ -23,6 +25,9 @@ pub const FINAL_CONFIRMATIONS: u32 = 6;
 /// Blocks (about an hour) after the export after which a relayer that has not published the record
 /// counts as silent. The anchor is already 6 deep, so a relayer can publish at once (spec §10 Δ8).
 pub const RELAYER_PATIENCE: u32 = 6;
+
+const PUBLISHED: &str = "published, waiting for a block";
+const HALF_SENT: &str = "half sent: the commit went out, the reveal did not";
 
 /// The envelope payload of a self-published record: one record per envelope.
 fn payload_of(o: &Outgoing) -> Result<Vec<u8>> {
@@ -61,17 +66,30 @@ fn entry(w: &mut WalletFile, id: u32) -> Result<&mut Outgoing> {
         .with_context(|| format!("No waiting payment #{id}. See `pbit history`."))
 }
 
-/// A record can still enter the next block (it is valid in blocks up to `expiry_height`).
-fn still_valid(o: &Outgoing, tip: u32) -> bool {
-    tip < o.expiry_height
+/// The record has a version that every reader now ignores (spec §6.2): it can never be accepted. A
+/// version above ours belongs to a newer wallet and is left alone.
+pub fn obsolete(o: &Outgoing) -> bool {
+    o.record_hex
+        .get(..2)
+        .and_then(|h| u8::from_str_radix(h, 16).ok())
+        .is_some_and(|v| v < RECORD_VERSION)
 }
 
-/// Nullifiers of records that may still be mined. An expired entry kept only for its commit does not
-/// lock its notes.
+pub fn obsolete_text(id: u32) -> String {
+    format!("Payment #{id} was made by an older version of this wallet and the network no longer accepts it.")
+}
+
+/// A record can still enter the next block (it is valid in blocks up to `expiry_height`).
+fn still_valid(o: &Outgoing, tip: u32) -> bool {
+    !obsolete(o) && tip < o.expiry_height
+}
+
+/// Nullifiers of records that may still be mined. An expired or obsolete entry kept only for its commit
+/// does not lock its notes.
 pub fn reserved_nfs(w: &WalletFile, tip: u32) -> Vec<String> {
     w.outbox
         .iter()
-        .filter(|o| tip <= o.expiry_height)
+        .filter(|o| !obsolete(o) && tip <= o.expiry_height)
         .flat_map(|o| o.nullifiers.clone())
         .collect()
 }
@@ -83,7 +101,20 @@ pub struct ChainView<'a> {
     pub ledger_height: &'a dyn Fn(&Outgoing) -> Option<u32>,
 }
 
-/// Self-publish record `id`: sign commit + reveal, save them, then broadcast.
+/// What to do after the node refused a payment, from the reason it gave.
+fn refusal_advice(id: u32, reason: &str) -> String {
+    let any = |words: &[&str]| words.iter().any(|w| reason.contains(w));
+    if any(&["cluster", "mempool-chain", "mempool-limits"]) {
+        format!("Too many of your Bitcoin transactions are waiting for a block. After the next block, run `pbit publish --id {id}`.")
+    } else if any(&["min relay fee", "mempool min fee", "insufficient fee"]) {
+        format!("The fee rate is too low at the moment. Run `pbit publish --id {id} --feerate <N>` with a higher rate.")
+    } else {
+        format!("Try again later with `pbit publish --id {id}`.")
+    }
+}
+
+/// Self-publish record `id`: sign commit + reveal, save them, then broadcast. When the node refuses the
+/// pair and nothing was sent, the record goes back to waiting and can be published later.
 pub fn publish(
     w: &mut WalletFile,
     seed: &[u8; 64],
@@ -95,6 +126,12 @@ pub fn publish(
 ) -> Result<Publication> {
     let tip = chain.tip;
     let o = entry(w, id)?;
+    if obsolete(o) {
+        bail!(
+            "{} Nothing was sent. Make the payment again.",
+            obsolete_text(id)
+        );
+    }
     match &o.publication {
         // same record = same payload = same commit key and address: a second publication would be
         // linkable to the first (spec 0.9 §3.2), so a cancelled record is never self-published again
@@ -122,11 +159,18 @@ pub fn publish(
         );
     }
     let payload = payload_of(o)?;
-    let prepared = publisher.prepare(
-        &commit_key_for_payload(seed, &payload),
-        &payload,
-        feerate_sat_vb,
-    )?;
+    let prepared = publisher
+        .prepare(
+            &commit_key_for_payload(seed, &payload),
+            &payload,
+            feerate_sat_vb,
+        )
+        .with_context(|| {
+            format!(
+                "Payment #{id} was not published and nothing was sent; it is still waiting. Check that your Bitcoin \
+                 Core wallet has enough bitcoin for the fee, then run `pbit publish --id {id}`"
+            )
+        })?;
     let p = Publication {
         commit: prepared.commit,
         commit_vout: prepared.commit_vout,
@@ -134,14 +178,46 @@ pub fn publish(
         cancel: None,
     };
     o.publication = Some(p.clone());
-    o.status = "signed, not yet sent".into();
+    let waiting = std::mem::replace(&mut o.status, "signed, not yet sent".into());
     persist(w)?;
-    publisher.broadcast(&[&p.commit, &p.reveal]).with_context(|| {
-        format!("Payment #{id} is signed and saved, but the node did not accept it. `pbit sync` sends it again; `pbit cancel {id}` cancels it")
+    let outcome = publisher.submit(&p).with_context(|| {
+        format!(
+            "The Bitcoin node stopped answering while payment #{id} was being sent. The payment is signed and saved: \
+             `pbit sync` finishes sending it, `pbit cancel {id}` cancels it"
+        )
     })?;
-    entry(w, id)?.status = "published, waiting for a block".into();
-    persist(w)?;
-    Ok(p)
+    let o = entry(w, id)?;
+    match outcome {
+        Submitted::Both => {
+            o.status = PUBLISHED.into();
+            persist(w)?;
+            Ok(p)
+        }
+        Submitted::Nothing(reason) => {
+            // nobody saw the pair, so publishing the record later links to nothing
+            o.publication = None;
+            o.status = waiting;
+            persist(w)?;
+            bail!(
+                "Payment #{id} was not published. Nothing was sent and no fee was paid; the payment is still \
+                 waiting. {}\nThe node's reason: {reason}",
+                refusal_advice(id, &reason)
+            )
+        }
+        Submitted::CommitOnly(reason) => {
+            o.status = HALF_SENT.into();
+            persist(w)?;
+            bail!("{}", half_sent_text(id, &reason))
+        }
+    }
+}
+
+fn half_sent_text(id: u32, reason: &str) -> String {
+    format!(
+        "Payment #{id} is only half sent: the first Bitcoin transaction (commit) went out, the second (reveal) did \
+         not, so nobody has been paid yet. `pbit sync` sends the second one again; `pbit cancel {id}` takes the \
+         bitcoin back instead.\nThe node's reason: {reason}"
+    )
 }
 
 /// What a cancellation cannot do (F URGENT 28): the reveal was broadcast when the payment was
@@ -220,13 +296,18 @@ pub fn reconcile(
         let id = o.id;
         let mined_at = ledger_height(o);
         let final_confs = mined_at.map(|h| tip + 1 - h).filter(|c| *c >= FINAL_CONFIRMATIONS);
-        let expired = mined_at.is_none() && tip > o.expiry_height;
+        let old = obsolete(o);
+        let expired = mined_at.is_none() && (old || tip > o.expiry_height);
         if let Some(h) = mined_at {
             o.status = format!("in block {h}, {} confirmation(s)", tip + 1 - h);
         }
         let Some(p) = o.publication.as_ref() else {
             if let Some(c) = final_confs {
                 msgs.push(format!("Payment #{id} is final ({c} confirmations)."));
+                return false;
+            }
+            if old {
+                msgs.push(format!("{} It was removed and holds no funds any more. If you still want to pay, make the payment again.", obsolete_text(id)));
                 return false;
             }
             if expired {
@@ -259,6 +340,7 @@ pub fn reconcile(
         if commit_spent_final && (final_confs.is_some() || expired) {
             msgs.push(match (final_confs, &p.cancel) {
                 (Some(c), _) => format!("Payment #{id} is final ({c} confirmations)."),
+                (None, _) if old => format!("{} Its Bitcoin transactions are settled, so it was removed.", obsolete_text(id)),
                 (None, Some(_)) => format!("Payment #{id} was cancelled and has expired; its funds are free again."),
                 (None, None) => format!("Payment #{id} expired without being accepted on chain; its funds are free again."),
             });
@@ -277,13 +359,9 @@ pub fn reconcile(
                 o.status = format!("commit replaced by another transaction ({confirmations} confirmation(s)); nothing is locked");
             }
             CommitStatus::NotOnNode | CommitStatus::Unspent => {
-                let resend: Vec<&SignedTx> = match &p.cancel {
-                    Some(c) => vec![&p.commit, c],
-                    None if still_valid(o, tip) => vec![&p.commit, &p.reveal],
-                    None => vec![],
-                };
-                if resend.is_empty() {
-                    o.status = format!("expired before its reveal was mined: run `pbit cancel {id}` to release the bitcoin of its commit");
+                if p.cancel.is_none() && !still_valid(o, tip) {
+                    let why = if old { "made by an older wallet version" } else { "expired before its reveal was mined" };
+                    o.status = format!("{why}: run `pbit cancel {id}` to release the bitcoin of its commit");
                     msgs.push(format!("Payment #{id}: {}.", o.status));
                     return true;
                 }
@@ -291,10 +369,32 @@ pub fn reconcile(
                     o.status = "published, but the node does not have all its transactions".into();
                     return true;
                 }
-                match publisher.broadcast(&resend) {
-                    Ok(0) => {}
-                    Ok(n) => msgs.push(format!("Payment #{id}: sent {n} Bitcoin transaction(s) again; the node no longer had them (reorg?).")),
-                    Err(e) => msgs.push(format!("Payment #{id}: the node refused to take its transactions back ({e:#}); retrying at the next sync.")),
+                // a pair the node has none of goes through the check that sends nothing if the reveal
+                // would be refused; otherwise only the missing transaction is sent
+                let sent = match &p.cancel {
+                    Some(c) => publisher.broadcast(&[&p.commit, c]).map(|n| (n, "cancellation sent, waiting for a block")),
+                    None if status == CommitStatus::Unspent => publisher.broadcast(&[&p.reveal]).map(|n| (n, PUBLISHED)),
+                    None => match publisher.submit(p) {
+                        Ok(Submitted::Both) => Ok((2, PUBLISHED)),
+                        Ok(Submitted::CommitOnly(reason)) => {
+                            o.status = HALF_SENT.into();
+                            msgs.push(half_sent_text(id, &reason));
+                            return true;
+                        }
+                        Ok(Submitted::Nothing(reason)) => Err(anyhow!(reason)),
+                        Err(e) => Err(e),
+                    },
+                };
+                match sent {
+                    Ok((n, now)) => {
+                        if mined_at.is_none() {
+                            o.status = now.into();
+                        }
+                        if n > 0 {
+                            msgs.push(format!("Payment #{id}: sent {n} Bitcoin transaction(s) again; the node did not have them."));
+                        }
+                    }
+                    Err(e) => msgs.push(format!("Payment #{id}: the Bitcoin node does not accept its transactions now; the next `pbit sync` tries again.\nThe node's reason: {e:#}")),
                 }
             }
         }
@@ -304,7 +404,7 @@ pub fn reconcile(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::backend::Prepared;
     use crate::store::WALLET_FORMAT;
@@ -328,7 +428,18 @@ mod tests {
         conflicted: HashMap<String, u32>,
         /// someone else's carrier in the mempool: txid -> nullifier (hex) of a record it carries
         foreign: Vec<(String, String)>,
+        fault: Option<Fault>,
         log: Vec<String>,
+    }
+
+    /// What goes wrong when a commit and reveal pair is submitted.
+    #[derive(Clone, Copy)]
+    enum Fault {
+        /// The node says beforehand that it would refuse the reveal.
+        RevealRefused(&'static str),
+        /// The commit is taken, the reveal is not.
+        RevealLost,
+        NodeDown,
     }
 
     struct FakeNode(RefCell<Node>);
@@ -398,6 +509,21 @@ mod tests {
                     txid: r,
                 },
             })
+        }
+        fn submit(&self, p: &Publication) -> Result<Submitted> {
+            let fault = self.0.borrow().fault;
+            match fault {
+                Some(Fault::RevealRefused(why)) => Ok(Submitted::Nothing(why.into())),
+                Some(Fault::RevealLost) => {
+                    self.broadcast(&[&p.commit])?;
+                    Ok(Submitted::CommitOnly("insufficient fee".into()))
+                }
+                Some(Fault::NodeDown) => bail!("connection refused"),
+                None => {
+                    self.broadcast(&[&p.commit, &p.reveal])?;
+                    Ok(Submitted::Both)
+                }
+            }
         }
         fn broadcast(&self, txs: &[&SignedTx]) -> Result<usize> {
             let mut n = self.0.borrow_mut();
@@ -496,7 +622,9 @@ mod tests {
 
     const SEED: [u8; 64] = [9; 64];
 
-    fn record(tag: u8, expiry_height: u32) -> Outgoing {
+    pub(crate) fn record(tag: u8, expiry_height: u32) -> Outgoing {
+        let mut bytes = vec![tag; 4696];
+        bytes[0] = RECORD_VERSION;
         Outgoing {
             id: tag as u32,
             kind: "sent".into(),
@@ -506,7 +634,7 @@ mod tests {
             to: "pbrt1…".into(),
             relayer_fee: 0,
             nullifiers: [hex::encode([tag; 32]), hex::encode([tag ^ 0xff; 32])],
-            record_hex: hex::encode(vec![tag; 664]),
+            record_hex: hex::encode(bytes),
             status: "ready".into(),
             exported_at_height: None,
             publication: None,
@@ -858,6 +986,195 @@ mod tests {
             node.log()
         );
         assert!(w.outbox[0].publication.is_none());
+    }
+
+    /// Spec §7.2 Δ13: when the node would refuse the reveal, nothing is sent. The payment goes back to
+    /// waiting, a sync sends nothing, its notes stay reserved, and it can be published later.
+    #[test]
+    fn a_refused_pair_leaves_the_payment_waiting() {
+        let node = FakeNode::new(200);
+        let mut w = wallet(vec![record(1, 344)]);
+        let before = w.clone();
+        for (why, advice) in [
+            (
+                "too-large-cluster",
+                "After the next block, run `pbit publish --id 1`",
+            ),
+            (
+                "mempool min fee not met",
+                "`pbit publish --id 1 --feerate <N>`",
+            ),
+            ("datacarrier", "Try again later with `pbit publish --id 1`"),
+        ] {
+            node.0.borrow_mut().fault = Some(Fault::RevealRefused(why));
+            let mut saved = None;
+            let e = publish(
+                &mut w,
+                &SEED,
+                &node,
+                1,
+                &at(200, &never_accepted),
+                1.0,
+                &mut |w| {
+                    saved = Some(w.clone());
+                    Ok(())
+                },
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(
+                e.contains("Nothing was sent") && e.contains(advice) && e.contains(why),
+                "{e}"
+            );
+            assert_eq!(w, before, "as if never published");
+            assert_eq!(saved.as_ref(), Some(&before), "also on disk");
+        }
+        assert!(reconcile(&mut w, 200, &never_accepted, &node, Resend::Yes).is_empty());
+        assert!(node.0.borrow().mempool.is_empty());
+        assert_eq!(reserved_nfs(&w, 200).len(), 2);
+        node.0.borrow_mut().fault = None;
+        publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap();
+        assert_eq!(node.0.borrow().mempool.len(), 2);
+    }
+
+    /// The commit went out and the reveal did not: the payment stays published, the user is told that it
+    /// is half sent, and the next sync sends only the reveal.
+    #[test]
+    fn a_half_sent_pair_is_finished_by_the_next_sync() {
+        let node = FakeNode::new(200);
+        let mut w = wallet(vec![record(1, 344)]);
+        node.0.borrow_mut().fault = Some(Fault::RevealLost);
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            e.contains("only half sent") && e.contains("insufficient fee"),
+            "{e}"
+        );
+        assert!(!e.contains("Nothing was sent"), "{e}");
+        let p = w.outbox[0].publication.clone().expect("kept");
+        assert_eq!(w.outbox[0].status, HALF_SENT);
+        assert_eq!(node.0.borrow().mempool, vec![p.commit.txid.clone()]);
+        let msgs = reconcile(&mut w, 200, &never_accepted, &node, Resend::Yes);
+        assert!(
+            msgs[0].contains("sent 1 Bitcoin transaction(s)"),
+            "{msgs:?}"
+        );
+        assert_eq!(node.0.borrow().mempool, vec![p.commit.txid, p.reveal.txid]);
+        assert_eq!(w.outbox[0].status, PUBLISHED);
+    }
+
+    /// The node stops answering while the pair is sent: the outcome is unknown, so the signed pair stays
+    /// in the wallet. A sync that meets a refusal sends nothing and keeps it too.
+    #[test]
+    fn an_unknown_outcome_keeps_the_signed_pair() {
+        let node = FakeNode::new(200);
+        let mut w = wallet(vec![record(1, 344)]);
+        node.0.borrow_mut().fault = Some(Fault::NodeDown);
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("stopped answering"), "{e}");
+        assert!(w.outbox[0].publication.is_some());
+        node.0.borrow_mut().fault = Some(Fault::RevealRefused("too-large-cluster"));
+        let msgs = reconcile(&mut w, 200, &never_accepted, &node, Resend::Yes);
+        assert!(msgs[0].contains("too-large-cluster"), "{msgs:?}");
+        assert!(w.outbox[0].publication.is_some() && node.0.borrow().mempool.is_empty());
+        node.0.borrow_mut().fault = None;
+        let msgs = reconcile(&mut w, 200, &never_accepted, &node, Resend::Yes);
+        assert!(
+            msgs[0].contains("sent 2 Bitcoin transaction(s)"),
+            "{msgs:?}"
+        );
+    }
+
+    /// A record of the Groth16 version (0x00) can never be accepted: it is not published, its notes are
+    /// not reserved, and the next sync removes it. One with a commit on the chain stays until the user
+    /// takes the bitcoin back. A record of a newer version is not judged.
+    #[test]
+    fn records_of_an_older_version_are_dropped_and_release_their_notes() {
+        let node = FakeNode::new(200);
+        let old = |tag: u8| {
+            let mut o = record(tag, 344);
+            o.record_hex = hex::encode([&[0u8][..], &vec![tag; 663]].concat());
+            o
+        };
+        let mut exported = old(1);
+        exported.exported_at_height = Some(190);
+        let mut newer = record(4, 344);
+        newer.record_hex.replace_range(..2, "02");
+        let mut w = wallet(vec![exported, old(2), record(3, 344), newer]);
+        let kept: Vec<String> = [3, 4]
+            .iter()
+            .flat_map(|t| record(*t, 344).nullifiers)
+            .collect();
+        assert_eq!(
+            reserved_nfs(&w, 200),
+            kept,
+            "released before the first sync"
+        );
+        let e = publish(
+            &mut w,
+            &SEED,
+            &node,
+            1,
+            &at(200, &never_accepted),
+            1.0,
+            &mut no_save(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(e.contains("older version of this wallet"), "{e}");
+        assert!(node.log().is_empty(), "nothing prepared or sent");
+
+        // payment 2 was self-published by the old wallet: its commit is mined, its reveal is lost
+        let payload = payload_of(&w.outbox[1]).unwrap();
+        let pre = node
+            .prepare(&commit_key_for_payload(&SEED, &payload), &payload, 1.0)
+            .unwrap();
+        node.broadcast(&[&pre.commit]).unwrap();
+        w.outbox[1].publication = Some(Publication {
+            commit: pre.commit,
+            commit_vout: pre.commit_vout,
+            reveal: pre.reveal,
+            cancel: None,
+        });
+        node.mine(1);
+        let msgs = reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
+        let ids = |w: &WalletFile| w.outbox.iter().map(|o| o.id).collect::<Vec<_>>();
+        assert_eq!(ids(&w), vec![2, 3, 4], "{msgs:?}");
+        assert!(msgs[0].starts_with(&obsolete_text(1)), "{msgs:?}");
+        assert!(msgs[1].contains("run `pbit cancel 2`"), "{msgs:?}");
+        assert!(node.0.borrow().mempool.is_empty(), "no reveal is sent");
+        cancel(&mut w, &SEED, &node, 2, 1.0, &mut no_save()).unwrap();
+        node.mine(FINAL_CONFIRMATIONS);
+        let msgs = reconcile(&mut w, node.tip(), &never_accepted, &node, Resend::Yes);
+        assert_eq!(ids(&w), vec![3, 4], "{msgs:?}");
     }
 
     /// `pbit cancel` refuses a revealed payment and a record never self-published; a commit that never
